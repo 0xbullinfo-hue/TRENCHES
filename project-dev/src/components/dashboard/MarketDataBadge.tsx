@@ -10,11 +10,11 @@ const SOURCE_LABEL: Record<string, string> = {
 };
 
 const TONE: Record<string, string> = {
-  LIVE: 'text-brand border-brand/40',
-  CACHED: 'text-brand border-line',
-  STALE: 'text-amber border-amber/40',
-  UNAVAILABLE: 'text-danger border-danger/40',
-  MANUAL: 'text-muted border-line',
+  LIVE: 'text-mint-400 border-mint-600/50',
+  CACHED: 'text-mint-400 border-ink-600',
+  STALE: 'text-status-warning border-status-warning/40',
+  UNAVAILABLE: 'text-status-error border-status-error/40',
+  MANUAL: 'text-tl-secondary border-ink-600',
 };
 
 /** "+12%", "-8%", or "—" when there is no trustworthy provider value. Never "0%" for missing data. */
@@ -79,7 +79,7 @@ export const MarketDataBadge: React.FC<{ item: BadgeItem }> = ({ item }) => {
   return (
     <span
       title={info.title}
-      className={`px-1.5 py-0.5 rounded border bg-surface-card font-mono text-[10px] font-bold uppercase ${TONE[item.dataFreshness]}`}
+      className={`px-1.5 py-0.5 rounded border bg-ink-800 font-mono text-[10px] font-bold uppercase ${TONE[item.dataFreshness]}`}
     >
       {info.label}
     </span>

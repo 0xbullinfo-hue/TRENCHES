@@ -44,6 +44,11 @@
 - **Response Exposure & Unauthenticated HTTP Semantics:** Include `hasPublishedAlpha` in both unauthenticated `GET /api/auth/session` (`401`) and verified `GET /api/auth/session` (`200`) payloads without altering HTTP `401` semantics.
 - **Metadata Protection:** Never expose tickers, contract addresses, chains, theses, counts, or Max Alpha existence through this boolean. On client session refresh, safely read `hasPublishedAlpha` from session JSON without promoting a `401` response to an authenticated/verified state. Overview renders `New research has been published.` for unentitled users (`guest`, `free`, or unverified) only when `hasPublishedAlpha === true`, and collapses Block 2 completely when `hasPublishedAlpha === false`.
 
+### D9 — Stake Workspace Deduplication (Approved Before Phase 4)
+- **Rule:** Remove the redundant [src/components/stake/DashboardStakingCard.tsx](src/components/stake/DashboardStakingCard.tsx) presentation and duplicate `TrustStrip` sidebar panel from the `STAKE` workspace inside [src/components/dashboard/IncubatorHub.tsx](src/components/dashboard/IncubatorHub.tsx) so `/dashboard?tab=STAKE` and `/dashboard/stake` present one coherent Ink Navy × Mint Green staking interface built around [src/components/stake/StakeClientView.tsx](src/components/stake/StakeClientView.tsx).
+- **Removed Duplicate/Decorative UI:** Eliminate duplicate `PRO`/`FREE` status panels, duplicate staking CTAs, decorative StakePoint APR/TVL cards, and redundant banners/verification triggers in the Stake workspace.
+- **Preserved Functionality & Endpoints:** Keep [src/components/stake/DashboardStakingCard.tsx](src/components/stake/DashboardStakingCard.tsx) intact for unrelated consumers/regression suites without deleting it; keep `src/server/db.ts`, `src/server/entitlements.ts`, `/api/stake/status`, `/api/stake/confirm`, `/api/stakepoint/pools`, and `src/lib/verification-gate.ts` unaltered; preserve genuine StakePoint pool resolution (`/api/stakepoint/pools`) through a single restrained pool link/status line inside `StakeClientView` / `StakeForm`.
+
 ### D4 — Submission Chain Enum & Boundary Mapping
 - **Canonical Submission Values:** The submission domain and API accept strictly:
   `SOLANA | ETHEREUM | BASE | BSC`

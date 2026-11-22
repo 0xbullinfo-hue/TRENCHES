@@ -34,9 +34,7 @@ export const TerminalHeader: React.FC = () => {
     disconnectDemoOrWallet,
   } = useGenesisBalance();
 
-  const [isStakeRoute, setIsStakeRoute] = useState<boolean>(() =>
-    readIsOnStakeWorkspace(pathname)
-  );
+  const [isStakeRoute, setIsStakeRoute] = useState<boolean>(false);
 
   useEffect(() => {
     const sync = () => setIsStakeRoute(readIsOnStakeWorkspace(pathname));

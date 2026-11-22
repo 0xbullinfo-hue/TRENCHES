@@ -368,7 +368,11 @@ test('Architecture constraints: Unified favorites/Watchlist migration, no Ledger
   const stakingOccurrences = hubSrc.match(/<DashboardStakingCard/g) || [];
   assert.equal(
     stakingOccurrences.length,
-    1,
-    'DashboardStakingCard must appear once in STAKE workspace only (no duplicate in Overview)'
+    0,
+    'DashboardStakingCard must be removed from IncubatorHub STAKE workspace per D9 deduplication'
+  );
+  assert.ok(
+    hubSrc.includes('<StakeClientView'),
+    'IncubatorHub STAKE workspace must render coherent StakeClientView'
   );
 });

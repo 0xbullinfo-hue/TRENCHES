@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   useGenesisBalance,
@@ -28,12 +28,23 @@ export function StakeRouteGuard({ expectedWallet, children }: StakeRouteGuardPro
   const { authSession, authChecking } = useGenesisBalance();
   const dismissal = useOptionalVerificationDismissal();
   const redirectedKeyRef = useRef<string | null>(null);
+  const [hasSeenConnectedWallet, setHasSeenConnectedWallet] = useState<boolean>(
+    authSession.walletConnected
+  );
+
+  if (authSession.walletConnected && !hasSeenConnectedWallet) {
+    setHasSeenConnectedWallet(true);
+  }
 
   const walletMismatch = Boolean(
     expectedWallet &&
       authSession.walletConnected &&
       authSession.walletAddress &&
       authSession.walletAddress !== expectedWallet
+  );
+
+  const walletDisconnectedAfterSsr = Boolean(
+    hasSeenConnectedWallet && !authChecking && expectedWallet && !authSession.walletConnected
   );
 
   const requiresRedirect = Boolean(
@@ -43,7 +54,15 @@ export function StakeRouteGuard({ expectedWallet, children }: StakeRouteGuardPro
   );
 
   useEffect(() => {
-    if (authChecking || !requiresRedirect || !authSession.walletAddress) return;
+    if (authChecking) return;
+    if (walletDisconnectedAfterSsr) {
+      const disKey = `disconnected:${expectedWallet}`;
+      if (redirectedKeyRef.current === disKey) return;
+      redirectedKeyRef.current = disKey;
+      router.replace('/dashboard?tab=STAKE');
+      return;
+    }
+    if (!requiresRedirect || !authSession.walletAddress) return;
     const key = `${authSession.walletAddress}:${walletMismatch ? 'mismatch' : 'unverified'}`;
     if (redirectedKeyRef.current === key) return;
     redirectedKeyRef.current = key;
@@ -59,11 +78,20 @@ export function StakeRouteGuard({ expectedWallet, children }: StakeRouteGuardPro
         router.replace(OVERVIEW_VERIFICATION_URL);
       },
     });
-  }, [authChecking, authSession, dismissal, requiresRedirect, router, walletMismatch]);
+  }, [
+    authChecking,
+    authSession,
+    dismissal,
+    expectedWallet,
+    requiresRedirect,
+    router,
+    walletDisconnectedAfterSsr,
+    walletMismatch,
+  ]);
 
-  if (requiresRedirect) {
+  if (requiresRedirect || walletDisconnectedAfterSsr) {
     return (
-      <div className="p-6" data-testid="stake-route-guard-loading">
+      <div className="p-6 max-w-[560px] mx-auto" data-testid="stake-route-guard-loading">
         <StakeFormSkeleton />
       </div>
     );

@@ -1,7 +1,7 @@
 export function StakeFormSkeleton() {
-  const s = 'animate-pulse rounded bg-surface-card';
+  const s = 'animate-pulse rounded bg-ink-800';
   return (
-    <div className="rounded-lg border border-line bg-surface-card p-4" aria-hidden="true">
+    <div className="rounded-xl border border-ink-700 bg-ink-850 p-5" aria-hidden="true">
       <div className={`${s} h-5 w-1/3`} />
       <div className={`${s} mt-2 h-4 w-2/3`} />
       <div className={`${s} mt-4 h-11 w-full`} />

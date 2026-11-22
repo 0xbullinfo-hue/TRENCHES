@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState, useCallback, useContext } from 'react';
+import React, { useState, useCallback, useContext, useEffect } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { GenesisContext } from '@/context/GenesisContext';
 import { CurrentStakeCard } from './CurrentStakeCard';
 import { StakeForm } from './StakeForm';
 import { StakeSuccessToast } from './StakeSuccessToast';
-import { CheckCircle2 } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2 } from 'lucide-react';
 
 export interface InitialStakeData {
   wallet: string;
@@ -58,6 +58,33 @@ export function StakeClientView({
   const [stakeData, setStakeData] = useState<InitialStakeData>(initialData);
   const [showAdditionalForm, setShowAdditionalForm] = useState<boolean>(false);
   const [showSuccessToast, setShowSuccessToast] = useState<boolean>(false);
+  const [poolInfo, setPoolInfo] = useState<{
+    configured?: boolean;
+    poolUrl?: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return;
+    let active = true;
+    const controller = new AbortController();
+    fetch('/api/stakepoint/pools', { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { configured?: boolean; pools?: Array<{ poolUrl?: string }> } | null) => {
+        if (!active || !json) return;
+        const firstUrl = Array.isArray(json.pools) ? json.pools[0]?.poolUrl ?? null : null;
+        if (typeof json.configured === 'boolean' || firstUrl) {
+          setPoolInfo({
+            configured: typeof json.configured === 'boolean' ? json.configured : undefined,
+            poolUrl: firstUrl,
+          });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
 
   const fetchStatus = useCallback(async () => {
     try {
@@ -77,10 +104,8 @@ export function StakeClientView({
   const handleStakeSuccess = async () => {
     setShowSuccessToast(true);
     await fetchStatus();
-    await Promise.all([
-      genesis?.refreshAuthSession?.().catch(() => undefined),
-      genesis?.refreshAll?.().catch(() => undefined),
-    ]);
+    await genesis?.refreshAuthSession?.().catch(() => undefined);
+    await genesis?.refreshAll?.().catch(() => undefined);
     setShowAdditionalForm(false);
   };
 
@@ -88,14 +113,21 @@ export function StakeClientView({
   const showForm = !isActivePro || showAdditionalForm;
   const initialPrefill = stakeData.gap_to_pro_usd > 0 ? stakeData.gap_to_pro_usd : 250;
   const stakePointConfigured =
+    poolInfo?.configured ??
     stakeData.stakepoint?.configured ??
     Boolean(
       process.env.NEXT_PUBLIC_STAKEPOINT_PROGRAM_ID?.trim() &&
         process.env.NEXT_PUBLIC_STAKEPOINT_POOL_ID?.trim()
     );
+  const resolvedPoolUrl =
+    poolInfo?.poolUrl ||
+    (process.env.NEXT_PUBLIC_STAKEPOINT_POOL_ID?.trim()
+      ? `https://stakepoint.app/pool/${process.env.NEXT_PUBLIC_STAKEPOINT_POOL_ID.trim()}`
+      : 'https://stakepoint.app/pools');
 
-  // Reflect actual server/admin membership without synthesizing a fake PRO staking position (Amendment 04 §9)
-  const currentStatusLabel = genesis?.isAdmin
+  // Reflect actual server/admin membership without synthesizing a fake PRO staking position (Amendment 04 §9, D1)
+  const isAdminWallet = Boolean(genesis?.authSession?.isAdmin || genesis?.isAdmin);
+  const currentStatusLabel = isAdminWallet
     ? isActivePro
       ? 'ADMIN · PRO STAKE ACTIVE'
       : 'ADMIN (NO ACTIVE STAKE)'
@@ -115,14 +147,14 @@ export function StakeClientView({
     >
       {/* Page Header */}
       <div className={embedded ? 'space-y-1.5' : 'space-y-2 text-center'}>
-        <h1 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-white">
+        <h1 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-tl-primary">
           Stake $H42 to unlock Pro
         </h1>
         <p
           className={
             embedded
-              ? 'font-sans text-sm text-muted leading-relaxed max-w-xl'
-              : 'font-sans text-sm text-muted leading-relaxed max-w-md mx-auto'
+              ? 'font-sans text-sm text-tl-secondary leading-relaxed max-w-xl'
+              : 'font-sans text-sm text-tl-secondary leading-relaxed max-w-md mx-auto'
           }
         >
           Real-time signals, push alerts, and full terminal access. Stake for 90 days to qualify.
@@ -148,6 +180,7 @@ export function StakeClientView({
           genesisPriceUsd={stakeData.thresholds?.pro?.genesis_usd_price ?? 0}
           initialAmountUsd={initialPrefill}
           stakePointConfigured={stakePointConfigured}
+          stakePointPoolUrl={resolvedPoolUrl}
           currentStatusLabel={currentStatusLabel}
           onSubmitStakeTransaction={onSubmitStakeTransaction}
           onStakeSuccess={handleStakeSuccess}
@@ -155,25 +188,25 @@ export function StakeClientView({
       ) : (
         <div
           data-testid="stake-pro-active-summary"
-          className="rounded-xl bg-surface border border-brand p-6 sm:p-8 shadow-none space-y-5"
+          className="rounded-xl bg-ink-850 border border-mint-600/60 p-6 sm:p-8 shadow-none space-y-5"
         >
           <div className="space-y-2 text-center">
-            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-brand/15 text-brand border border-brand/30">
+            <span className="inline-flex items-center px-3 py-1 rounded-full font-mono text-xs font-bold bg-mint-900/50 text-mint-400 border border-mint-700/60">
               PRO MEMBERSHIP ACTIVE
             </span>
-            <h2 className="font-sans text-xl font-bold text-white">
+            <h2 className="font-sans text-xl font-bold text-tl-primary">
               Full Terminal Access Unlocked
             </h2>
-            <p className="font-sans text-sm text-muted">
+            <p className="font-sans text-sm text-tl-secondary">
               Manage Telegram notifications in the Account Drawer → Notifications tab.
             </p>
           </div>
 
-          <div className="pt-3 border-t border-line space-y-2">
-            <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-brand">
+          <div className="pt-3 border-t border-ink-700 space-y-2">
+            <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-mint-400">
               PRO BENEFITS
             </div>
-            <ul className="space-y-1.5 font-sans text-xs text-muted">
+            <ul className="space-y-1.5 font-sans text-xs text-tl-secondary">
               {[
                 'Alpha Calls access',
                 'Max Alpha access',
@@ -182,16 +215,30 @@ export function StakeClientView({
                 'Automated TP/SL alerts',
               ].map((benefit) => (
                 <li key={benefit} className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-mint-400 shrink-0" aria-hidden="true" />
                   <span>{benefit}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <p className="font-mono text-[11px] text-dim text-center pt-1">
-            Unstake · subject to 90-day cooldown • Powered by StakePoint
-          </p>
+          <div className="pt-1 flex flex-col items-center gap-1.5 text-center">
+            {stakePointConfigured && (
+              <a
+                href={resolvedPoolUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="stakepoint-pool-link"
+                className="font-mono text-xs font-semibold text-mint-400 hover:text-mint-300 hover:underline inline-flex items-center gap-1 rounded tl-focus-ring"
+              >
+                <span>View pool on StakePoint →</span>
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </a>
+            )}
+            <p className="font-mono text-[11px] text-tl-tertiary">
+              Unstake · subject to 90-day cooldown • Powered by StakePoint
+            </p>
+          </div>
         </div>
       )}
 

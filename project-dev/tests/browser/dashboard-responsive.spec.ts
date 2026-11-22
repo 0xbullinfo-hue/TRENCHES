@@ -308,11 +308,13 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
       }
     }
 
-    // 6. Stake workspace
+    // 6. Stake workspace (D9: single unified StakeClientView surface without duplicate DashboardStakingCard)
     await page.getByTestId('tab-stake').click();
     await expect(page).toHaveURL(/tab=STAKE/i);
     await expect(page.getByTestId('stake-workspace')).toBeVisible();
-    await expect(page.locator('body')).toContainText(/Staking — \$H42/i);
+    await expect(page.getByTestId('stake-verified-form')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('body')).toContainText(/Stake \$H42 to unlock Pro/i);
+    await expect(page.locator('body')).not.toContainText(/Staking — \$H42/i);
 
     // 7. Review Queue workspace (formerly Admin)
     await page.getByTestId('tab-review-queue').click();

@@ -25,11 +25,8 @@ import {
 import { TokenArtwork } from './TokenArtwork';
 import { AlphaCallCard } from './AlphaCallCard';
 import { MarketDataBadge, compareChangeDesc, formatChangePct } from './MarketDataBadge';
-import { DashboardStakingCard } from '@/components/stake/DashboardStakingCard';
 import { SignalsGridSkeleton } from '@/components/dashboard/skeletons/SignalsGridSkeleton';
 import { StakeFormSkeleton } from '@/components/dashboard/skeletons/StakeFormSkeleton';
-import { TrustStripSkeleton } from '@/components/dashboard/skeletons/TrustStripSkeleton';
-import { TrustStrip, type TrustMetrics } from '@/components/trust/TrustStrip';
 import { StakeClientView, type InitialStakeData } from '@/components/stake/StakeClientView';
 import { AlphaInspectorModal, getPrimaryMarketUrl } from './AlphaInspectorModal';
 import { CampaignSection } from '@/components/campaigns/CampaignSection';
@@ -332,7 +329,6 @@ export const IncubatorHub: React.FC = () => {
   const [stakeStatusLoading, setStakeStatusLoading] = useState(false);
   const [stakeStatusError, setStakeStatusError] = useState<string | null>(null);
   const [stakeRequiresAuth, setStakeRequiresAuth] = useState(false);
-  const [trustMetrics, setTrustMetrics] = useState<TrustMetrics | null>(null);
 
   const [inspectedToken, setInspectedToken] = useState<AlphaItem | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -658,67 +654,53 @@ export const IncubatorHub: React.FC = () => {
     }
   }, [currentTab]);
 
-  useEffect(() => {
-    if (currentTab !== 'STAKE') return;
-    let active = true;
-    fetch('/api/ledger/stats', { cache: 'default' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data?.ok || !data?.stats) return;
-        const total = data.stats.totalRecordedCalls;
-        const wr = data.stats.winRate;
-        if (typeof total === 'number' && total > 0 && typeof wr === 'number' && Number.isFinite(wr)) {
-          setTrustMetrics({ signalCount: total, winRate: Math.round(wr) });
-        } else {
-          setTrustMetrics(null);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [currentTab]);
+  const buildDemoStakeFixture = useCallback(
+    (wallet: string): InitialStakeData => ({
+      wallet,
+      current_tier:
+        currentMembershipTier === 'PRO'
+          ? 'pro'
+          : currentMembershipTier === 'MEMBER'
+          ? 'member'
+          : 'free',
+      stake: {
+        amount_raw: '0',
+        amount_genesis: 0,
+        amount_usd: 0,
+        staked_at: null,
+        unlocks_at: null,
+        days_remaining: 0,
+        status: 'none',
+      },
+      thresholds: {
+        pro: {
+          genesis_usd_price: 0,
+          token_amount: '0',
+        },
+      },
+      eligible_for_pro: false,
+      gap_to_pro_usd: 250,
+      stakepoint: {
+        configured: false,
+        program_configured: false,
+        pool_configured: false,
+      },
+    }),
+    [currentMembershipTier]
+  );
 
-  const fetchStakeStatus = useCallback(async () => {
-    if (!isWalletVerified) {
-      setStakeStatusData(null);
-      setStakeStatusError(null);
-      setStakeRequiresAuth(connected);
-      return;
-    }
-
-    setStakeStatusLoading(true);
-    setStakeStatusError(null);
-    setStakeRequiresAuth(false);
-    try {
-      const res = await fetch('/api/stake/status', {
-        credentials: 'same-origin',
-        cache: 'no-store',
-      });
-      if (res.status === 401) {
-        setStakeStatusData(null);
-        setStakeRequiresAuth(true);
-        return;
-      }
-      if (!res.ok) {
-        const json = await res.json().catch(() => ({}));
-        throw new Error(json.message || 'Unable to load stake status.');
-      }
-      const json = (await res.json()) as InitialStakeData;
-      setStakeStatusData(json);
-    } catch (err: unknown) {
-      setStakeStatusError((err as Error)?.message || 'Failed to load staking status.');
-    } finally {
-      setStakeStatusLoading(false);
-    }
-  }, [connected, isWalletVerified]);
-
-  useEffect(() => {
-    if (currentTab !== 'STAKE') return;
-    let active = true;
-    const run = async () => {
+  const syncStakeStatus = useCallback(
+    async (isActive: () => boolean = () => true) => {
       if (!isWalletVerified) {
-        if (active) {
+        if (!isLiveSessionMode && demoEnabled && connected && publicKeyBase58) {
+          if (isActive()) {
+            setStakeStatusData(buildDemoStakeFixture(publicKeyBase58));
+            setStakeStatusError(null);
+            setStakeRequiresAuth(false);
+          }
+          return;
+        }
+        if (isActive()) {
           setStakeStatusData(null);
           setStakeStatusError(null);
           setStakeRequiresAuth(connected);
@@ -726,7 +708,7 @@ export const IncubatorHub: React.FC = () => {
         return;
       }
 
-      if (active) {
+      if (isActive()) {
         setStakeStatusLoading(true);
         setStakeStatusError(null);
         setStakeRequiresAuth(false);
@@ -736,7 +718,7 @@ export const IncubatorHub: React.FC = () => {
           credentials: 'same-origin',
           cache: 'no-store',
         });
-        if (!active) return;
+        if (!isActive()) return;
         if (res.status === 401) {
           setStakeStatusData(null);
           setStakeRequiresAuth(true);
@@ -747,20 +729,37 @@ export const IncubatorHub: React.FC = () => {
           throw new Error(json.message || 'Unable to load stake status.');
         }
         const json = (await res.json()) as InitialStakeData;
-        if (active) setStakeStatusData(json);
+        if (isActive()) setStakeStatusData(json);
       } catch (err: unknown) {
-        if (active) {
+        if (isActive()) {
           setStakeStatusError((err as Error)?.message || 'Failed to load staking status.');
         }
       } finally {
-        if (active) setStakeStatusLoading(false);
+        if (isActive()) setStakeStatusLoading(false);
       }
-    };
-    run();
+    },
+    [
+      buildDemoStakeFixture,
+      connected,
+      demoEnabled,
+      isLiveSessionMode,
+      isWalletVerified,
+      publicKeyBase58,
+    ]
+  );
+
+  const fetchStakeStatus = useCallback(() => syncStakeStatus(), [syncStakeStatus]);
+
+  useEffect(() => {
+    if (currentTab !== 'STAKE') return;
+    let active = true;
+    queueMicrotask(() => {
+      void syncStakeStatus(() => active);
+    });
     return () => {
       active = false;
     };
-  }, [currentTab, connected, publicKeyBase58, isWalletVerified]);
+  }, [currentTab, syncStakeStatus]);
 
   const isProTier = currentMembershipTier === 'PRO';
 
@@ -1123,25 +1122,25 @@ export const IncubatorHub: React.FC = () => {
               !connected ? (
                 <div
                   data-testid="stake-disconnected-card"
-                  className="rounded-xl bg-surface border border-border-default p-6 sm:p-8 max-w-xl mx-auto space-y-5"
+                  className="rounded-xl bg-ink-850 border border-ink-700 p-6 sm:p-8 max-w-xl mx-auto space-y-5 shadow-none"
                 >
                   <div className="space-y-1">
-                    <div className="font-mono text-xs font-bold uppercase tracking-wider text-brand">
+                    <div className="font-mono text-xs font-bold uppercase tracking-wider text-mint-400">
                       UNLOCK PRO ACCESS
                     </div>
-                    <h3 className="font-sans text-xl font-black text-white uppercase tracking-tight">
+                    <h3 className="font-sans text-xl font-extrabold text-tl-primary uppercase tracking-tight">
                       Stake $H42 for PRO Access
                     </h3>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
-                    <div className="p-3.5 rounded-lg bg-surface-card border border-border-default space-y-1">
-                      <div className="text-[10px] font-bold uppercase text-muted">CURRENT STATUS</div>
-                      <div className="font-bold text-white uppercase">CONNECT WALLET</div>
+                    <div className="p-3.5 rounded-lg bg-ink-800 border border-ink-600 space-y-1">
+                      <div className="text-[10px] font-bold uppercase text-tl-secondary">CURRENT STATUS</div>
+                      <div className="font-bold text-tl-primary uppercase">CONNECT WALLET</div>
                     </div>
-                    <div className="p-3.5 rounded-lg bg-surface-card border border-border-default space-y-1">
-                      <div className="text-[10px] font-bold uppercase text-muted">PRO REQUIREMENT</div>
-                      <div className="font-bold text-brand uppercase">
+                    <div className="p-3.5 rounded-lg bg-ink-800 border border-ink-600 space-y-1">
+                      <div className="text-[10px] font-bold uppercase text-tl-secondary">PRO REQUIREMENT</div>
+                      <div className="font-bold text-mint-400 uppercase">
                         250 USD EQUIVALENT STAKED · 90-DAY LOCK
                       </div>
                     </div>
@@ -1149,90 +1148,83 @@ export const IncubatorHub: React.FC = () => {
 
                   <Button
                     type="button"
+                    theme="ink"
                     variant="primary"
                     size="lg"
                     data-testid="connect-to-stake-btn"
                     onClick={connectWallet}
-                    className="w-full min-h-[44px] font-sans text-xs font-black uppercase tracking-wider"
+                    className="w-full min-h-[44px] font-sans text-xs font-bold uppercase tracking-wider"
                   >
                     CONNECT TO STAKE
                   </Button>
                 </div>
-              ) : isLiveSessionMode && (authChecking || !isWalletVerified) ? (
-                <div data-testid="stake-premount-guard" className="py-2">
+              ) : isLiveSessionMode && (!isWalletVerified || (authChecking && !stakeStatusData)) ? (
+                <div data-testid="stake-premount-guard" className="max-w-[560px] mx-auto py-2">
                   <StakeFormSkeleton />
                 </div>
               ) : (
-                <div data-testid="stake-workspace" className="space-y-6">
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    <div className="lg:col-span-5 space-y-4">
-                      <Suspense fallback={<TrustStripSkeleton />}>
-                        <TrustStrip metrics={trustMetrics} />
-                      </Suspense>
-                      <ErrorBoundary panelName="StakePoint Pool Card">
-                        <DashboardStakingCard showTelegram={false} hideActionButton={true} />
-                      </ErrorBoundary>
+                <div data-testid="stake-workspace" className="max-w-[560px] mx-auto space-y-4">
+                  {stakeStatusLoading ? (
+                    <StakeFormSkeleton />
+                  ) : stakeStatusError ? (
+                    <div
+                      role="alert"
+                      className="rounded-xl bg-ink-850 border border-status-error/50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-none"
+                    >
+                      <div className="flex items-center gap-2.5 text-status-error text-xs font-semibold">
+                        <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{stakeStatusError}</span>
+                      </div>
+                      <Button
+                        type="button"
+                        theme="ink"
+                        variant="secondary"
+                        size="sm"
+                        onClick={fetchStakeStatus}
+                        className="font-mono text-xs font-bold shrink-0"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
+                        Retry
+                      </Button>
                     </div>
-
-                    <div className="lg:col-span-7">
-                      {stakeStatusLoading ? (
-                        <StakeFormSkeleton />
-                      ) : stakeStatusError ? (
-                        <div role="alert" className="rounded-xl bg-danger/10 border border-danger/40 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div className="flex items-center gap-2.5 text-danger text-xs font-semibold">
-                            <AlertTriangle className="w-4 h-4 shrink-0" />
-                            <span>{stakeStatusError}</span>
-                          </div>
+                  ) : stakeStatusData ? (
+                    <div className="space-y-4">
+                      <div className="rounded-xl bg-ink-850 border border-ink-700 px-4 py-3 flex items-center justify-between gap-2 shadow-none">
+                        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-tl-secondary">
+                          Verify &amp; Confirm StakePoint Transaction
+                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
                           <Button
                             type="button"
-                            variant="secondary"
+                            theme="ink"
+                            variant="ghost"
                             size="sm"
                             onClick={fetchStakeStatus}
-                            className="font-mono text-xs font-bold shrink-0"
+                            className="h-8 px-2.5 text-xs font-mono text-tl-secondary hover:text-tl-primary"
                           >
-                            <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-                            Retry
+                            <RefreshCw className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
+                            Refresh
                           </Button>
+                          <Link
+                            href="/dashboard/stake"
+                            className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-mint-400 hover:text-mint-300 hover:underline rounded px-1 tl-focus-ring"
+                          >
+                            <span>Full view</span>
+                            <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          </Link>
                         </div>
-                      ) : stakeStatusData ? (
-                        <div className="rounded-xl bg-surface border border-border-default p-5 sm:p-6 space-y-4">
-                          <div className="flex items-center justify-between gap-2 pb-3 border-b border-border-default">
-                            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted">
-                              Verify &amp; Confirm StakePoint Transaction
-                            </span>
-                            <div className="flex items-center gap-2">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={fetchStakeStatus}
-                                className="h-8 px-2.5 text-xs font-mono text-muted hover:text-white"
-                              >
-                                <RefreshCw className="w-3.5 h-3.5 mr-1" />
-                                Refresh
-                              </Button>
-                              <Link
-                                href="/dashboard/stake"
-                                className="inline-flex items-center gap-1 text-xs font-mono font-bold text-brand hover:underline rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
-                              >
-                                <span>Full view</span>
-                                <ArrowUpRight className="w-3.5 h-3.5" />
-                              </Link>
-                            </div>
-                          </div>
-                          <ErrorBoundary panelName="Stake Verification">
-                            <StakeClientView
-                              key={`${stakeStatusData.wallet}-${stakeStatusData.stake.amount_raw}-${stakeStatusData.stake.status}`}
-                              initialData={stakeStatusData}
-                              embedded
-                            />
-                          </ErrorBoundary>
-                        </div>
-                      ) : stakeRequiresAuth ? (
-                        <StakeFormSkeleton />
-                      ) : null}
+                      </div>
+                      <ErrorBoundary panelName="Stake Verification">
+                        <StakeClientView
+                          key={stakeStatusData.wallet}
+                          initialData={stakeStatusData}
+                          embedded
+                        />
+                      </ErrorBoundary>
                     </div>
-                  </div>
+                  ) : stakeRequiresAuth ? (
+                    <StakeFormSkeleton />
+                  ) : null}
                 </div>
               )
             ) : currentTab === 'RAIDS' ? (

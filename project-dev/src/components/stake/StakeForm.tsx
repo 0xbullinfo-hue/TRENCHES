@@ -24,6 +24,7 @@ export interface StakeFormProps {
   genesisPriceUsd: number;
   initialAmountUsd?: number;
   stakePointConfigured?: boolean;
+  stakePointPoolUrl?: string | null;
   currentStatusLabel?: string;
   onSubmitStakeTransaction?: (params: {
     amountUsd: number;
@@ -49,6 +50,7 @@ export function StakeForm({
   genesisPriceUsd,
   initialAmountUsd = 250,
   stakePointConfigured,
+  stakePointPoolUrl,
   currentStatusLabel,
   onSubmitStakeTransaction,
   onStakeSuccess,
@@ -76,9 +78,10 @@ export function StakeForm({
   const unlockDateFormatted = useMemo(() => getUnlockDate(90), []);
 
   const stakepointUrl =
-    process.env.NEXT_PUBLIC_STAKEPOINT_POOL_ID
+    stakePointPoolUrl?.trim() ||
+    (process.env.NEXT_PUBLIC_STAKEPOINT_POOL_ID
       ? `https://stakepoint.app/pool/${process.env.NEXT_PUBLIC_STAKEPOINT_POOL_ID}`
-      : 'https://stakepoint.app/pools';
+      : 'https://stakepoint.app/pools');
   const isStakePointConfigured =
     stakePointConfigured ??
     Boolean(
@@ -214,32 +217,32 @@ export function StakeForm({
     <form
       onSubmit={handleVerifyTx}
       data-testid="stake-verified-form"
-      className="rounded-xl bg-surface border border-border-default p-5 sm:p-6 shadow-none space-y-5"
+      className="rounded-xl bg-ink-850 border border-ink-700 p-5 sm:p-6 shadow-none space-y-5"
     >
       {/* Unlock Header + Authoritative Requirement Strip (Amendment 04 §8.3) */}
-      <div className="space-y-3 pb-4 border-b border-line">
+      <div className="space-y-3 pb-4 border-b border-ink-700">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <ShieldCheck className="w-5 h-5 text-brand shrink-0" />
-            <h2 className="font-mono text-sm sm:text-base font-black text-brand uppercase tracking-wider truncate">
+            <ShieldCheck className="w-5 h-5 text-mint-400 shrink-0" aria-hidden="true" />
+            <h2 className="font-mono text-sm sm:text-base font-bold text-mint-400 uppercase tracking-wider truncate">
               UNLOCK PRO ACCESS
             </h2>
           </div>
-          <span className="text-2xs font-mono text-brand font-bold bg-brand/10 border border-brand/30 px-2.5 py-0.5 rounded-full uppercase shrink-0">
+          <span className="text-[11px] font-mono text-mint-400 font-semibold bg-mint-900/50 border border-mint-700/60 px-2.5 py-0.5 rounded-md uppercase shrink-0">
             90-Day Lock
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-mono text-xs">
-          <div className="p-3 rounded-lg bg-surface-card border border-line space-y-1">
-            <div className="text-[10px] font-bold uppercase text-muted">CURRENT STATUS</div>
-            <div data-testid="stake-current-status" className="font-bold text-white uppercase">
+          <div className="p-3 rounded-lg bg-ink-800 border border-ink-600 space-y-1">
+            <div className="text-[10px] font-bold uppercase text-tl-secondary">CURRENT STATUS</div>
+            <div data-testid="stake-current-status" className="font-bold text-tl-primary uppercase">
               {resolvedStatus}
             </div>
           </div>
-          <div className="p-3 rounded-lg bg-surface-card border border-line space-y-1">
-            <div className="text-[10px] font-bold uppercase text-muted">PRO REQUIREMENT</div>
-            <div className="font-bold text-brand uppercase">
+          <div className="p-3 rounded-lg bg-ink-800 border border-ink-600 space-y-1">
+            <div className="text-[10px] font-bold uppercase text-tl-secondary">PRO REQUIREMENT</div>
+            <div className="font-bold text-mint-400 uppercase">
               250 USD EQUIVALENT STAKED · 90-DAY LOCK
             </div>
           </div>
@@ -248,11 +251,11 @@ export function StakeForm({
 
       {/* AMOUNT TO STAKE */}
       <div className="space-y-2">
-        <label htmlFor="usd-amount" className="block font-mono text-xs font-bold text-muted uppercase">
+        <label htmlFor="usd-amount" className="block font-mono text-xs font-bold text-tl-secondary uppercase">
           AMOUNT TO STAKE
         </label>
         <div className="relative flex items-center">
-          <span className="absolute left-4 font-mono text-lg font-bold text-muted">$</span>
+          <span className="absolute left-4 font-mono text-lg font-bold text-tl-secondary">$</span>
           <input
             id="usd-amount"
             type="text"
@@ -261,23 +264,23 @@ export function StakeForm({
             onChange={handleInputChange}
             disabled={isBusy}
             placeholder="Enter amount"
-            className={`w-full min-h-[44px] h-12 pl-8 pr-20 rounded-lg bg-surface-card border ${
+            className={`w-full min-h-[44px] h-12 pl-8 pr-20 rounded-lg bg-ink-800 border ${
               isAboveBalance
-                ? 'border-danger focus:border-danger text-danger'
-                : 'border-line focus:border-brand text-ink'
-            } font-mono text-lg font-bold tnum transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60`}
+                ? 'border-status-error focus:border-status-error text-status-error'
+                : 'border-ink-600 focus:border-mint-400 text-tl-primary'
+            } font-mono text-lg font-bold tabular-nums transition-colors tl-focus-ring disabled:opacity-60`}
           />
           <button
             type="button"
             onClick={handleMaxClick}
             disabled={isBusy}
-            className="absolute right-2 min-h-[36px] px-3 py-1.5 rounded bg-surface hover:bg-surface-3 border border-line font-sans text-2xs font-bold text-brand cursor-pointer uppercase transition-colors disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+            className="absolute right-2 min-h-[36px] px-3 py-1.5 rounded-md bg-ink-850 hover:bg-ink-750 border border-ink-600 hover:border-mint-500 font-mono text-[11px] font-bold text-mint-400 cursor-pointer uppercase transition-colors disabled:opacity-50 tl-focus-ring"
           >
             Max
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-2xs font-mono pt-1 text-muted tnum">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono pt-1 text-tl-secondary tabular-nums">
           <span>
             {equivalentTokens !== null
               ? `≈ ${formatTokenDisplay(equivalentTokens)} $H42`
@@ -288,36 +291,37 @@ export function StakeForm({
           )}
         </div>
         {isAboveBalance && (
-          <p role="alert" className="text-2xs font-mono font-bold text-danger">
+          <p role="alert" className="text-[11px] font-mono font-bold text-status-error">
             Insufficient balance: entered amount exceeds connected wallet holdings.
           </p>
         )}
       </div>
 
-      {/* Lock Duration Summary + StakePoint Pool Reference */}
-      <div className="rounded-lg bg-surface-card border border-line p-3.5 space-y-2 font-sans text-xs">
-        <div className="flex justify-between items-center gap-2 text-muted">
+      {/* Lock Duration Summary + Restrained StakePoint Pool Link */}
+      <div className="rounded-lg bg-ink-800 border border-ink-600 p-3.5 space-y-2 font-sans text-xs">
+        <div className="flex justify-between items-center gap-2 text-tl-secondary">
           <span>Lock Period</span>
-          <span className="font-mono text-white font-bold">90 Days</span>
+          <span className="font-mono text-tl-primary font-bold">90 Days</span>
         </div>
-        <div className="flex justify-between items-center gap-2 text-muted">
+        <div className="flex justify-between items-center gap-2 text-tl-secondary">
           <span>Unlock Date</span>
-          <span className="font-mono text-white font-bold">{unlockDateFormatted}</span>
+          <span className="font-mono text-tl-primary font-bold">{unlockDateFormatted}</span>
         </div>
-        <div className="flex justify-between items-center gap-2 text-muted">
+        <div className="flex justify-between items-center gap-2 text-tl-secondary">
           <span>Staking Provider</span>
           {isStakePointConfigured ? (
             <a
               href={stakepointUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-mono text-brand font-bold hover:underline inline-flex items-center gap-1"
+              data-testid="stakepoint-pool-link"
+              className="font-mono text-mint-400 font-bold hover:text-mint-300 hover:underline inline-flex items-center gap-1 rounded tl-focus-ring"
             >
               <span>Stake $H42 on StakePoint →</span>
-              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             </a>
           ) : (
-            <span className="font-mono text-muted font-bold">StakePoint (Pending Config)</span>
+            <span className="font-mono text-tl-tertiary font-semibold">StakePoint (Pending Config)</span>
           )}
         </div>
       </div>
@@ -325,12 +329,12 @@ export function StakeForm({
       {!isStakePointConfigured && (
         <div
           data-testid="stakepoint-not-configured"
-          className="rounded-lg bg-surface-card border border-border-default p-3.5 space-y-1 text-left"
+          className="rounded-lg bg-ink-800 border border-ink-600 p-3.5 space-y-1 text-left"
         >
-          <p className="font-sans text-xs font-semibold text-white">
+          <p className="font-sans text-xs font-semibold text-tl-primary">
             StakePoint staking is not yet configured.
           </p>
-          <p className="font-sans text-2xs text-muted leading-relaxed">
+          <p className="font-sans text-[11px] text-tl-secondary leading-relaxed">
             The official $H42 StakePoint pool and on-chain verification program will be enabled after token launch and pool creation.
           </p>
         </div>
@@ -338,7 +342,7 @@ export function StakeForm({
 
       {/* Existing Transaction Signature Input (Verified inside same single-CTA form) */}
       <div className="space-y-1.5">
-        <label htmlFor="tx-sig" className="block font-mono text-[11px] font-bold text-muted uppercase">
+        <label htmlFor="tx-sig" className="block font-mono text-[11px] font-bold text-tl-secondary uppercase">
           StakePoint Transaction Signature
         </label>
         <input
@@ -355,7 +359,7 @@ export function StakeForm({
               ? 'Paste StakePoint transaction signature...'
               : 'Transaction confirmation activates once StakePoint pool is configured...'
           }
-          className="w-full min-h-[44px] h-11 px-3.5 rounded-lg bg-surface-card border border-line focus:border-brand font-mono text-xs text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full min-h-[44px] h-11 px-3.5 rounded-lg bg-ink-800 border border-ink-600 focus:border-mint-400 font-mono text-xs text-tl-primary placeholder:text-tl-tertiary tl-focus-ring disabled:opacity-50 disabled:cursor-not-allowed"
         />
       </div>
 
@@ -364,7 +368,7 @@ export function StakeForm({
         <p
           role="alert"
           data-testid="stake-tx-error"
-          className="font-mono text-xs text-danger font-semibold rounded-lg bg-danger/10 border border-danger/30 px-3 py-2"
+          className="font-mono text-xs text-status-error font-semibold rounded-lg bg-status-error/10 border border-status-error/35 px-3 py-2"
         >
           {errorMessage}
         </p>
@@ -375,16 +379,16 @@ export function StakeForm({
         type="submit"
         data-testid="lock-tokens-btn"
         disabled={isBusy}
-        className="w-full min-h-[44px] h-12 px-4 rounded-lg bg-brand hover:bg-brand-bright text-canvas font-sans font-black text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-none disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+        className="w-full min-h-[44px] h-12 px-4 rounded-lg bg-mint-400 hover:bg-mint-300 text-tl-inverse font-sans font-bold text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-none disabled:opacity-60 disabled:cursor-not-allowed tl-focus-ring"
       >
         {isBusy ? (
           <>
-            <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
             <span>PROCESSING...</span>
           </>
         ) : (
           <>
-            <Lock className="w-4 h-4 shrink-0" />
+            <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>LOCK TOKENS</span>
           </>
         )}
@@ -394,21 +398,21 @@ export function StakeForm({
       {timelineStep !== 'idle' && <StakeStatusTimeline step={timelineStep} />}
 
       {/* PRO BENEFITS + Cooldown Footer (Amendment 04 §8.3) */}
-      <div className="pt-4 border-t border-line space-y-2.5">
-        <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-brand">
+      <div className="pt-4 border-t border-ink-700 space-y-2.5">
+        <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-mint-400">
           PRO BENEFITS
         </div>
-        <ul className="space-y-1.5 font-sans text-xs text-muted">
+        <ul className="space-y-1.5 font-sans text-xs text-tl-secondary">
           {PRO_BENEFITS.map((benefit) => (
             <li key={benefit} className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-brand shrink-0" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-mint-400 shrink-0" aria-hidden="true" />
               <span>{benefit}</span>
             </li>
           ))}
         </ul>
       </div>
 
-      <p className="font-mono text-[11px] text-dim text-center leading-relaxed pt-1">
+      <p className="font-mono text-[11px] text-tl-tertiary text-center leading-relaxed pt-1">
         Unstake · subject to 90-day cooldown • Powered by StakePoint
       </p>
     </form>
