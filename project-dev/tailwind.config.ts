@@ -117,6 +117,43 @@ const config: Config = {
           error: "#F87171",
           info: "#5BA9E8",
         },
+
+        // Graphite x Mint Color System v1.0 (§2.2)
+        graphite: {
+          950: "#09090C",
+          900: "#0E0E10",
+          850: "#121216",
+          800: "#16161A",
+          750: "#1C1C22",
+          700: "#22222A",
+          600: "#2E2E38",
+          500: "#4A4A56",
+        },
+        text: {
+          primary: "#E0F5EC",
+          accent: "#4BE5A8",
+          secondary: "#8DB8A8",
+          tertiary: "#6A9686",
+          disabled: "#3F5A50",
+          inverse: "#0E0E10",
+        },
+        "text-primary": "#E0F5EC",
+        "text-accent": "#4BE5A8",
+        "text-secondary": "#8DB8A8",
+        "text-tertiary": "#6A9686",
+        "text-disabled": "#3F5A50",
+        "text-inverse": "#0E0E10",
+        price: {
+          up: "#4BE5A8",
+          down: "#F87171",
+          flat: "#8DB8A8",
+        },
+      },
+      backgroundColor: {
+        canvas: "#0E0E10",
+        surface: "#16161A",
+        elevated: "#1C1C22",
+        input: "#09090C",
       },
       boxShadow: {
         none: "none",
@@ -131,9 +168,14 @@ const config: Config = {
       },
       borderColor: {
         DEFAULT: "#252D38",
-        default: "#252D38",
+        default: "#22222A",
+        strong: "#2E2E38",
+        accent: "#169165",
         hairline: "#252D38",
         "hairline-hover": "#34D399",
+      },
+      ringColor: {
+        focus: "rgba(75, 229, 168, 0.4)",
       },
       borderRadius: {
         none: "0px",
@@ -144,6 +186,9 @@ const config: Config = {
         xl: "12px",
         "2xl": "16px",
         full: "9999px",
+        card: "12px",
+        input: "8px",
+        badge: "4px",
       },
       fontFamily: {
         sans: ["var(--font-sans)", "Inter", "system-ui", "-apple-system", "sans-serif"],
