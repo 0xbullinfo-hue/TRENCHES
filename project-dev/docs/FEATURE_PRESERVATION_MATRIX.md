@@ -79,3 +79,15 @@
 | Existing Feature | Existing Component & File Path | Backend / API / DB Dependencies | Permissions & Entitlement Rules | New Dashboard Location | New Access / Navigation Path | Regression Test Proof |
 |---|---|---|---|---|---|---|
 | 4-step Onboarding Checklist + 4-condition Part 2.4 Getting Started visibility | `OnboardingChecklist.tsx`, `AccountDrawer.tsx`, `AccountDrawerContext.tsx` *(relocated from Overview)* | Per-wallet `localStorage` dismissal (`trenchlabs_onboarding_dismissed_v1:<wallet>`), `/api/verification/status` | Step 1 stays incomplete (`sign once in Overview to verify`) until `cryptoVerified === true`; tab stays visible unless all 4 Part 2.4 conditions hold | `Account Drawer -> GETTING STARTED` tab (`#drawer-panel-GETTING_STARTED`) | Top header Avatar -> `GETTING STARTED` tab -> `Stake on StakePoint`, `Browse Calls ->`, or `Dismiss` | [onboarding_checklist.test.mjs](../tests/unit/onboarding_checklist.test.mjs), [phase2_overview_and_drawer.test.mjs](../tests/unit/phase2_overview_and_drawer.test.mjs), [phase3_overview_and_drawer.test.mjs](../tests/unit/phase3_overview_and_drawer.test.mjs) `[6/9]`, `[9/9]` |
+
+---
+
+## Known Limitations & Scheduled Improvements (Phase 3 Closure Baseline)
+
+The following existing scope boundaries remain active at Phase 3 closure and must be preserved until their dedicated implementation phases:
+
+1. **Pinned Alpha Detail Navigation (`AccountDrawer -> CONTENT`):** Clicking `Open` on a saved Alpha Call or Max Alpha setup in [MyPinnedPosts.tsx](../src/components/dashboard/MyPinnedPosts.tsx) via [AccountDrawer.tsx](../src/components/account/AccountDrawer.tsx#L453-L455) navigates to `ALPHA_FEED` (`ALPHA` or `MAX_ALPHA` feed) and closes the drawer, but does not yet open the specific Alpha detail view (`AlphaResearchDrawer` / `AlphaInspectorModal`) directly. Scheduled for improvement alongside Phase 5 (`Alpha Feed` & `AlphaResearchDrawer`).
+2. **Legacy `?tab=WATCHLIST` Route Handling:** Per Part 4, `/dashboard?tab=WATCHLIST` normalizes cleanly to `OVERVIEW`, while saved Alpha and Raid items reside in **Account Drawer -> `CONTENT`** (`MyPinnedPosts`) rather than auto-opening the drawer on page load.
+3. **Client-Side Wallet-Scoped EVM Binding:** Multi-chain `0x` EVM binding in [AccountDrawer.tsx](../src/components/account/AccountDrawer.tsx#L653-L713) (`setBoundEvmAddress` in [GenesisContext.tsx](../src/context/GenesisContext.tsx)) persists client-side per connected wallet rather than through a backend database endpoint.
+4. **Submit Alpha Backend Pipeline:** Full PRO research submission persistence, duplicate detection, cooldown enforcement, `MORE_INFO_REQUIRED` resubmission endpoints, and audit event logs remain scheduled for **Phase 6** (backend) and **Phase 7** (UI) per [DECISIONS.md](../DECISIONS.md) (`S3`).
+
