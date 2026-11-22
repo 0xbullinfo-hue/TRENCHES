@@ -68,6 +68,17 @@ export const TerminalHeader: React.FC = () => {
   const communityUrl = process.env.NEXT_PUBLIC_COMMUNITY_TG_URL?.trim() || SOCIAL_LINKS.telegram;
   const isDashboardRoute = pathname?.startsWith('/dashboard');
 
+  const accountInitials =
+    connected && authSession.cryptoVerified
+      ? authSession.isAdmin || isAdmin
+        ? 'AD'
+        : tier.id === 'PRO'
+          ? 'PR'
+          : tier.id === 'LAB_MEMBER'
+            ? 'MB'
+            : 'FR'
+      : null;
+
   return (
     <header className="sticky top-0 z-40 w-full bg-canvas border-b border-default">
       <div className="max-w-terminal mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
@@ -92,7 +103,6 @@ export const TerminalHeader: React.FC = () => {
             onClick={handleOpenCommandPalette}
             className="flex-1 max-w-[260px] h-10 px-3 rounded-input bg-input hover:bg-elevated border border-default hover:border-accent text-xs text-text-secondary hover:text-text-primary inline-flex items-center justify-between gap-2 transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
             title="Open quick jump & call lookup (Ctrl+K)"
-            aria-label="Quick jump and call lookup"
           >
             <span className="inline-flex items-center gap-2 truncate">
               <Search className="w-3.5 h-3.5 text-mint-400 shrink-0" />
@@ -155,7 +165,6 @@ export const TerminalHeader: React.FC = () => {
                   : 'border-mint-700 text-text-primary'
                   }`}
                 title="Switch Solana Wallet"
-                aria-label="Switch Solana Wallet"
               >
                 <span
                   className={`w-2 h-2 rounded-full ${!authSession.cryptoVerified
@@ -211,22 +220,21 @@ export const TerminalHeader: React.FC = () => {
             type="button"
             data-testid="account-drawer-trigger"
             onClick={() => drawer?.openDrawer()}
-            aria-label="Open Account Drawer"
             title="Account Drawer"
             className="relative h-10 w-10 rounded-full border border-mint-700 bg-surface hover:bg-elevated hover:border-mint-500 text-text-primary inline-flex items-center justify-center transition-colors shrink-0 focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
           >
-            {connected && authSession.cryptoVerified ? (
-              <span className="font-mono text-xs font-bold text-mint-400 uppercase">
-                {authSession.isAdmin || isAdmin
-                  ? 'AD'
-                  : tier.id === 'PRO'
-                    ? 'PR'
-                    : tier.id === 'LAB_MEMBER'
-                      ? 'MB'
-                      : 'FR'}
-              </span>
+            {accountInitials ? (
+              <>
+                <span aria-hidden="true" className="font-mono text-xs font-bold text-mint-400 uppercase">
+                  {accountInitials}
+                </span>
+                <span className="sr-only">Open Account Drawer</span>
+              </>
             ) : (
-              <User className="w-4 h-4 text-text-secondary" />
+              <>
+                <User className="w-4 h-4 text-text-secondary" />
+                <span className="sr-only">Open Account Drawer</span>
+              </>
             )}
             {drawer?.hasPendingSubmissionNotification && (
               <span
@@ -245,7 +253,7 @@ export const TerminalHeader: React.FC = () => {
           type="button"
           onClick={handleOpenCommandPalette}
           className="flex-1 h-10 px-3 rounded-input bg-input border border-default hover:border-accent text-xs text-text-secondary hover:text-text-primary inline-flex items-center gap-2 font-sans cursor-pointer truncate focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
-          aria-label="Quick jump and token lookup"
+          title="Quick jump and token lookup"
         >
           <Search className="w-3.5 h-3.5 text-mint-400 shrink-0" />
           <span className="truncate">Quick jump...</span>

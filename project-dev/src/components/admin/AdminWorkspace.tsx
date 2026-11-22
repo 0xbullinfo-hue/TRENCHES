@@ -733,7 +733,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- WCAG/axe scrollable-region-focusable requires keyboard access to horizontal scroll container */}
+          <div tabIndex={0} role="region" aria-label="Review queue submissions table" className="overflow-x-auto focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2 rounded-card">
             <table className="w-full text-left border-collapse min-w-[820px]">
               <thead>
                 <tr className="border-b border-default bg-surface font-mono text-[11px] text-text-secondary uppercase tracking-wider">

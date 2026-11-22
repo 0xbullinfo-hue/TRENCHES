@@ -282,7 +282,7 @@ export function DashboardSidebar({
           href={workspaceHref(item.id)}
           data-testid={item.testId}
           title={title}
-          aria-label={item.label}
+          aria-label={collapsed ? item.label : undefined}
           aria-current={isActive ? 'page' : undefined}
           onClick={() => setMobileOpen(false)}
           className={classes}
@@ -298,7 +298,7 @@ export function DashboardSidebar({
         type="button"
         data-testid={item.testId}
         title={title}
-        aria-label={item.label}
+        aria-label={collapsed ? item.label : undefined}
         aria-current={isActive ? 'page' : undefined}
         onClick={() => {
           onSelect(item.id);

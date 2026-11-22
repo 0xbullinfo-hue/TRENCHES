@@ -236,6 +236,9 @@ export const CampaignSection: React.FC<CampaignSectionProps> = ({
               >
                 <div
                   aria-hidden="true"
+                  ref={(el) => {
+                    if (el) el.setAttribute('inert', '');
+                  }}
                   className="pointer-events-none select-none opacity-35 h-full"
                 >
                   <CampaignCard
