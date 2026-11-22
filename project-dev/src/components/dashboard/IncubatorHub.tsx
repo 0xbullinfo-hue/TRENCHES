@@ -17,11 +17,11 @@ import {
 import { useGenesisBalance, useOptionalVerificationDismissal } from '@/context/GenesisContext';
 import { useOptionalAccountDrawer } from '@/context/AccountDrawerContext';
 import { canFetchSessionEndpoints } from '@/lib/auth/sessionGate';
-import { consumeVerificationReturnTo } from '@/lib/auth/returnNavigation';
 import {
+  consumeVerificationReturnTo,
   hasMembershipForReturnTarget,
   initiateVerifiedNavigationOrRedirect,
-} from '@/lib/auth/verificationRouting';
+} from '@/lib/verification-gate';
 import { TokenArtwork } from './TokenArtwork';
 import { AlphaCallCard } from './AlphaCallCard';
 import { MarketDataBadge, compareChangeDesc, formatChangePct } from './MarketDataBadge';
@@ -36,8 +36,12 @@ import { CampaignSection } from '@/components/campaigns/CampaignSection';
 import { AdminWorkspace } from '@/components/admin/AdminWorkspace';
 import { DashboardOverview } from './DashboardOverview';
 import {
+  DASHBOARD_TAB_EVENT,
+  readNavigationFromSearch,
   useDashboardNavigation,
+  type AlphaFeedTab,
   type DashboardWorkspace,
+  type Workspace,
 } from './DashboardNavigationContext';
 import {
   FILTER_CHAINS,
@@ -57,40 +61,16 @@ import {
   Star,
 } from 'lucide-react';
 
-export type DashboardTab = DashboardWorkspace;
-type FilterableWorkspace = 'ALPHA' | 'MAX_ALPHA';
+export type DashboardTab = Workspace;
+type FilterableWorkspace = AlphaFeedTab;
 
-const DASHBOARD_TABS: DashboardTab[] = [
-  'OVERVIEW',
-  'ALPHA',
-  'SOCIAL',
-  'MAX_ALPHA',
-  'STAKE',
-  'SUBMIT_ALPHA',
-  'ADMIN',
-];
-
-/** Reads `?tab=` from the current URL. Missing/unknown/legacy Watchlist values resolve to Overview. */
-const readTabFromUrl = (): DashboardTab => {
-  if (typeof window === 'undefined') return 'OVERVIEW';
-  const params = new URLSearchParams(window.location.search);
-  const tabParam = params.get('tab')?.toUpperCase();
-  if (tabParam === 'WATCHLIST') return 'OVERVIEW';
-  if (tabParam === 'RAIDS') return 'SOCIAL';
-  if (tabParam === 'ALPHA_FEED') {
-    return params.get('feed')?.toUpperCase() === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA';
-  }
-  return DASHBOARD_TABS.includes(tabParam as DashboardTab) ? (tabParam as DashboardTab) : 'OVERVIEW';
-};
-
-const WORKSPACE_TITLES: Record<DashboardTab, { title: string; subtitle: string }> = {
+const WORKSPACE_TITLES: Record<Workspace, { title: string; subtitle: string }> = {
   OVERVIEW: { title: 'Overview', subtitle: 'Membership status, live Alpha teaser, and active Raids' },
-  ALPHA: { title: 'Alpha Calls', subtitle: 'Curated multi-chain trade setups with entry, TP and SL telemetry' },
-  MAX_ALPHA: { title: 'Max Alpha', subtitle: 'High-conviction Pro setups restricted to StakePoint & Pro members' },
-  SOCIAL: { title: 'Raid', subtitle: 'Community X reward campaigns and proof submissions' },
-  STAKE: { title: 'Stake $H42', subtitle: 'StakePoint 90-day staking, transaction verification and Pro access' },
-  SUBMIT_ALPHA: { title: 'Submit Alpha', subtitle: 'Pro community trade submissions and editorial review queue' },
-  ADMIN: { title: 'Admin Desk', subtitle: 'Centralized content publishing, drafts, archive and Raid management' },
+  ALPHA_FEED: { title: 'Alpha Feed', subtitle: 'Curated multi-chain Alpha Calls and Max Alpha research setups' },
+  SUBMIT_ALPHA: { title: 'Submit Alpha', subtitle: 'PRO research submissions and editorial status tracker' },
+  RAIDS: { title: 'Raids', subtitle: 'Community X reward campaigns and proof submissions' },
+  STAKE: { title: 'Stake $H42', subtitle: 'StakePoint 90-day staking, transaction verification and PRO access' },
+  REVIEW_QUEUE: { title: 'Review Queue', subtitle: 'Submission triage, content publishing, drafts and campaign management' },
 };
 
 const FILTER_PLACEHOLDERS: Record<FilterableWorkspace, string> = {
@@ -139,10 +119,15 @@ export const IncubatorHub: React.FC = () => {
     requestUnlockSignature,
   } = useGenesisBalance();
 
-  const [fallbackTab, setFallbackTab] = useState<DashboardTab>('OVERVIEW');
+  const [standaloneNav, setStandaloneNav] = useState<{ workspace: Workspace; feed: AlphaFeedTab }>(() =>
+    typeof window !== 'undefined'
+      ? readNavigationFromSearch(window.location.search)
+      : { workspace: 'OVERVIEW', feed: 'ALPHA' }
+  );
   const [selectedRaidId, setSelectedRaidId] = useState<string | null>(null);
   const [pendingRaidId, setPendingRaidId] = useState<string | null>(null);
-  const currentTab: DashboardTab = navCtx ? navCtx.activeWorkspace : fallbackTab;
+  const currentTab: Workspace = navCtx ? navCtx.activeWorkspace : standaloneNav.workspace;
+  const activeFeedTab: AlphaFeedTab = navCtx ? navCtx.alphaFeedTab : standaloneNav.feed;
 
   // Strictly isolated per-workspace filter states (Section 10)
   const [filtersByWorkspace, setFiltersByWorkspace] = useState<
@@ -170,7 +155,7 @@ export const IncubatorHub: React.FC = () => {
   }, []);
 
   const navigateToTab = useCallback(
-    (tab: DashboardTab, options?: { raidId?: string | null; explicitTabParam?: boolean }) => {
+    (tab: Workspace, options?: { feed?: AlphaFeedTab; raidId?: string | null; explicitTabParam?: boolean }) => {
       if (typeof window !== 'undefined' && options?.raidId !== undefined) {
         const url = new URL(window.location.href);
         if (options.raidId) {
@@ -182,8 +167,11 @@ export const IncubatorHub: React.FC = () => {
         setSelectedRaidId(options.raidId);
       }
 
+      const targetFeed: AlphaFeedTab =
+        tab === 'ALPHA_FEED' ? (options?.feed === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA') : 'ALPHA';
+
       if (navCtx) {
-        navCtx.selectWorkspace(tab);
+        navCtx.selectWorkspace(tab, targetFeed);
         if (tab === 'OVERVIEW' && options?.explicitTabParam && typeof window !== 'undefined') {
           const url = new URL(window.location.href);
           url.pathname = '/dashboard';
@@ -193,13 +181,28 @@ export const IncubatorHub: React.FC = () => {
         return;
       }
 
-      setFallbackTab(tab);
+      setStandaloneNav({ workspace: tab, feed: targetFeed });
       if (typeof window !== 'undefined') {
         const url = new URL(window.location.href);
-        if (tab === 'OVERVIEW' && !options?.explicitTabParam) url.searchParams.delete('tab');
-        else url.searchParams.set('tab', tab);
-        window.history.pushState({ tab }, '', url.toString());
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (tab === 'OVERVIEW' && !options?.explicitTabParam) {
+          url.searchParams.delete('tab');
+          url.searchParams.delete('feed');
+        } else if (tab === 'ALPHA_FEED') {
+          url.searchParams.set('tab', 'ALPHA_FEED');
+          url.searchParams.set('feed', targetFeed);
+        } else {
+          url.searchParams.set('tab', tab);
+          url.searchParams.delete('feed');
+        }
+        window.history.pushState(
+          { tab, ...(tab === 'ALPHA_FEED' ? { feed: targetFeed } : {}) },
+          '',
+          url.toString()
+        );
+        window.dispatchEvent(new Event(DASHBOARD_TAB_EVENT));
+        if (window.scrollY > 0) {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
       }
     },
     [navCtx]
@@ -221,37 +224,38 @@ export const IncubatorHub: React.FC = () => {
   );
 
   const isVerifiedAdmin = isLiveSessionMode
-    ? authSession.walletConnected &&
-      authSession.cryptoVerified &&
-      authSession.tier === 'admin'
-    : Boolean(isAdmin);
+    ? Boolean(
+        authSession.walletConnected &&
+          authSession.cryptoVerified &&
+          authSession.isAdmin
+      )
+    : Boolean(authSession.isAdmin || isAdmin);
 
   const currentMembershipTier: UserMembershipTier = useMemo(() => {
     if (!connected) return 'FREE';
     if (isLiveSessionMode) {
       if (!isWalletVerified || !authSession.cryptoVerified) return 'FREE';
-      if (authSession.tier === 'admin' || authSession.tier === 'pro') return 'PRO';
+      if (authSession.tier === 'pro') return 'PRO';
       if (authSession.tier === 'member') return 'MEMBER';
       return 'FREE';
     }
-    if (isAdmin || tier.id === 'PRO') return 'PRO';
+    if (tier.id === 'PRO') return 'PRO';
     if (tier.id === 'LAB_MEMBER') return 'MEMBER';
     return 'FREE';
-  }, [connected, isLiveSessionMode, isWalletVerified, authSession.cryptoVerified, authSession.tier, isAdmin, tier.id]);
+  }, [connected, isLiveSessionMode, isWalletVerified, authSession.cryptoVerified, authSession.tier, tier.id]);
 
-  // Preview entitlement (on-chain/provider tier) used solely to determine returnTo eligibility
-  // when an unverified wallet clicks an entitled gated workspace per Amendment 04 §2.2.
+  // Preview entitlement reflects actual holding/staking tier only (no Admin -> Pro override per D1).
   const previewEntitlement = useMemo(
     () => ({
-      isMember: Boolean(connected && (isAdmin || tier.id === 'PRO' || tier.id === 'LAB_MEMBER')),
-      isPro: Boolean(connected && (isAdmin || tier.id === 'PRO')),
-      isAdmin: Boolean(connected && isAdmin),
+      isMember: Boolean(connected && (tier.id === 'PRO' || tier.id === 'LAB_MEMBER')),
+      isPro: Boolean(connected && tier.id === 'PRO'),
     }),
-    [connected, isAdmin, tier.id]
+    [connected, tier.id]
   );
 
   const handleSelectTab = useCallback(
-    (tab: DashboardTab) => {
+    (tab: Workspace, feed?: AlphaFeedTab) => {
+      const requestedFeed: AlphaFeedTab = feed === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA';
       if (
         isLiveSessionMode &&
         connected &&
@@ -265,32 +269,31 @@ export const IncubatorHub: React.FC = () => {
             authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
             entitlement: previewEntitlement,
             clearDismissal: dismissal?.clearWalletDismissal,
-            navigateToOverview: () => navigateToTab('OVERVIEW', { explicitTabParam: true }),
+            navigateToOverview: () => navigateToTab('OVERVIEW'),
           });
           return;
         }
         if (
-          (tab === 'ALPHA' && hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: 'ALPHA' }, previewEntitlement)) ||
-          (tab === 'MAX_ALPHA' && hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: 'MAX_ALPHA' }, previewEntitlement)) ||
-          (tab === 'SUBMIT_ALPHA' && hasMembershipForReturnTarget({ workspace: 'SUBMIT_ALPHA' }, previewEntitlement))
+          (tab === 'ALPHA_FEED' &&
+            hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: requestedFeed }, previewEntitlement)) ||
+          (tab === 'SUBMIT_ALPHA' &&
+            hasMembershipForReturnTarget({ workspace: 'SUBMIT_ALPHA' }, previewEntitlement))
         ) {
           const target =
-            tab === 'ALPHA'
-              ? ({ workspace: 'ALPHA_FEED', feed: 'ALPHA' } as const)
-              : tab === 'MAX_ALPHA'
-              ? ({ workspace: 'ALPHA_FEED', feed: 'MAX_ALPHA' } as const)
+            tab === 'ALPHA_FEED'
+              ? ({ workspace: 'ALPHA_FEED', feed: requestedFeed } as const)
               : ({ workspace: 'SUBMIT_ALPHA' } as const);
           initiateVerifiedNavigationOrRedirect({
             target,
             authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
             entitlement: previewEntitlement,
             clearDismissal: dismissal?.clearWalletDismissal,
-            navigateToOverview: () => navigateToTab('OVERVIEW', { explicitTabParam: true }),
+            navigateToOverview: () => navigateToTab('OVERVIEW'),
           });
           return;
         }
       }
-      navigateToTab(tab);
+      navigateToTab(tab, tab === 'ALPHA_FEED' ? { feed: requestedFeed } : undefined);
     },
     [
       authChecking,
@@ -305,15 +308,18 @@ export const IncubatorHub: React.FC = () => {
     ]
   );
 
-  // Sync fallback URL state when running standalone without DashboardLayout
+  // Sync standalone URL state when running isolated in tests without DashboardNavigationProvider
   useEffect(() => {
     if (navCtx) return;
-    const handlePopState = () => {
-      setFallbackTab(readTabFromUrl());
+    const handleSync = () => {
+      setStandaloneNav(readNavigationFromSearch(window.location.search));
     };
-    queueMicrotask(handlePopState);
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('popstate', handleSync);
+    window.addEventListener(DASHBOARD_TAB_EVENT, handleSync);
+    return () => {
+      window.removeEventListener('popstate', handleSync);
+      window.removeEventListener(DASHBOARD_TAB_EVENT, handleSync);
+    };
   }, [navCtx]);
 
   // Community Campaigns State
@@ -450,15 +456,13 @@ export const IncubatorHub: React.FC = () => {
     }
 
     if (
-      (currentTab === 'ALPHA' && hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: 'ALPHA' }, entitlement)) ||
-      (currentTab === 'MAX_ALPHA' && hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: 'MAX_ALPHA' }, entitlement)) ||
+      (currentTab === 'ALPHA_FEED' &&
+        hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: activeFeedTab }, entitlement)) ||
       (currentTab === 'SUBMIT_ALPHA' && hasMembershipForReturnTarget({ workspace: 'SUBMIT_ALPHA' }, entitlement))
     ) {
       const target =
-        currentTab === 'ALPHA'
-          ? ({ workspace: 'ALPHA_FEED', feed: 'ALPHA' } as const)
-          : currentTab === 'MAX_ALPHA'
-          ? ({ workspace: 'ALPHA_FEED', feed: 'MAX_ALPHA' } as const)
+        currentTab === 'ALPHA_FEED'
+          ? ({ workspace: 'ALPHA_FEED', feed: activeFeedTab } as const)
           : ({ workspace: 'SUBMIT_ALPHA' } as const);
       queueMicrotask(() => {
         if (!active) return;
@@ -467,7 +471,7 @@ export const IncubatorHub: React.FC = () => {
           authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
           entitlement,
           clearDismissal: dismissal?.clearWalletDismissal,
-          navigateToOverview: () => navigateToTab('OVERVIEW', { explicitTabParam: true }),
+          navigateToOverview: () => navigateToTab('OVERVIEW'),
         });
       });
     }
@@ -476,6 +480,7 @@ export const IncubatorHub: React.FC = () => {
       active = false;
     };
   }, [
+    activeFeedTab,
     authChecking,
     authSession,
     connected,
@@ -488,7 +493,7 @@ export const IncubatorHub: React.FC = () => {
     publicKeyBase58,
   ]);
 
-  // Automatic return after server-confirmed verification (consumed once, never auto-executes actions; Amendment 04 §2.3)
+  // Automatic return after server-confirmed verification (consumed once, never auto-executes actions; D2)
   useEffect(() => {
     if (
       !isLiveSessionMode ||
@@ -511,10 +516,12 @@ export const IncubatorHub: React.FC = () => {
           navigateToTab('STAKE');
           break;
         case 'RAIDS':
-          navigateToTab('SOCIAL', { raidId: returnRecord.raidId ?? null });
+          navigateToTab('RAIDS', { raidId: returnRecord.raidId ?? null });
           break;
         case 'ALPHA_FEED':
-          navigateToTab(returnRecord.feed === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA');
+          navigateToTab('ALPHA_FEED', {
+            feed: returnRecord.feed === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA',
+          });
           break;
         case 'SUBMIT_ALPHA':
           navigateToTab('SUBMIT_ALPHA');
@@ -556,7 +563,6 @@ export const IncubatorHub: React.FC = () => {
       const entitlement = {
         isMember: currentMembershipTier === 'MEMBER' || currentMembershipTier === 'PRO',
         isPro: currentMembershipTier === 'PRO',
-        isAdmin: Boolean(isAdmin),
       };
       setSelectedRaidId(raidId);
       initiateVerifiedNavigationOrRedirect({
@@ -564,7 +570,7 @@ export const IncubatorHub: React.FC = () => {
         authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
         entitlement,
         clearDismissal: dismissal?.clearWalletDismissal,
-        navigateToOverview: () => navigateToTab('OVERVIEW', { explicitTabParam: true }),
+        navigateToOverview: () => navigateToTab('OVERVIEW'),
       });
     },
     [
@@ -572,7 +578,6 @@ export const IncubatorHub: React.FC = () => {
       connected,
       currentMembershipTier,
       dismissal,
-      isAdmin,
       isLiveSessionMode,
       isWalletVerified,
       navigateToTab,
@@ -583,7 +588,7 @@ export const IncubatorHub: React.FC = () => {
   useEffect(() => {
     if (
       !pendingRaidId ||
-      currentTab !== 'SOCIAL' ||
+      currentTab !== 'RAIDS' ||
       !isLiveSessionMode ||
       !connected ||
       !publicKeyBase58 ||
@@ -602,14 +607,13 @@ export const IncubatorHub: React.FC = () => {
       const entitlement = {
         isMember: currentMembershipTier === 'MEMBER' || currentMembershipTier === 'PRO',
         isPro: currentMembershipTier === 'PRO',
-        isAdmin: Boolean(isAdmin),
       };
       initiateVerifiedNavigationOrRedirect({
         target: { workspace: 'RAIDS', raidId: capturedRaidId },
         authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
         entitlement,
         clearDismissal: dismissal?.clearWalletDismissal,
-        navigateToOverview: () => navigateToTab('OVERVIEW', { explicitTabParam: true }),
+        navigateToOverview: () => navigateToTab('OVERVIEW'),
       });
     });
   }, [
@@ -619,7 +623,6 @@ export const IncubatorHub: React.FC = () => {
     currentMembershipTier,
     currentTab,
     dismissal,
-    isAdmin,
     isLiveSessionMode,
     isWalletVerified,
     navigateToTab,
@@ -627,9 +630,9 @@ export const IncubatorHub: React.FC = () => {
     publicKeyBase58,
   ]);
 
-  // Sync raidId highlight/scroll when landing on SOCIAL with ?raidId=
+  // Sync raidId highlight/scroll when landing on RAIDS with ?raidId=
   useEffect(() => {
-    if (currentTab !== 'SOCIAL' || typeof window === 'undefined') return;
+    if (currentTab !== 'RAIDS' || typeof window === 'undefined') return;
     const paramRaidId = new URLSearchParams(window.location.search).get('raidId');
     const targetRaidId = selectedRaidId || paramRaidId;
     if (!targetRaidId) return;
@@ -758,25 +761,27 @@ export const IncubatorHub: React.FC = () => {
     };
   }, [currentTab, connected, publicKeyBase58, isWalletVerified]);
 
-  const isProOrAdmin = currentMembershipTier === 'PRO';
+  const isProTier = currentMembershipTier === 'PRO';
 
   const isCurrentTabAuthorized = useMemo(() => {
     switch (currentTab) {
       case 'OVERVIEW':
-      case 'SOCIAL':
+      case 'RAIDS':
       case 'STAKE':
         return true;
-      case 'ALPHA':
+      case 'ALPHA_FEED':
+        if (activeFeedTab === 'MAX_ALPHA') {
+          return currentMembershipTier === 'PRO';
+        }
         return currentMembershipTier === 'MEMBER' || currentMembershipTier === 'PRO';
-      case 'MAX_ALPHA':
       case 'SUBMIT_ALPHA':
         return currentMembershipTier === 'PRO';
-      case 'ADMIN':
+      case 'REVIEW_QUEUE':
         return isVerifiedAdmin;
       default:
         return false;
     }
-  }, [currentTab, currentMembershipTier, isVerifiedAdmin]);
+  }, [activeFeedTab, currentTab, currentMembershipTier, isVerifiedAdmin]);
 
   // Strictly scoped workspace datasets
   const alphaCallsList = useMemo(() => {
@@ -786,12 +791,12 @@ export const IncubatorHub: React.FC = () => {
       const isAlphaFeed =
         a.callType === 'ALPHA' ||
         (!a.callType && !a.isMaxAlpha) ||
-        (isProOrAdmin && Boolean(a.destinations?.includes('ALPHA')));
+        (isProTier && Boolean(a.destinations?.includes('ALPHA')));
       if (!isAlphaFeed) return false;
-      if (!isProOrAdmin && (a.isMaxAlpha || a.callType === 'MAX_ALPHA')) return false;
+      if (!isProTier && (a.isMaxAlpha || a.callType === 'MAX_ALPHA')) return false;
       return true;
     });
-  }, [alphas, currentMembershipTier, isProOrAdmin]);
+  }, [alphas, currentMembershipTier, isProTier]);
 
   const maxAlphaCallsList = useMemo(() => {
     if (currentMembershipTier !== 'PRO') return [];
@@ -811,18 +816,17 @@ export const IncubatorHub: React.FC = () => {
             (a) =>
               watchlist.includes(a.id) &&
               a.callType !== 'WATCHLIST' &&
-              (isProOrAdmin || (!a.isMaxAlpha && a.callType !== 'MAX_ALPHA'))
+              (isProTier || (!a.isMaxAlpha && a.callType !== 'MAX_ALPHA'))
           ).length;
     const savedRaidCount = favorites.filter(
       (f) => f.kind === 'RAID' && campaigns.some((c) => c.id === f.id)
     ).length;
     return savedCallCount + savedRaidCount;
-  }, [currentMembershipTier, alphas, watchlist, isProOrAdmin, favorites, campaigns]);
+  }, [currentMembershipTier, alphas, watchlist, isProTier, favorites, campaigns]);
 
   const alphaCallsCount = alphaCallsList.length;
-  const maxAlphaCallsCount = maxAlphaCallsList.length;
 
-  // Publish live counts & locks to DashboardSidebar (Overview, Alpha Calls, Max Alpha, Raid, Stake, Submit Alpha + Admin)
+  // Publish live counts & role-based visibility to DashboardSidebar (Part 4.1, 4.4, D1)
   const setSidebarItemState = navCtx?.setItemState;
   useEffect(() => {
     if (!setSidebarItemState) return;
@@ -830,43 +834,31 @@ export const IncubatorHub: React.FC = () => {
       OVERVIEW: {
         count: totalPinnedCount > 0 ? totalPinnedCount : undefined,
       },
-      ALPHA: {
-        locked: currentMembershipTier === 'FREE',
+      ALPHA_FEED: {
+        hidden: currentMembershipTier === 'FREE',
         count: currentMembershipTier === 'FREE' ? undefined : alphaCallsCount,
       },
-      MAX_ALPHA: {
-        locked: currentMembershipTier !== 'PRO',
-        count: currentMembershipTier !== 'PRO' ? undefined : maxAlphaCallsCount,
-      },
-      SOCIAL: {
+      RAIDS: {
         count: campaigns.length,
       },
       SUBMIT_ALPHA: {
-        locked: currentMembershipTier !== 'PRO',
+        hidden: currentMembershipTier !== 'PRO',
       },
-      ...(isVerifiedAdmin
-        ? {
-          ADMIN: {
-            locked: false,
-            count: adminAlphas?.length ?? alphas.length,
-          },
-        }
-        : {}),
+      REVIEW_QUEUE: {
+        hidden: !isVerifiedAdmin,
+      },
     });
   }, [
     setSidebarItemState,
     totalPinnedCount,
     currentMembershipTier,
     alphaCallsCount,
-    maxAlphaCallsCount,
     campaigns.length,
     isVerifiedAdmin,
-    adminAlphas?.length,
-    alphas.length,
   ]);
 
   const activeFilterableWorkspace: FilterableWorkspace | null =
-    currentTab === 'ALPHA' || currentTab === 'MAX_ALPHA' ? currentTab : null;
+    currentTab === 'ALPHA_FEED' ? activeFeedTab : null;
 
   const activeFilterState = useMemo(
     () =>
@@ -877,11 +869,9 @@ export const IncubatorHub: React.FC = () => {
   );
 
   const currentTabBaseAlphas = useMemo(() => {
-    if (!isCurrentTabAuthorized) return [];
-    if (currentTab === 'ALPHA') return alphaCallsList;
-    if (currentTab === 'MAX_ALPHA') return maxAlphaCallsList;
-    return [];
-  }, [isCurrentTabAuthorized, currentTab, alphaCallsList, maxAlphaCallsList]);
+    if (!isCurrentTabAuthorized || currentTab !== 'ALPHA_FEED') return [];
+    return activeFeedTab === 'MAX_ALPHA' ? maxAlphaCallsList : alphaCallsList;
+  }, [isCurrentTabAuthorized, currentTab, activeFeedTab, alphaCallsList, maxAlphaCallsList]);
 
   const chainCounts = useMemo(() => {
     const counts: Record<string, number> = { ALL: currentTabBaseAlphas.length };
@@ -934,8 +924,7 @@ export const IncubatorHub: React.FC = () => {
   }, [currentTabBaseAlphas, activeFilterState]);
 
   const pinnedCalls = useMemo(() => {
-    if (!isCurrentTabAuthorized) return [];
-    if (currentTab !== 'ALPHA' && currentTab !== 'MAX_ALPHA') return [];
+    if (!isCurrentTabAuthorized || currentTab !== 'ALPHA_FEED') return [];
     if (
       activeFilterState.activeFilter !== 'ALL' ||
       activeFilterState.selectedChain !== 'ALL' ||
@@ -951,9 +940,9 @@ export const IncubatorHub: React.FC = () => {
     [alphaCallsList]
   );
 
-  // User-facing call card renderer (admin controls intentionally excluded outside AdminWorkspace)
+  // User-facing call card renderer (admin controls intentionally excluded outside Review Queue)
   const renderUserAlphaCard = (coin: AlphaItem) => {
-    if (coin.isMaxAlpha && !isProOrAdmin) return null;
+    if (coin.isMaxAlpha && !isProTier) return null;
     return (
       <AlphaCallCard
         key={coin.id}
@@ -999,9 +988,9 @@ export const IncubatorHub: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {(currentTab === 'ALPHA' || currentTab === 'MAX_ALPHA') && isCurrentTabAuthorized && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-surface border border-border-default font-mono text-[11px] text-muted">
-              <AlertTriangle className="w-3.5 h-3.5 text-brand shrink-0" />
+          {currentTab === 'ALPHA_FEED' && isCurrentTabAuthorized && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-ink-850 border border-ink-700 font-mono text-[11px] text-tl-secondary">
+              <AlertTriangle className="w-3.5 h-3.5 text-mint-400 shrink-0" />
               <span>Research only (DYOR)</span>
             </span>
           )}
@@ -1041,24 +1030,29 @@ export const IncubatorHub: React.FC = () => {
           onConnectWallet={connectWallet}
           onVerifyWallet={() => requestUnlockSignature()}
           onOpenAlpha={(coin, destination) => {
-            handleSelectTab(destination);
+            handleSelectTab('ALPHA_FEED', destination);
             setInspectedToken(coin);
           }}
-          onSelectTab={(tab) => {
-            if (tab === 'ALPHA') handleSelectTab('ALPHA');
-            else if (tab === 'SOCIAL') handleSelectTab('SOCIAL');
-            else if (tab === 'MAX_ALPHA') handleSelectTab('MAX_ALPHA');
-            else if (tab === 'STAKE') handleSelectTab('STAKE');
+          onSelectTab={(tab, feed) => {
+            if (tab === 'ALPHA' || (tab === 'ALPHA_FEED' && feed !== 'MAX_ALPHA')) {
+              handleSelectTab('ALPHA_FEED', 'ALPHA');
+            } else if (tab === 'MAX_ALPHA' || (tab === 'ALPHA_FEED' && feed === 'MAX_ALPHA')) {
+              handleSelectTab('ALPHA_FEED', 'MAX_ALPHA');
+            } else if (tab === 'SOCIAL' || tab === 'RAIDS') {
+              handleSelectTab('RAIDS');
+            } else if (tab === 'STAKE') {
+              handleSelectTab('STAKE');
+            }
           }}
         />
       )}
 
-      {/* DEDICATED ADMIN WORKSPACE (Strictly fail-closed on client + cryptographically enforced on API) */}
-      {currentTab === 'ADMIN' && (
+      {/* DEDICATED REVIEW QUEUE / ADMIN WORKSPACE (Strictly fail-closed on client + cryptographically enforced on API) */}
+      {currentTab === 'REVIEW_QUEUE' && (
         <div
           role="tabpanel"
-          id="tabpanel-admin"
-          aria-labelledby="tab-admin"
+          id="tabpanel-review-queue"
+          aria-labelledby="tab-review-queue"
           tabIndex={0}
           className="focus:outline-none"
         >
@@ -1075,7 +1069,7 @@ export const IncubatorHub: React.FC = () => {
                   Administrator Access Required
                 </h3>
                 <p className="font-sans text-xs text-muted leading-relaxed">
-                  Only the authorized Master Admin wallet can access centralized publishing, drafts, archive controls, and Raid campaign approvals.
+                  Only the authorized Master Admin wallet can access the Review Queue, publishing controls, drafts, and Raid campaign approvals.
                 </p>
               </div>
               <Button
@@ -1089,27 +1083,29 @@ export const IncubatorHub: React.FC = () => {
               </Button>
             </div>
           ) : (
-            <ErrorBoundary panelName="Admin Desk">
-              <AdminWorkspace
-                items={adminAlphas && adminAlphas.length > 0 ? adminAlphas : alphas}
-                campaigns={campaigns}
-                adminActionError={adminActionError}
-                onCreateCall={createAlphaCall}
-                onUpdateCall={updateAlphaCall}
-                onDeleteCall={deleteAlphaCall}
-                onTogglePin={togglePinCall}
-                onSetOutcome={setCallOutcome}
-                onInspect={setInspectedToken}
-                onToast={showToast}
-                getAdminHeaders={getAdminHeaders}
-              />
-            </ErrorBoundary>
+            <div data-testid="review-queue-workspace">
+              <ErrorBoundary panelName="Review Queue Desk">
+                <AdminWorkspace
+                  items={adminAlphas && adminAlphas.length > 0 ? adminAlphas : alphas}
+                  campaigns={campaigns}
+                  adminActionError={adminActionError}
+                  onCreateCall={createAlphaCall}
+                  onUpdateCall={updateAlphaCall}
+                  onDeleteCall={deleteAlphaCall}
+                  onTogglePin={togglePinCall}
+                  onSetOutcome={setCallOutcome}
+                  onInspect={setInspectedToken}
+                  onToast={showToast}
+                  getAdminHeaders={getAdminHeaders}
+                />
+              </ErrorBoundary>
+            </div>
           )}
         </div>
       )}
 
       {/* OTHER FEATURE WORKSPACES */}
-      {currentTab !== 'OVERVIEW' && currentTab !== 'ADMIN' && (
+      {currentTab !== 'OVERVIEW' && currentTab !== 'REVIEW_QUEUE' && (
         <div id="feed-tabs" className="space-y-5">
           <div
             role="tabpanel"
@@ -1234,7 +1230,7 @@ export const IncubatorHub: React.FC = () => {
                   </div>
                 </div>
               )
-            ) : currentTab === 'SOCIAL' ? (
+            ) : currentTab === 'RAIDS' ? (
               <div className="space-y-4">
                 <ErrorBoundary panelName="Raid Campaigns">
                   <CampaignSection
@@ -1251,9 +1247,420 @@ export const IncubatorHub: React.FC = () => {
                   />
                 </ErrorBoundary>
               </div>
+            ) : currentTab === 'ALPHA_FEED' ? (
+              <div className="space-y-5">
+                {currentMembershipTier !== 'FREE' && (
+                  <div
+                    role="tablist"
+                    aria-label="Alpha Feed categories"
+                    data-testid="alpha-feed-tabs"
+                    className="inline-flex items-center gap-1 p-1 rounded-lg bg-ink-900 border border-ink-700"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      data-testid="alpha-feed-tab-alpha"
+                      aria-selected={activeFeedTab === 'ALPHA'}
+                      onClick={() => handleSelectTab('ALPHA_FEED', 'ALPHA')}
+                      className={`h-9 px-4 rounded-md font-mono text-xs font-bold transition-colors tl-focus-ring cursor-pointer ${
+                        activeFeedTab === 'ALPHA'
+                          ? 'bg-ink-800 text-tl-primary border border-ink-600'
+                          : 'text-tl-secondary hover:text-tl-primary border border-transparent'
+                      }`}
+                    >
+                      Alpha Calls
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      data-testid="alpha-feed-tab-max-alpha"
+                      aria-selected={activeFeedTab === 'MAX_ALPHA'}
+                      onClick={() => handleSelectTab('ALPHA_FEED', 'MAX_ALPHA')}
+                      className={`h-9 px-4 rounded-md font-mono text-xs font-bold transition-colors tl-focus-ring cursor-pointer ${
+                        activeFeedTab === 'MAX_ALPHA'
+                          ? 'bg-ink-800 text-tl-primary border border-ink-600'
+                          : 'text-tl-secondary hover:text-tl-primary border border-transparent'
+                      }`}
+                    >
+                      Max Alpha
+                    </button>
+                  </div>
+                )}
+
+                {!isCurrentTabAuthorized ? (
+                  <MembershipRestrictionScreen
+                    category={activeFeedTab === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA_FEED'}
+                    userTier={currentMembershipTier}
+                    onUpgradeClick={() => {
+                      if (!connected) {
+                        connectWallet();
+                      } else {
+                        handleSelectTab('STAKE');
+                      }
+                    }}
+                  />
+                ) : (
+                  <ErrorBoundary
+                    panelName={activeFeedTab === 'MAX_ALPHA' ? 'Max Alpha Feed' : 'Alpha Calls Feed'}
+                  >
+                    <div className="space-y-5">
+                      {apiError && (
+                        <div role="alert" className="rounded-xl bg-danger/10 border border-danger/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 font-sans text-xs">
+                          <div className="flex items-center gap-2.5 text-danger font-semibold">
+                            <AlertTriangle className="w-4 h-4 shrink-0" />
+                            <span>RPC / Telemetry Notice: {apiError}</span>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => refreshAll()}
+                            className="font-mono text-xs font-bold border-border-default hover:border-danger text-white shrink-0"
+                          >
+                            Retry Connection ⟳
+                          </Button>
+                        </div>
+                      )}
+
+                      {/* Pinned Priority Section (Alpha & Max Alpha unfiltered view only) */}
+                      {pinnedCalls.length > 0 && (
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-2">
+                            <span className="px-3 py-1 rounded-md bg-surface border border-border-default text-white font-mono text-xs font-black uppercase inline-flex items-center gap-1.5">
+                              <Pin className="w-3.5 h-3.5 text-brand" />
+                              <span>PINNED PRIORITY ({pinnedCalls.length})</span>
+                            </span>
+                            <span className="font-sans text-xs text-muted">
+                              High-priority setups highlighted for this workspace
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
+                            {pinnedCalls.map(renderUserAlphaCard)}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Page-Specific Isolated Filter Bar */}
+                      {activeFilterableWorkspace && (
+                        <WorkspaceFilterBar
+                          workspaceId={activeFilterableWorkspace}
+                          searchPlaceholder={FILTER_PLACEHOLDERS[activeFilterableWorkspace]}
+                          state={activeFilterState}
+                          chainCounts={chainCounts}
+                          totalFilteredCount={filteredTokens.length}
+                          onChange={(patch) => updateWorkspaceFilter(activeFilterableWorkspace, patch)}
+                          onReset={() => resetWorkspaceFilters(activeFilterableWorkspace)}
+                        />
+                      )}
+
+                      {/* Grid vs Table View */}
+                      {activeFilterState.viewMode === 'GRID' ? (
+                        <Suspense fallback={<SignalsGridSkeleton cols={3} rows={1} />}>
+                          {apiLoading && alphas.length === 0 ? (
+                            <SignalsGridSkeleton cols={3} rows={1} />
+                          ) : filteredTokens.length === 0 ? (
+                            <EmptyState
+                              message="No calls match active filters in this workspace."
+                              actionLabel="Clear filters"
+                              onAction={() =>
+                                activeFilterableWorkspace && resetWorkspaceFilters(activeFilterableWorkspace)
+                              }
+                            />
+                          ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
+                              {filteredTokens.map(renderUserAlphaCard)}
+                            </div>
+                          )}
+                        </Suspense>
+                      ) : apiLoading && alphas.length === 0 ? (
+                        <TradeWorkspaceSkeleton rows={6} />
+                      ) : (
+                        <div className="rounded-xl bg-surface border border-border-default overflow-x-auto">
+                          <table className="w-full text-left border-collapse min-w-[740px]">
+                            <thead>
+                              <tr className="border-b border-border-default bg-surface-card font-mono text-[11px] text-muted uppercase tracking-wider">
+                                <th className="py-3.5 px-4 font-bold">Token &amp; Chain</th>
+                                <th className="py-3.5 px-4 font-bold">Contract Address (CA)</th>
+                                <th className="py-3.5 px-4 text-right font-bold">Entry MC</th>
+                                <th className="py-3.5 px-4 text-right font-bold">Current MC</th>
+                                <th className="py-3.5 px-4 text-center font-bold">Risk Ratio</th>
+                                <th className="py-3.5 px-4 font-bold">Take Profit</th>
+                                <th className="py-3.5 px-4 text-right font-bold">Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border-default font-sans text-xs">
+                              {filteredTokens.length === 0 ? (
+                                <tr>
+                                  <td colSpan={7} className="py-10 text-center space-y-3">
+                                    <p className="text-muted font-mono text-xs">
+                                      No calls match active filters in this workspace.
+                                    </p>
+                                    {activeFilterableWorkspace && (
+                                      <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => resetWorkspaceFilters(activeFilterableWorkspace)}
+                                      >
+                                        Clear filters
+                                      </Button>
+                                    )}
+                                  </td>
+                                </tr>
+                              ) : (
+                                filteredTokens.map((token) => {
+                                  const marketUrl = getPrimaryMarketUrl(token);
+                                  const starred = watchlist.includes(token.id);
+                                  return (
+                                    <tr
+                                      key={token.id}
+                                      tabIndex={0}
+                                      role="row"
+                                      aria-label={`Inspect ${token.name} (${token.ticker})`}
+                                      onClick={() => setInspectedToken(token)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                          e.preventDefault();
+                                          setInspectedToken(token);
+                                        }
+                                      }}
+                                      className="hover:bg-surface-card/70 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                                    >
+                                      <td className="py-3.5 px-4">
+                                        <div className="flex items-center gap-3">
+                                          <TokenArtwork
+                                            art={token.art}
+                                            logoUrl={token.logoUrl}
+                                            ticker={token.ticker}
+                                            size="sm"
+                                            chain={token.chain}
+                                            quoteToken={token.quoteToken}
+                                          />
+                                          <div>
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                              <span className="font-bold text-white">{token.name}</span>
+                                              <span className="font-mono text-xs text-brand font-bold">
+                                                {token.ticker}
+                                              </span>
+                                              {token.outcome === 'PROFIT' && (
+                                                <span className="px-1.5 py-0.2 rounded bg-brand text-canvas font-mono text-[10px] font-black uppercase">
+                                                  PROFIT ✓
+                                                </span>
+                                              )}
+                                              {token.outcome === 'LOSS' && (
+                                                <span className="px-1.5 py-0.2 rounded bg-danger text-white font-mono text-[10px] font-black uppercase">
+                                                  LOSS ✕
+                                                </span>
+                                              )}
+                                            </div>
+                                            <div className="font-mono text-[11px] text-muted flex items-center gap-2 mt-0.5">
+                                              <span className="px-1.5 py-0.2 rounded bg-surface-card border border-border-default text-white font-bold">
+                                                {token.chain}
+                                              </span>
+                                              <span>&bull;</span>
+                                              <span>{token.age}</span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </td>
+
+                                      <td className="py-3.5 px-4 font-mono text-xs">
+                                        {token.ca && (
+                                          <Button
+                                            type="button"
+                                            variant="secondary"
+                                            size="sm"
+                                            onClick={(e) =>
+                                              handleCopyText(token.ca!, `tbl-${token.id}`, token.ticker, e)
+                                            }
+                                            className="h-7 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-card hover:bg-surface-3 border border-border-default text-white font-semibold tnum text-xs"
+                                          >
+                                            <span>
+                                              {token.ca.slice(0, 6)}...{token.ca.slice(-4)}
+                                            </span>
+                                            {copiedId === `tbl-${token.id}` ? (
+                                              <Check className="w-3.5 h-3.5 text-brand shrink-0" />
+                                            ) : (
+                                              <Copy className="w-3.5 h-3.5 text-brand shrink-0" />
+                                            )}
+                                          </Button>
+                                        )}
+                                      </td>
+
+                                      <td className="py-3.5 px-4 text-right font-mono tnum">
+                                        <div className="font-bold text-white text-sm">
+                                          <MetricText value={token.entryMarketCap || null} />
+                                        </div>
+                                      </td>
+
+                                      <td className="py-3.5 px-4 text-right font-mono tnum">
+                                        <div className="font-black text-brand-bright text-sm">
+                                          <MetricText value={token.marketCap || null} />
+                                        </div>
+                                      </td>
+
+                                      <td className="py-3.5 px-4 text-center font-mono text-xs">
+                                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-card border border-border-default">
+                                          <span className="text-white font-bold">Lvl {token.risk}/5</span>
+                                          <span className="text-dim">&bull;</span>
+                                          <span className="text-alpha-primary font-bold">
+                                            {token.riskRewardRatio || '2.5:1'}
+                                          </span>
+                                        </div>
+                                      </td>
+
+                                      <td className="py-3.5 px-4 font-mono text-xs">
+                                        <div className="flex flex-wrap items-center gap-1">
+                                          {token.takeProfits.map((tp) => (
+                                            <span
+                                              key={tp.label}
+                                              className={`px-1.5 py-0.5 rounded text-[11px] font-extrabold border ${tp.hit
+                                                ? 'bg-brand text-canvas border-brand'
+                                                : 'bg-surface-card text-white border-border-default'
+                                                }`}
+                                            >
+                                              {tp.label}
+                                              {tp.hit ? ' ✓' : ''}
+                                            </span>
+                                          ))}
+                                        </div>
+                                      </td>
+
+                                      <td className="py-3.5 px-4 text-right font-sans text-xs">
+                                        <div className="inline-flex items-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            aria-label={starred ? 'Remove from Watchlist' : 'Add to Watchlist'}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              toggleWatchlist(token.id);
+                                            }}
+                                            className="h-8 w-8 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default inline-flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                                            title="Toggle Watchlist"
+                                          >
+                                            <Star
+                                              className={`w-3.5 h-3.5 ${starred ? 'text-amber fill-amber' : 'text-muted'
+                                                }`}
+                                            />
+                                          </button>
+                                          <a
+                                            href={marketUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            onClick={(e) => e.stopPropagation()}
+                                            className="h-8 inline-flex items-center gap-1 px-3 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default hover:border-brand text-white font-extrabold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                                          >
+                                            <span>Market</span>
+                                            <ExternalLink className="w-3.5 h-3.5 text-brand" />
+                                          </a>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  );
+                                })
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+
+                      {/* Top Performing Alpha Calls (exclusive to Alpha inner feed — avoids duplication) */}
+                      {activeFeedTab === 'ALPHA' && topAlphaMovers.length > 0 && (
+                        <div className="rounded-xl bg-surface border border-border-default p-5 space-y-4">
+                          <div className="pb-3 border-b border-border-default">
+                            <h3 className="font-sans text-base font-extrabold text-white">
+                              Top Performing Alpha Calls
+                            </h3>
+                            <p className="font-sans text-xs text-muted">
+                              Click any call to inspect setup telemetry or open external market links
+                            </p>
+                          </div>
+
+                          <div className="divide-y divide-border-default">
+                            {topAlphaMovers.map((coin, idx) => {
+                              const marketUrl = getPrimaryMarketUrl(coin);
+                              return (
+                                <div
+                                  key={coin.id}
+                                  role="button"
+                                  tabIndex={0}
+                                  aria-label={`Inspect ${coin.name} (${coin.ticker})`}
+                                  onClick={() => setInspectedToken(coin)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      setInspectedToken(coin);
+                                    }
+                                  }}
+                                  className="py-3 flex items-center justify-between gap-3 hover:bg-surface-card/60 px-2 rounded-lg cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-brand"
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <span className="font-mono text-xs text-muted w-4 tnum">
+                                      {idx + 1}
+                                    </span>
+                                    <TokenArtwork
+                                      art={coin.art}
+                                      logoUrl={coin.logoUrl}
+                                      ticker={coin.ticker}
+                                      size="sm"
+                                      chain={coin.chain}
+                                      quoteToken={coin.quoteToken}
+                                    />
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="font-sans font-bold text-sm text-white truncate">
+                                          {coin.name}
+                                        </span>
+                                        <span className="font-mono text-xs text-brand font-bold">
+                                          {coin.ticker}
+                                        </span>
+                                        <span className="px-1.5 py-0.5 rounded bg-surface-card border border-border-default font-mono text-xs text-white">
+                                          {coin.chain}
+                                        </span>
+                                      </div>
+
+                                      <div className="flex flex-wrap items-center gap-2 mt-1 font-mono text-xs text-muted">
+                                        <span className="tnum">
+                                          MC {coin.marketCap} &bull; {coin.riskRewardRatio} &bull; TP{' '}
+                                          {coin.takeProfits.map((t) => t.label).join('/')}
+                                        </span>
+                                        <MarketDataBadge item={coin} />
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="text-right font-mono tnum shrink-0">
+                                    <div
+                                      className={`text-sm font-bold ${coin.change24hPct !== null && coin.change24hPct < 0 ? 'text-danger' : 'text-brand'
+                                        }`}
+                                    >
+                                      <MetricText value={formatChangePct(coin.change24hPct)} />
+                                    </div>
+                                    <a
+                                      href={marketUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="inline-flex items-center gap-1 text-xs text-brand hover:underline mt-1 font-bold rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                                    >
+                                      <span>Open Market</span>
+                                      <ExternalLink className="w-3 h-3" />
+                                    </a>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </ErrorBoundary>
+                )}
+              </div>
             ) : !isCurrentTabAuthorized ? (
               <MembershipRestrictionScreen
-                category={currentTab as RestrictedCategory}
+                category="SUBMIT_ALPHA"
                 userTier={currentMembershipTier}
                 onUpgradeClick={() => {
                   if (!connected) {
@@ -1263,7 +1670,7 @@ export const IncubatorHub: React.FC = () => {
                   }
                 }}
               />
-            ) : currentTab === 'SUBMIT_ALPHA' ? (
+            ) : (
               <div
                 data-testid="submit-alpha-workspace"
                 className="rounded-xl bg-surface border border-border-default p-6 space-y-3"
@@ -1275,363 +1682,6 @@ export const IncubatorHub: React.FC = () => {
                   Your verified PRO session is active. Community Alpha call submission controls are available here without leaving your workspace.
                 </p>
               </div>
-            ) : (
-              <ErrorBoundary
-                panelName={currentTab === 'MAX_ALPHA' ? 'Max Alpha Feed' : 'Alpha Calls Feed'}
-              >
-                <div className="space-y-5">
-                {apiError && (
-                  <div role="alert" className="rounded-xl bg-danger/10 border border-danger/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 font-sans text-xs">
-                    <div className="flex items-center gap-2.5 text-danger font-semibold">
-                      <AlertTriangle className="w-4 h-4 shrink-0" />
-                      <span>RPC / Telemetry Notice: {apiError}</span>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => refreshAll()}
-                      className="font-mono text-xs font-bold border-border-default hover:border-danger text-white shrink-0"
-                    >
-                      Retry Connection ⟳
-                    </Button>
-                  </div>
-                )}
-
-                {/* Pinned Priority Section (Alpha & Max Alpha unfiltered view only) */}
-                {pinnedCalls.length > 0 && (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <span className="px-3 py-1 rounded-md bg-surface border border-border-default text-white font-mono text-xs font-black uppercase inline-flex items-center gap-1.5">
-                        <Pin className="w-3.5 h-3.5 text-brand" />
-                        <span>PINNED PRIORITY ({pinnedCalls.length})</span>
-                      </span>
-                      <span className="font-sans text-xs text-muted">
-                        High-priority setups highlighted for this workspace
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
-                      {pinnedCalls.map(renderUserAlphaCard)}
-                    </div>
-                  </div>
-                )}
-
-                {/* Page-Specific Isolated Filter Bar */}
-                {activeFilterableWorkspace && (
-                  <WorkspaceFilterBar
-                    workspaceId={activeFilterableWorkspace}
-                    searchPlaceholder={FILTER_PLACEHOLDERS[activeFilterableWorkspace]}
-                    state={activeFilterState}
-                    chainCounts={chainCounts}
-                    totalFilteredCount={filteredTokens.length}
-                    onChange={(patch) => updateWorkspaceFilter(activeFilterableWorkspace, patch)}
-                    onReset={() => resetWorkspaceFilters(activeFilterableWorkspace)}
-                  />
-                )}
-
-                {/* Grid vs Table View */}
-                {activeFilterState.viewMode === 'GRID' ? (
-                  <Suspense fallback={<SignalsGridSkeleton cols={3} rows={1} />}>
-                    {apiLoading && alphas.length === 0 ? (
-                      <SignalsGridSkeleton cols={3} rows={1} />
-                    ) : filteredTokens.length === 0 ? (
-                      <EmptyState
-                        message="No calls match active filters in this workspace."
-                        actionLabel="Clear filters"
-                        onAction={() =>
-                          activeFilterableWorkspace && resetWorkspaceFilters(activeFilterableWorkspace)
-                        }
-                      />
-                    ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
-                        {filteredTokens.map(renderUserAlphaCard)}
-                      </div>
-                    )}
-                  </Suspense>
-                ) : apiLoading && alphas.length === 0 ? (
-                  <TradeWorkspaceSkeleton rows={6} />
-                ) : (
-                  <div className="rounded-xl bg-surface border border-border-default overflow-x-auto">
-                    <table className="w-full text-left border-collapse min-w-[740px]">
-                      <thead>
-                        <tr className="border-b border-border-default bg-surface-card font-mono text-[11px] text-muted uppercase tracking-wider">
-                          <th className="py-3.5 px-4 font-bold">Token &amp; Chain</th>
-                          <th className="py-3.5 px-4 font-bold">Contract Address (CA)</th>
-                          <th className="py-3.5 px-4 text-right font-bold">Entry MC</th>
-                          <th className="py-3.5 px-4 text-right font-bold">Current MC</th>
-                          <th className="py-3.5 px-4 text-center font-bold">Risk Ratio</th>
-                          <th className="py-3.5 px-4 font-bold">Take Profit</th>
-                          <th className="py-3.5 px-4 text-right font-bold">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border-default font-sans text-xs">
-                        {filteredTokens.length === 0 ? (
-                          <tr>
-                            <td colSpan={7} className="py-10 text-center space-y-3">
-                              <p className="text-muted font-mono text-xs">
-                                No calls match active filters in this workspace.
-                              </p>
-                              {activeFilterableWorkspace && (
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={() => resetWorkspaceFilters(activeFilterableWorkspace)}
-                                >
-                                  Clear filters
-                                </Button>
-                              )}
-                            </td>
-                          </tr>
-                        ) : (
-                          filteredTokens.map((token) => {
-                            const marketUrl = getPrimaryMarketUrl(token);
-                            const starred = watchlist.includes(token.id);
-                            return (
-                              <tr
-                                key={token.id}
-                                tabIndex={0}
-                                role="row"
-                                aria-label={`Inspect ${token.name} (${token.ticker})`}
-                                onClick={() => setInspectedToken(token)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    setInspectedToken(token);
-                                  }
-                                }}
-                                className="hover:bg-surface-card/70 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                              >
-                                <td className="py-3.5 px-4">
-                                  <div className="flex items-center gap-3">
-                                    <TokenArtwork
-                                      art={token.art}
-                                      logoUrl={token.logoUrl}
-                                      ticker={token.ticker}
-                                      size="sm"
-                                      chain={token.chain}
-                                      quoteToken={token.quoteToken}
-                                    />
-                                    <div>
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="font-bold text-white">{token.name}</span>
-                                        <span className="font-mono text-xs text-brand font-bold">
-                                          {token.ticker}
-                                        </span>
-                                        {token.outcome === 'PROFIT' && (
-                                          <span className="px-1.5 py-0.2 rounded bg-brand text-canvas font-mono text-[10px] font-black uppercase">
-                                            PROFIT ✓
-                                          </span>
-                                        )}
-                                        {token.outcome === 'LOSS' && (
-                                          <span className="px-1.5 py-0.2 rounded bg-danger text-white font-mono text-[10px] font-black uppercase">
-                                            LOSS ✕
-                                          </span>
-                                        )}
-                                      </div>
-                                      <div className="font-mono text-[11px] text-muted flex items-center gap-2 mt-0.5">
-                                        <span className="px-1.5 py-0.2 rounded bg-surface-card border border-border-default text-white font-bold">
-                                          {token.chain}
-                                        </span>
-                                        <span>&bull;</span>
-                                        <span>{token.age}</span>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </td>
-
-                                <td className="py-3.5 px-4 font-mono text-xs">
-                                  {token.ca && (
-                                    <Button
-                                      type="button"
-                                      variant="secondary"
-                                      size="sm"
-                                      onClick={(e) =>
-                                        handleCopyText(token.ca!, `tbl-${token.id}`, token.ticker, e)
-                                      }
-                                      className="h-7 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-card hover:bg-surface-3 border border-border-default text-white font-semibold tnum text-xs"
-                                    >
-                                      <span>
-                                        {token.ca.slice(0, 6)}...{token.ca.slice(-4)}
-                                      </span>
-                                      {copiedId === `tbl-${token.id}` ? (
-                                        <Check className="w-3.5 h-3.5 text-brand shrink-0" />
-                                      ) : (
-                                        <Copy className="w-3.5 h-3.5 text-brand shrink-0" />
-                                      )}
-                                    </Button>
-                                  )}
-                                </td>
-
-                                <td className="py-3.5 px-4 text-right font-mono tnum">
-                                  <div className="font-bold text-white text-sm">
-                                    <MetricText value={token.entryMarketCap || null} />
-                                  </div>
-                                </td>
-
-                                <td className="py-3.5 px-4 text-right font-mono tnum">
-                                  <div className="font-black text-brand-bright text-sm">
-                                    <MetricText value={token.marketCap || null} />
-                                  </div>
-                                </td>
-
-                                <td className="py-3.5 px-4 text-center font-mono text-xs">
-                                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-card border border-border-default">
-                                    <span className="text-white font-bold">Lvl {token.risk}/5</span>
-                                    <span className="text-dim">&bull;</span>
-                                    <span className="text-alpha-primary font-bold">
-                                      {token.riskRewardRatio || '2.5:1'}
-                                    </span>
-                                  </div>
-                                </td>
-
-                                <td className="py-3.5 px-4 font-mono text-xs">
-                                  <div className="flex flex-wrap items-center gap-1">
-                                    {token.takeProfits.map((tp) => (
-                                      <span
-                                        key={tp.label}
-                                        className={`px-1.5 py-0.5 rounded text-[11px] font-extrabold border ${tp.hit
-                                          ? 'bg-brand text-canvas border-brand'
-                                          : 'bg-surface-card text-white border-border-default'
-                                          }`}
-                                      >
-                                        {tp.label}
-                                        {tp.hit ? ' ✓' : ''}
-                                      </span>
-                                    ))}
-                                  </div>
-                                </td>
-
-                                <td className="py-3.5 px-4 text-right font-sans text-xs">
-                                  <div className="inline-flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      aria-label={starred ? 'Remove from Watchlist' : 'Add to Watchlist'}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        toggleWatchlist(token.id);
-                                      }}
-                                      className="h-8 w-8 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default inline-flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
-                                      title="Toggle Watchlist"
-                                    >
-                                      <Star
-                                        className={`w-3.5 h-3.5 ${starred ? 'text-amber fill-amber' : 'text-muted'
-                                          }`}
-                                      />
-                                    </button>
-                                    <a
-                                      href={marketUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      onClick={(e) => e.stopPropagation()}
-                                      className="h-8 inline-flex items-center gap-1 px-3 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default hover:border-brand text-white font-extrabold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
-                                    >
-                                      <span>Market</span>
-                                      <ExternalLink className="w-3.5 h-3.5 text-brand" />
-                                    </a>
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {/* Top Performing Alpha Calls (exclusive to Alpha Calls workspace — avoids duplication) */}
-                {currentTab === 'ALPHA' && topAlphaMovers.length > 0 && (
-                  <div className="rounded-xl bg-surface border border-border-default p-5 space-y-4">
-                    <div className="pb-3 border-b border-border-default">
-                      <h3 className="font-sans text-base font-extrabold text-white">
-                        Top Performing Alpha Calls
-                      </h3>
-                      <p className="font-sans text-xs text-muted">
-                        Click any call to inspect setup telemetry or open external market links
-                      </p>
-                    </div>
-
-                    <div className="divide-y divide-border-default">
-                      {topAlphaMovers.map((coin, idx) => {
-                        const marketUrl = getPrimaryMarketUrl(coin);
-                        return (
-                          <div
-                            key={coin.id}
-                            role="button"
-                            tabIndex={0}
-                            aria-label={`Inspect ${coin.name} (${coin.ticker})`}
-                            onClick={() => setInspectedToken(coin)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                setInspectedToken(coin);
-                              }
-                            }}
-                            className="py-3 flex items-center justify-between gap-3 hover:bg-surface-card/60 px-2 rounded-lg cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-brand"
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <span className="font-mono text-xs text-muted w-4 tnum">
-                                {idx + 1}
-                              </span>
-                              <TokenArtwork
-                                art={coin.art}
-                                logoUrl={coin.logoUrl}
-                                ticker={coin.ticker}
-                                size="sm"
-                                chain={coin.chain}
-                                quoteToken={coin.quoteToken}
-                              />
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="font-sans font-bold text-sm text-white truncate">
-                                    {coin.name}
-                                  </span>
-                                  <span className="font-mono text-xs text-brand font-bold">
-                                    {coin.ticker}
-                                  </span>
-                                  <span className="px-1.5 py-0.5 rounded bg-surface-card border border-border-default font-mono text-xs text-white">
-                                    {coin.chain}
-                                  </span>
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-2 mt-1 font-mono text-xs text-muted">
-                                  <span className="tnum">
-                                    MC {coin.marketCap} &bull; {coin.riskRewardRatio} &bull; TP{' '}
-                                    {coin.takeProfits.map((t) => t.label).join('/')}
-                                  </span>
-                                  <MarketDataBadge item={coin} />
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="text-right font-mono tnum shrink-0">
-                              <div
-                                className={`text-sm font-bold ${coin.change24hPct !== null && coin.change24hPct < 0 ? 'text-danger' : 'text-brand'
-                                  }`}
-                              >
-                                <MetricText value={formatChangePct(coin.change24hPct)} />
-                              </div>
-                              <a
-                                href={marketUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={(e) => e.stopPropagation()}
-                                className="inline-flex items-center gap-1 text-xs text-brand hover:underline mt-1 font-bold rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
-                              >
-                                <span>Open Market</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-              </ErrorBoundary>
             )}
           </div>
         </div>
@@ -1642,7 +1692,7 @@ export const IncubatorHub: React.FC = () => {
         <AlphaInspectorModal
           token={inspectedToken}
           onClose={() => setInspectedToken(null)}
-          showAdminControls={currentTab === 'ADMIN'}
+          showAdminControls={currentTab === 'REVIEW_QUEUE'}
         />
       </ErrorBoundary>
     </div>

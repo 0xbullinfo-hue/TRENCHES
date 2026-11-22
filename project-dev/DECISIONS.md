@@ -1,76 +1,81 @@
 # TRENCHLABS — Implementation Decisions Log
 
-**Authoritative Specification:** [docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md](docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md) *(Parts 0–14 + Final Directive; reconstructed working copy supplied in-session)*  
-**Status:** Authoritative — supersedes TRENCHLABS V2.0 Master Spec, Amendment 03, and Amendment 04  
+**Working Specification:** [docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md](docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md) *(Reconstructed working copy — Parts 0–14, 1,374 lines)*  
+**Status:** Authoritative working specification for `feat/alpha-research-ux` — supersedes Master Spec V2.0, Amendment 03, and Amendment 04  
 **Base Branch / Commit:** Local `fix/hobby-deployment-cron-stakepoint` @ `70fdcb3831367b201b46c8bebcdffa4b70ca54dd`  
-**Implementation Branch:** `feat/alpha-research-ux` (branched cleanly from `70fdcb3`)
+**Implementation Branch:** `feat/alpha-research-ux`  
+**Preserved Checkpoints:** Amendment 04 commits (`fe4a3e0..70fdcb3`) + Phase 1 Design Foundation (`5f16f83a7f02a3d9d6dd36cc1d0207716aac3732`)
 
 ---
 
-## 1. Document Authority & Precedence
+## 1. Document Provenance, Authority & Source-Integrity Limitation
 
-- **TRENCHLABS — DEFINITIVE MASTER PATCH v1.0** (`project-dev/docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md`) is the sole governing specification for all work on `feat/alpha-research-ux`.
-- Existing Amendment 04 commits (`fe4a3e0`, `857bc00`, `e10b1f1`, `0d39118`, `70fdcb3`) on the base branch are preserved and upgraded/refactored in the prescribed **Phase 1 → Phase 11** order (Part 12), rather than rewritten from scratch or prematurely discarding working backend invariants.
-- **Source-integrity note:** Per the header notice in `docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md`, this file is an owner-supplied working reconstruction rather than a verbatim external file recovery. Any technical ambiguity is logged in Section 3 below rather than silently invented.
+- **Reconstructed Working Specification:** `project-dev/docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md` (1,374 lines, Parts 0–14 + Final Directive) is the working specification supplied by the owner for `feat/alpha-research-ux`.
+- **Source-Integrity Limitation:** This Markdown document originated from a reconstructed working copy prepared from session context and explicitly discloses that it is **not a verbatim or unabridged recovery** of the original ChatGPT prompt/specification. Original phrasing and omitted sub-details were **not independently verified** against an external original source file.
+- **Operating Rule:** Preserve `docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md` intact. Follow its explicit requirements together with the owner-locked decisions (**D1–D7**) and core platform specifications (**S1–S4**) below; never silently invent unapproved product behavior if an additional ambiguity surfaces.
+- **Branch & Safety Preservation:** Preserve Amendment 04 commits (`fe4a3e0`, `857bc00`, `e10b1f1`, `0d39118`, `70fdcb3`), Phase 1 commit (`5f16f83a7f02a3d9d6dd36cc1d0207716aac3732`), and all pre-existing runtime/test artifacts (`data/*`, `test-results/`, `tests/browser/screenshots/`). Do not merge to `main` or deploy to production.
 
 ---
 
-## 2. Locked Decisions Adopted from Definitive Master Patch v1.0
+## 2. Locked Product & Technical Decisions (Confirmed Before Phase 2)
 
-### D1 — Design System Tokens (`Part 3`)
-- Adopt **Ink Navy (`#060D17` .. `#3A5170`) × Mint Green (`#E8FFF7` .. `#094B34`)** in `src/app/globals.css` and `tailwind.config.ts` alongside legacy variables during Phases 1–10.
-- Remove legacy tokens (`--brand-primary: #34D399`, `#0A0E13`, legacy glow/purple/orange decorative leftovers where unapproved) only in **Phase 11** after verifying zero remaining references.
-- Strictly enforce Part 3.7 prohibited patterns (no mint text on mint fill except dark inverse `#0A1628` button text, no mint borders on mint fills, no neon glows/gradients/glass cards, max one hero mint accent).
+### D1 — Admin Entitlement Separation
+- **Rule:** Keep Admin authorization strictly separate from membership entitlement (`free` / `member` / `pro` / `unknown`).
+- **Review Queue (`REVIEW_QUEUE`) & Admin Endpoints:** Access to Review Queue and Admin routes (`/api/admin/*`, `GET /api/alphas?scope=admin`, alpha/campaign mutations) is governed exclusively by server-side Admin authorization (`isAdminWallet` + signed session/admin headers).
+- **Alpha Feed (`ALPHA` / `MAX_ALPHA`) & Submit Alpha:** Access MUST follow the wallet's actual server-authorized membership entitlement (`member` for Alpha Calls, `pro` for Max Alpha and Submit Alpha). **Do not silently manufacture a `PRO` entitlement by overriding an Admin wallet's membership tier.**
+- **Admin UI Presentation (Overview & Account Drawer):** Admin continues to see the Admin Overview membership strip (`ADMIN ACCESS · FULL RESEARCH DESK ACCESS`) when verified as Admin, without synthesizing a fake paid holding/staking tier in entitlement payloads.
 
-### D2 — Six-Item Canonical Navigation & Access Matrix (`Part 4`)
-- Replace `DASHBOARD_NAV_ITEMS` + `ADMIN_NAV_ITEM` with exactly six primary workspaces:
+### D2 — Wallet-Scoped `returnTo` Verification Routing
+- **Storage & Exact Key:** Store pending post-verification destinations in `sessionStorage` under the exact key:
+  `returnTo:${walletAddress.toLowerCase()}`
+- **Lifecycle & Security:**
+  - Save only allowlisted, eligible destinations (`STAKE`, `RAIDS` [+ optional `raidId`], `ALPHA_FEED` [+ `feed`], `SUBMIT_ALPHA`). Never store external links (`EXTERNAL_POST`).
+  - Consume and delete the entry **once** after server-confirmed verification (`cryptoVerified: true`) and server-rechecked entitlement.
+  - Clear any pending `returnTo` record on wallet disconnect or wallet switch so it can never transfer across wallets.
+  - **Never automatically execute** the gated action (stake transaction, raid proof submission, reward claim, etc.) after redirecting back to the destination; the user must re-trigger the action explicitly.
+
+### D3 — Token Identity & Dynamic Configuration
+- **Rule:** Read and display the authoritative configured token symbol from stake configuration/API rather than hardcoding `TRN` anywhere (Part 5.1 `'25,000 TRN LOCKED · EXPIRES 12 MAR'` is a layout/copy format example only).
+- **Display Condition:** Display `$H42` only where confirmed by the active stake configuration/API (`$H42` / `GENESIS_MINT` telemetry). Never fabricate placeholder balances or unlock dates.
+
+### D4 — Submission Chain Enum & Boundary Mapping
+- **Canonical Submission Values:** The submission domain and API accept strictly:
+  `SOLANA | ETHEREUM | BASE | BSC`
+- **Boundary Mapping:** Map legacy internal `AlphaItem.chain` identifiers (`SOL`, `ETH`, `BSC`, `BASE`) only at integration boundaries (e.g., Admin Call Editor prefill and market-data adapter lookups) without loosening submission-API chain validation.
+
+### D5 — Public Landing Page Structure & `/ledger`
+- **Rule:** Preserve **exact 9 sections** on `/` in the order defined in Part 7.1 of the working specification (`Sticky nav`, `Hero`, `What TRENCHLABS is`, `How it works`, `Alpha teaser`, `Trust strip`, `FAQ / risk disclosure`, `Final CTA`, `Footer`). Do not introduce a separate tenth membership or performance section.
+- **Preservation:** Preserve `/ledger` as a separate route and maintain access to existing membership tier information via the approved sections/links.
+
+### D6 — Category Badge Styling vs Semantic Status Colors
+- **Rule:** Use **neutral Ink styling** (`ink-850`/`ink-800` surfaces, `ink-600` subtle border, `tl-text-secondary`/`primary` labels) for category badges (`Alpha`, `Raid`, chain/category pills).
+- **Constraint:** Apply Mint/Warning/Error/Info semantic colors strictly to genuine status/action states (live/active/success, warning/pending, error/rejected, info). Differentiate categories via labels and icons rather than legacy purple (`#A78BFA`), legacy orange (`#FB923C`), or decorative success-green styling.
+
+### D7 — Playwright Base URL & Port Discipline
+- **Isolated Default:** Keep `http://127.0.0.1:3008` as the default `baseURL` fallback in `playwright.config.ts` for isolated CI/test-runner servers.
+- **Explicit Override:** Support explicit `PLAYWRIGHT_BASE_URL` overrides (including `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000` for manually running dev servers).
+
+---
+
+## 3. Core Architecture Constraints Carried Across Phases 2–11
+
+### S1 — Design System Tokens (`Part 3` & Phase 1 `5f16f83`)
+- Extend and adopt **Ink Navy (`#060D17`..`#3A5170`) × Mint Green (`#E8FFF7`..`#094B34`)** via `globals.css`, `tailwind.config.ts`, and `src/lib/theme/inkTokens.ts`. Remove obsolete legacy tokens (`--brand-primary`, `#0A0E13`, unapproved purple/orange accents) only in **Phase 11** after zero remaining references are verified.
+
+### S2 — Six-Item Canonical Navigation (`Part 4`)
+- Replace legacy 7-entry navigation with the 6 canonical destinations:
   1. `OVERVIEW` -> `/dashboard`
-  2. `ALPHA_FEED` -> `/dashboard?tab=ALPHA_FEED&feed=ALPHA` (contains inner `ALPHA` and `MAX_ALPHA` tabs; `/dashboard?tab=ALPHA_FEED&feed=MAX_ALPHA`)
-  3. `SUBMIT_ALPHA` -> `/dashboard?tab=SUBMIT_ALPHA` (Verified PRO / authorized entitlement only)
+  2. `ALPHA_FEED` -> `/dashboard?tab=ALPHA_FEED&feed=ALPHA` (with inner `MAX_ALPHA` tab -> `/dashboard?tab=ALPHA_FEED&feed=MAX_ALPHA`)
+  3. `SUBMIT_ALPHA` -> `/dashboard?tab=SUBMIT_ALPHA`
   4. `RAIDS` -> `/dashboard?tab=RAIDS`
   5. `STAKE` -> `/dashboard?tab=STAKE`
-  6. `REVIEW_QUEUE` -> `/dashboard?tab=REVIEW_QUEUE` (Authorized Admin only; badge counts `SUBMITTED` submissions only)
-- Implement single shared `normalizeLegacyWorkspace(tab, feed)` mapping:
-  - `ALPHA` -> `{ workspace: 'ALPHA_FEED', feed: 'ALPHA' }`
-  - `MAX_ALPHA` -> `{ workspace: 'ALPHA_FEED', feed: 'MAX_ALPHA' }`
-  - `SOCIAL` -> `{ workspace: 'RAIDS' }`
-  - `ADMIN` -> `{ workspace: 'REVIEW_QUEUE' }`
-  - Unknown/legacy (`WATCHLIST`, invalid values) -> `{ workspace: 'OVERVIEW' }`
-- **Hide unauthorized sidebar entries completely** (remove lock badges/disabled items); direct URL attempts remain checked UI+server-side without fetching protected records.
+  6. `REVIEW_QUEUE` -> `/dashboard?tab=REVIEW_QUEUE` (Authorized Admin only; badge counts `SUBMITTED` records only)
+- Legacy tab normalization via shared helper: `ALPHA -> ALPHA_FEED (ALPHA)`, `MAX_ALPHA -> ALPHA_FEED (MAX_ALPHA)`, `SOCIAL -> RAIDS`, `ADMIN -> REVIEW_QUEUE`, unknown/`WATCHLIST` -> `OVERVIEW`.
+- **Hide unauthorized entries completely** (no disabled/locked sidebar items); direct URL attempts render fail-closed restriction screens without fetching protected data.
 
-### D3 — Canonical `AuthSession`, `verification-gate.ts`, & Session Rules (`Parts 2.1–2.3, 4.6–4.8`)
-- Extend `src/lib/types.ts` and `src/context/AuthContext.tsx` / `GenesisContext.tsx` with canonical `AuthSession` fields (`walletAddress`, `walletConnected`, `cryptoVerified`, `tier: 'guest' | 'member' | 'pro' | 'admin'`, `tierExpiresAt`, `telegramConnected`, `onboardingComplete`) while preserving existing context fields to avoid breaking callers.
-- Add shared `src/lib/verification-gate.ts` wrapping normalized `sessionStorage` `returnTo:${walletAddress.toLowerCase()}` + workspace allowlist, Overview `router.replace`, single-use restoration on server-verified state, and zero auto-execution on return.
-- Preserve wallet-scoped in-memory banner dismissal (`VerificationDismissalContext`), bootstrap cleanup of `trenches_verified*` / `trenches_verify_dismissed*`, and strict state reset on disconnect / wallet switch.
+### S3 — Submission Pipeline & Publication Provenance (`Parts 5.3, 5.6, 9`)
+- Add `src/lib/chains.ts`, `src/lib/alpha-submissions.ts`, `src/server/alpha-submissions.ts`, `/api/alpha-submissions*`, and `/api/admin/alpha-submissions*` in Phase 6 using `db.ts` locking/fencing, UUIDv4 `Idempotency-Key`, rate limits (`429 + Retry-After`), atomic `CHAIN:lowercase(ca)` dedup, and 30-day rejection cooldown.
+- Never publish directly from Review Queue; only Admin Call Editor (`POST /api/alphas`) publishes, recording `sourceSubmissionId` with 1-to-1 publication uniqueness and partial-failure reconciliation.
 
-### D4 — Submission Pipeline & Publication Provenance (`Parts 5.3, 5.6, 9`)
-- Add `SUPPORTED_CHAINS = ['SOLANA', 'ETHEREUM', 'BASE', 'BSC']` (`src/lib/chains.ts`) and map safely to existing internal chain helpers (`validateContractAddress` from `src/lib/ledger/format.ts` / `alphas-data.ts`).
-- Persist `alpha_submissions` inside `src/server/db.ts` using existing KV/file locking & fencing primitives; enforce server-derived wallet identity, UUIDv4 `Idempotency-Key` (24h cached response), rate limits (`5/wallet/hr`, `20/IP/hr`, lookup `30/wallet/hr`, admin GET `120/wallet/min`, admin PATCH `60/wallet/min` -> `429 + Retry-After`), 8 KB payload cap, atomic `CHAIN:lowercase(ca)` dedup, 30-day rejection cooldown, and strict state machine (`409` on invalid transitions).
-- Never publish directly from Review Queue (`SHORTLISTED` hands off to existing Admin Call Editor; `POST /api/alphas` persists `sourceSubmissionId`, atomically marks submission `PUBLISHED`, enforces 1-publication-per-submission uniqueness, and reconciles partial failures cleanly with `SYSTEM` audit events).
-
-### D5 — Preservation Ledger & Relocation (`Parts 1.1, 6`)
-- Preserve all Account Drawer relocated features (`CONTENT`, `HISTORY`, `NOTIFICATIONS`, `WALLET`, `GETTING STARTED`), StakePoint tx verification & cooldown mechanics, Raid challenges/anti-replay/rewards, Telegram verification & sweep/monitor cron, Admin ledger, and individual-token market-data hydration.
-
----
-
-## 3. Unresolved Technical Ambiguities Logged Before Phase 1
-
-*(Per Master Patch Directive 14.9 & Execution Control: do not silently invent behavior; confirm with owner or enforce the safest fail-closed default and record clearly.)*
-
-1. **Admin entitlement for `Alpha Feed` & `Submit Alpha` (`Part 4.1` vs Amendment 04 / `ADMIN_WALLET`):**
-   - Part 4.1 table marks `Alpha Feed` for Authorized Admin as *"Subject to actual entitlement"* and `Submit Alpha` as *"According to admin entitlement policy"*, and Part 5.2 says *"Admin: access follows the admin's actual entitlement/policy, not an assumed bypass."* Currently in `.env.local` & `src/server/entitlements.ts:335`, `isAdminWallet` receives `tier = 'pro'` (`ADMIN_WALLET` acts as Pro override).
-   - **Clarification needed:** Should `isAdminWallet` retain full Pro access to `Alpha Feed` (including `MAX ALPHA`) and `Submit Alpha` as the Research Desk operator policy, or should `Alpha Feed` / `Submit Alpha` inspect Admin's non-admin holding/staking entitlement separately while restricting Admin-only rights to `Review Queue` (`ADMIN` endpoints)?
-2. **Legacy `returnTo:${wallet}` vs Amendment 04 `trenchlabs:returnTo:${wallet}` Key:**
-   - Part 2.2 specifies `returnTo:${walletAddress.toLowerCase()}`, whereas existing `src/lib/auth/returnNavigation.ts` uses `trenchlabs:returnTo:${wallet.toLowerCase()}` with `{ version: 1, walletAddress, workspace, feed, raidId, createdAt }`. Supporting both key shapes cleanly (canonical `returnTo:${wallet}` write + backward-compatible structured validation) or standardizing on `returnTo:${wallet.toLowerCase()}` in Phase 2 avoids key mismatch; we should confirm which exact key format Playwright/unit specs should assert (`returnTo:${wallet.toLowerCase()}`).
-3. **Sample Membership Strip Ticker & `$H42` Token Identity (`Part 5.1`):**
-   - Part 5.1 gives the format example `'PRO ACTIVE · 25,000 TRN LOCKED · EXPIRES 12 MAR'`, whereas existing codebase & `.env.example` use `$H42` (`TOKEN_SYMBOL = '$H42'`) and live StakePoint amounts/unlock dates from `/api/stake/status`.
-   - **Default approach:** Format dynamic amount + unlock date from `/api/stake/status` using configured `TOKEN_SYMBOL` (`$H42`), never hardcoding `25,000 TRN` or `12 MAR`.
-4. **`Alpha` Internal Chain Enum (`SOL` vs `SOLANA`, `ETH` vs `ETHEREUM`) (`Part 2.12` vs `src/lib/types.ts`):**
-   - Submission API (`Part 2.12`) strictly accepts `SUPPORTED_CHAINS = ['SOLANA', 'ETHEREUM', 'BASE', 'BSC']`, while existing `AlphaItem.chain` (`src/lib/types.ts:3`, `src/server/market-data.ts`) uses `'SOL' | 'BSC' | 'ETH' | 'BASE' | 'ROBIN' | 'AVAX'`.
-   - **Planned mapping in Phase 6/9:** Submission API & storage strictly store canonical `'SOLANA' | 'ETHEREUM' | 'BASE' | 'BSC'`, mapping cleanly (`SOLANA <-> SOL`, `ETHEREUM <-> ETH`) ONLY at Call Editor prefill / `market-data` adapter boundary so neither existing calls nor new submissions break.
-5. **Landing Page Header & 9-Section Scope (`Part 7.1`):**
-   - Part 7.1 restricts the landing page to 9 exact sections (`Sticky nav`, `Hero`, `What TRENCHLABS is`, `How it works`, `Alpha teaser`, `Trust strip`, `FAQ / risk disclosure`, `Final CTA`, `Footer`) while banning duplicate feature/stat grids; existing landing includes `PipelineGrid` & `TierSection` (`Access Tiers`) + header `/ledger` link. Clarify whether `TierSection` (`Choose your access`) / `PipelineGrid` should be consolidated into the 9 approved sections or whether `/ledger` navigation stays linked from Trust Strip / Footer.
-6. **Raid Card Category Styling (`Part 3.2` / `3.7` vs Tailwind Purple/Orange):**
-   - Existing `Alpha` uses purple (`#A78BFA`) and `Raid` uses orange (`#FB923C`) badges/borders (`media_1795363544656_3ec30f2e.png`). Clarify whether subtle category tokens (amber `#F5B850` / info `#5BA9E8` or Ink neutral pills) should replace purple/orange across dashboard badges so everything locks tightly to Part 3 Ink Navy × Mint Green.
-7. **Baseline E2E Browser Port Config (`playwright.config.ts`):**
-   - `package.json` `test:browser` invokes `playwright test`, whose `playwright.config.ts` defaults to `http://127.0.0.1:3008` whereas `npm run dev` runs on port `3000`. Should Phase 11 update `playwright.config.ts` default `baseURL` to `process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000'` or keep `3008` for isolated CI server scripts?
+### S4 — Preservation Commitments (`Parts 0.5, 6`)
+- Preserve Account Drawer 5-tab utilities (`CONTENT`, `HISTORY`, `NOTIFICATIONS`, `WALLET`, `GETTING STARTED`), StakePoint tx verification & cooldown rules, Raid challenge/signature/anti-replay/reward logic, Telegram linking & dispatch cron, `/ledger` admin & public records, and per-token market-data hydration.

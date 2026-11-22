@@ -14,7 +14,7 @@ export interface MyPinnedPostsProps {
   onOpenAlpha: (coin: AlphaItem, destination: 'ALPHA' | 'MAX_ALPHA') => void;
   onOpenRaid: (campaignId: string) => void;
   onUnpin: (kind: FavoritePostKind, id: string) => void;
-  onBrowseWorkspace?: (ws: 'ALPHA' | 'MAX_ALPHA' | 'SOCIAL') => void;
+  onBrowseWorkspace?: (ws: 'ALPHA' | 'MAX_ALPHA' | 'SOCIAL' | 'ALPHA_FEED' | 'RAIDS') => void;
 }
 
 type PinnedFilter = 'ALL' | 'ALPHA' | 'MAX_ALPHA' | 'RAID';
@@ -42,7 +42,7 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
   alphas,
   campaigns,
   membershipTier,
-  isAdmin = false,
+  isAdmin: _isAdmin = false,
   onOpenAlpha,
   onOpenRaid,
   onUnpin,
@@ -51,8 +51,8 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<PinnedFilter>('ALL');
   const [expanded, setExpanded] = useState(false);
 
-  const isProOrAdmin = isAdmin || membershipTier === 'PRO';
-  const isMemberOrAbove = isProOrAdmin || membershipTier === 'MEMBER';
+  const isProTier = membershipTier === 'PRO';
+  const isMemberOrAbove = isProTier || membershipTier === 'MEMBER';
 
   const resolvedItems = useMemo<ResolvedPinnedItem[]>(() => {
     const alphasById = new Map(alphas.map((a) => [a.id, a]));
@@ -93,7 +93,7 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
 
       // Enforce tier permissions strictly so favourites never become a restricted-content bypass
       if (!isMemberOrAbove) continue;
-      if (isMaxAlphaItem && !isProOrAdmin) continue;
+      if (isMaxAlphaItem && !isProTier) continue;
 
       const displayKind: FavoritePostKind = isMaxAlphaItem ? 'MAX_ALPHA' : 'ALPHA';
       const key = `CALL:${fav.id}`;
@@ -121,7 +121,7 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
     return Array.from(dedup.values()).sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
-  }, [favorites, alphas, campaigns, isMemberOrAbove, isProOrAdmin]);
+  }, [favorites, alphas, campaigns, isMemberOrAbove, isProTier]);
 
   const counts = useMemo(() => {
     const out = { ALL: resolvedItems.length, ALPHA: 0, MAX_ALPHA: 0, RAID: 0 };
@@ -134,7 +134,7 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
   }, [resolvedItems]);
 
   const effectiveFilter: PinnedFilter =
-    categoryFilter === 'MAX_ALPHA' && !isProOrAdmin
+    categoryFilter === 'MAX_ALPHA' && !isProTier
       ? 'ALL'
       : categoryFilter === 'ALPHA' && !isMemberOrAbove
       ? 'ALL'
@@ -151,7 +151,7 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
   const filterOptions: Array<{ id: PinnedFilter; label: string; count: number; show: boolean }> = [
     { id: 'ALL', label: 'All', count: counts.ALL, show: true },
     { id: 'ALPHA', label: 'Alpha', count: counts.ALPHA, show: isMemberOrAbove },
-    { id: 'MAX_ALPHA', label: 'Max Alpha', count: counts.MAX_ALPHA, show: isProOrAdmin },
+    { id: 'MAX_ALPHA', label: 'Max Alpha', count: counts.MAX_ALPHA, show: isProTier },
     { id: 'RAID', label: 'Raid', count: counts.RAID, show: true },
   ];
 
@@ -243,7 +243,7 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
                     <span>Browse Alpha Calls</span>
                   </Button>
                 )}
-                {isProOrAdmin && (
+                {isProTier && (
                   <Button
                     type="button"
                     variant="secondary"

@@ -34,7 +34,10 @@ import type { AlphaItem, Campaign, FavoritePostKind } from '@/lib/types';
 
 export interface AccountDrawerProps {
   campaignsOverride?: Campaign[];
-  onNavigateWorkspace?: (workspace: 'OVERVIEW' | 'ALPHA' | 'MAX_ALPHA' | 'SOCIAL' | 'STAKE') => void;
+  onNavigateWorkspace?: (
+    workspace: 'OVERVIEW' | 'ALPHA_FEED' | 'RAIDS' | 'STAKE' | 'REVIEW_QUEUE' | 'SUBMIT_ALPHA',
+    feed?: 'ALPHA' | 'MAX_ALPHA'
+  ) => void;
 }
 
 export const AccountDrawer: React.FC<AccountDrawerProps> = ({
@@ -51,7 +54,6 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
     connected,
     publicKeyBase58,
     shortAddress,
-    tier,
     isAdmin,
     isUnlocked,
     alphas,
@@ -109,7 +111,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
   const isPro =
     authSession.walletConnected &&
     authSession.cryptoVerified &&
-    (authSession.tier === 'pro' || authSession.tier === 'admin');
+    authSession.tier === 'pro';
   const isMember =
     !isPro &&
     authSession.walletConnected &&
@@ -129,25 +131,30 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
   });
 
   const navigateTo = (
-    ws: 'OVERVIEW' | 'ALPHA' | 'MAX_ALPHA' | 'SOCIAL' | 'STAKE'
+    ws: 'OVERVIEW' | 'ALPHA_FEED' | 'RAIDS' | 'STAKE' | 'REVIEW_QUEUE' | 'SUBMIT_ALPHA',
+    feed?: 'ALPHA' | 'MAX_ALPHA'
   ) => {
     drawer.closeDrawer();
     if (onNavigateWorkspace) {
-      onNavigateWorkspace(ws);
+      onNavigateWorkspace(ws, feed);
       return;
     }
     if (navCtx) {
-      navCtx.selectWorkspace(ws);
+      navCtx.selectWorkspace(ws, feed);
       return;
     }
     if (typeof window !== 'undefined') {
       const targetHref =
-        ws === 'OVERVIEW' ? '/dashboard?tab=OVERVIEW' : `/dashboard?tab=${ws}`;
+        ws === 'OVERVIEW'
+          ? '/dashboard'
+          : ws === 'ALPHA_FEED'
+          ? `/dashboard?tab=ALPHA_FEED&feed=${feed === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA'}`
+          : `/dashboard?tab=${ws}`;
       if (window.location.pathname === '/dashboard') {
         const targetUrl = new URL(targetHref, window.location.origin);
-        window.history.pushState({ tab: ws }, '', targetUrl.toString());
+        window.history.pushState({ tab: ws, ...(feed ? { feed } : {}) }, '', targetUrl.toString());
         window.dispatchEvent(new Event(DASHBOARD_TAB_EVENT));
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'auto' });
       } else {
         window.location.assign(targetHref);
       }
@@ -306,17 +313,21 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                 alphas={alphas}
                 campaigns={effectiveCampaigns}
                 membershipTier={membershipTier}
-                isAdmin={authSession.cryptoVerified && isAdmin}
+                isAdmin={authSession.cryptoVerified && (authSession.isAdmin || isAdmin)}
                 onOpenAlpha={(_coin: AlphaItem, destination) => {
-                  navigateTo(destination);
+                  navigateTo('ALPHA_FEED', destination);
                 }}
                 onOpenRaid={() => {
-                  navigateTo('SOCIAL');
+                  navigateTo('RAIDS');
                 }}
                 onUnpin={(kind: FavoritePostKind, id: string) => {
                   toggleFavorite?.(kind, id);
                 }}
-                onBrowseWorkspace={(ws) => navigateTo(ws)}
+                onBrowseWorkspace={(ws) => {
+                  if (ws === 'SOCIAL' || ws === 'RAIDS') navigateTo('RAIDS');
+                  else if (ws === 'MAX_ALPHA') navigateTo('ALPHA_FEED', 'MAX_ALPHA');
+                  else navigateTo('ALPHA_FEED', 'ALPHA');
+                }}
               />
             </div>
           )}
@@ -361,7 +372,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                         </div>
                         <button
                           type="button"
-                          onClick={() => navigateTo('SOCIAL')}
+                          onClick={() => navigateTo('RAIDS')}
                           className="text-[11px] font-bold text-brand hover:underline shrink-0"
                         >
                           View Raid →
@@ -375,7 +386,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
               <UserCallHistoryPanel
                 portfolio={portfolio}
                 connected={connected}
-                onExploreAlpha={isUnlocked ? () => navigateTo('ALPHA') : undefined}
+                onExploreAlpha={isUnlocked ? () => navigateTo('ALPHA_FEED', 'ALPHA') : undefined}
               />
 
               <WeeklyPerformanceDigest
@@ -588,7 +599,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                   </li>
                   <li className="flex items-center gap-2 text-muted">
                     {drawer.onboardingDismissed ||
-                    (authSession.cryptoVerified && (isAdmin || tier.id === 'PRO')) ? (
+                    (authSession.cryptoVerified && authSession.tier === 'pro') ? (
                       <CheckCircle2 className="w-3.5 h-3.5 text-brand shrink-0" />
                     ) : (
                       <Circle className="w-3.5 h-3.5 text-dim shrink-0" />
@@ -603,7 +614,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                 isWalletConnected={connected}
                 isUnlockedOverride={isUnlocked}
                 onDismissComplete={() => drawer.markOnboardingDismissed(publicKeyBase58)}
-                onExploreCalls={() => navigateTo('ALPHA')}
+                onExploreCalls={() => navigateTo('ALPHA_FEED', 'ALPHA')}
               />
             </div>
           )}

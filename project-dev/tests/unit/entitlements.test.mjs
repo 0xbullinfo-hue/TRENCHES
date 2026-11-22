@@ -67,16 +67,45 @@ test('Entitlements: evaluateWalletDowngrade lifecycle function', async () => {
   assert.ok(typeof downgradeResult.changed === 'boolean');
 });
 
-test('Entitlements: Admin wallet gets unconditional Pro access', async () => {
+test('Entitlements: D1 separates Admin authorization from real Free / Member / Pro holding and stake tiers', async () => {
   const adminWallet = ADMIN_WALLET;
-  const ent = await resolveWalletEntitlement(adminWallet);
-
-  assert.equal(ent.tier, 'pro');
-  assert.equal(ent.isAdmin, true);
   assert.equal(isAdminWallet(adminWallet), true);
-  assert.equal(ent.permissions.canAccessTerminal, true);
-  assert.equal(ent.permissions.canAccessProSignals, true);
-  assert.equal(ent.permissions.canViewUnmaskedCA, true);
-  assert.equal(ent.permissions.canReceiveTelegramAlerts, true);
-  assert.equal(ent.permissions.canAccessAdmin, true);
+
+  const freeAdmin = await resolveWalletEntitlement(adminWallet, {
+    mockHoldingTokens: 0,
+    mockStakedTokens: 0,
+    mockPriceUsd: 0.0000164,
+  });
+  assert.equal(freeAdmin.tier, 'free');
+  assert.equal(freeAdmin.membershipTier, 'free');
+  assert.equal(freeAdmin.isAdmin, true);
+  assert.equal(freeAdmin.permissions.canAccessAdmin, true);
+  assert.equal(freeAdmin.permissions.canAccessTerminal, false);
+  assert.equal(freeAdmin.permissions.canAccessProSignals, false);
+  assert.equal(freeAdmin.permissions.canViewUnmaskedCA, false);
+  assert.equal(freeAdmin.permissions.canReceiveTelegramAlerts, false);
+
+  const memberAdmin = await resolveWalletEntitlement(adminWallet, {
+    mockHoldingTokens: 1_500_000,
+    mockStakedTokens: 0,
+    mockPriceUsd: 0.0000164,
+  });
+  assert.equal(memberAdmin.tier, 'member');
+  assert.equal(memberAdmin.membershipTier, 'member');
+  assert.equal(memberAdmin.isAdmin, true);
+  assert.equal(memberAdmin.permissions.canAccessAdmin, true);
+  assert.equal(memberAdmin.permissions.canAccessTerminal, true);
+  assert.equal(memberAdmin.permissions.canAccessProSignals, false);
+
+  const proAdmin = await resolveWalletEntitlement(adminWallet, {
+    mockHoldingTokens: 0,
+    mockStakedTokens: 16_000_000,
+    mockPriceUsd: 0.0000164,
+  });
+  assert.equal(proAdmin.tier, 'pro');
+  assert.equal(proAdmin.membershipTier, 'pro');
+  assert.equal(proAdmin.isAdmin, true);
+  assert.equal(proAdmin.permissions.canAccessAdmin, true);
+  assert.equal(proAdmin.permissions.canAccessTerminal, true);
+  assert.equal(proAdmin.permissions.canAccessProSignals, true);
 });

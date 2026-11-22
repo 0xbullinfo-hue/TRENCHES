@@ -112,11 +112,13 @@ test('Navigation Audit: Sidebar six workspaces and IncubatorHub URL/popstate syn
     'utf-8'
   );
 
-  // All 5 primary user workspaces in sidebar (Watchlist workspace removed in favor of Overview My Pinned Posts)
-  for (const id of ['OVERVIEW', 'ALPHA', 'MAX_ALPHA', 'SOCIAL', 'STAKE']) {
+  // All 6 canonical workspaces in sidebar (no Watchlist, no independent Max Alpha or legacy Admin entry)
+  for (const id of ['OVERVIEW', 'ALPHA_FEED', 'SUBMIT_ALPHA', 'RAIDS', 'STAKE', 'REVIEW_QUEUE']) {
     assert.ok(sidebarSrc.includes(`id: '${id}'`), `Sidebar must include ${id} workspace`);
   }
   assert.ok(!sidebarSrc.includes("id: 'WATCHLIST'"), 'Sidebar must NOT include removed WATCHLIST workspace');
+  assert.ok(!sidebarSrc.includes("id: 'MAX_ALPHA'"), 'Sidebar must NOT include independent MAX_ALPHA workspace');
+  assert.ok(!sidebarSrc.includes("id: 'ADMIN'"), 'Sidebar must NOT include legacy ADMIN workspace');
 
   // No duplicate horizontal feed-tabs bar inside IncubatorHub
   assert.ok(!hubSrc.includes('id="feed-tabs-navigation"'), 'IncubatorHub must not render duplicate tab bar');
@@ -126,14 +128,13 @@ test('Navigation Audit: Sidebar six workspaces and IncubatorHub URL/popstate syn
   assert.ok(sidebarSrc.includes('aria-current={isActive ? \'page\' : undefined}'), 'Active sidebar item must expose aria-current');
   assert.ok(sidebarSrc.includes('min-h-[44px]'), 'Sidebar items must have min-h-[44px] touch targets');
 
-  // History and URL state across context and fallback
+  // History and URL state handled centrally via DashboardNavigationContext
   assert.ok(navCtxSrc.includes('window.history.pushState'), 'Navigation context must update browser history via pushState');
   assert.ok(navCtxSrc.includes('window.addEventListener(\'popstate\''), 'Navigation context must listen to popstate for back/forward sync');
-  assert.ok(hubSrc.includes('window.history.pushState'), 'IncubatorHub fallback must update browser history via pushState');
-  assert.ok(hubSrc.includes('window.addEventListener(\'popstate\''), 'IncubatorHub fallback must listen to popstate for back/forward sync');
+  assert.ok(hubSrc.includes('useDashboardNavigation'), 'IncubatorHub must consume centralized DashboardNavigationContext');
 
   // Workspace rendering & restriction handling
   assert.ok(hubSrc.includes('<MembershipRestrictionScreen'), 'IncubatorHub must render restriction screen for unauthorized tabs');
-  assert.ok(hubSrc.includes("currentTab === 'SOCIAL'"), 'IncubatorHub must render CampaignSection when SOCIAL is selected');
+  assert.ok(hubSrc.includes("currentTab === 'RAIDS'"), 'IncubatorHub must render CampaignSection when RAIDS is selected');
   assert.ok(hubSrc.includes("currentTab === 'STAKE'"), 'IncubatorHub must render Stake workspace when STAKE is selected');
 });

@@ -4,7 +4,8 @@ import { getActiveStakes, loadDb, StakeRow } from '@/server/db';
 import { readGenesisBalanceCached, readGenesisRawBalanceCached } from '@/server/genesis';
 import { getGenesisPrice } from '@/server/price';
 
-export type UserTier = 'free' | 'member' | 'pro' | 'unknown';
+export type MembershipTier = 'free' | 'member' | 'pro' | 'unknown';
+export type UserTier = MembershipTier;
 
 export const MEMBER_USD_THRESHOLD = 20;
 export const PRO_STAKE_USD_THRESHOLD = 250;
@@ -91,7 +92,8 @@ export interface FeaturePermissions {
 
 export interface WalletEntitlement {
   walletAddress: string;
-  tier: UserTier;
+  tier: MembershipTier;
+  membershipTier: MembershipTier;
   isAdmin: boolean;
   memberEligibility: {
     eligible: boolean;
@@ -125,17 +127,7 @@ export interface WalletEntitlement {
   resolvedAt: string;
 }
 
-export function getFeaturePermissions(tier: UserTier, isAdmin = false): FeaturePermissions {
-  if (isAdmin) {
-    return {
-      canAccessTerminal: true,
-      canAccessProSignals: true,
-      canViewUnmaskedCA: true,
-      canReceiveTelegramAlerts: true,
-      canAccessAdmin: true,
-    };
-  }
-
+export function getFeaturePermissions(tier: MembershipTier, isAdmin = false): FeaturePermissions {
   switch (tier) {
     case 'pro':
       return {
@@ -143,7 +135,7 @@ export function getFeaturePermissions(tier: UserTier, isAdmin = false): FeatureP
         canAccessProSignals: true,
         canViewUnmaskedCA: true,
         canReceiveTelegramAlerts: true,
-        canAccessAdmin: false,
+        canAccessAdmin: isAdmin,
       };
     case 'member':
       return {
@@ -151,16 +143,17 @@ export function getFeaturePermissions(tier: UserTier, isAdmin = false): FeatureP
         canAccessProSignals: false,
         canViewUnmaskedCA: true,
         canReceiveTelegramAlerts: true,
-        canAccessAdmin: false,
+        canAccessAdmin: isAdmin,
       };
     case 'free':
+    case 'unknown':
     default:
       return {
         canAccessTerminal: false,
         canAccessProSignals: false,
         canViewUnmaskedCA: false,
         canReceiveTelegramAlerts: false,
-        canAccessAdmin: false,
+        canAccessAdmin: isAdmin,
       };
   }
 }
@@ -233,15 +226,12 @@ export async function resolveWalletEntitlement(
   }
 
   const isMemberEligible =
-    isAdmin ||
-    (
-      !priceUnavailable &&
-      rawTokenValueMeetsUsdThreshold(
-        BigInt(balanceRaw),
-        priceUsd,
-        MEMBER_USD_THRESHOLD,
-        TOKEN_DECIMALS
-      )
+    !priceUnavailable &&
+    rawTokenValueMeetsUsdThreshold(
+      BigInt(balanceRaw),
+      priceUsd,
+      MEMBER_USD_THRESHOLD,
+      TOKEN_DECIMALS
     );
 
   // 4. Evaluate StakePoint Pro staking positions
@@ -312,29 +302,23 @@ export async function resolveWalletEntitlement(
   }
 
   const isProEligible =
-    isAdmin ||
-    (
-      !priceUnavailable &&
-      rawTokenValueMeetsUsdThreshold(
-        totalStakedRaw,
-        priceUsd,
-        PRO_STAKE_USD_THRESHOLD,
-        TOKEN_DECIMALS
-      )
+    !priceUnavailable &&
+    rawTokenValueMeetsUsdThreshold(
+      totalStakedRaw,
+      priceUsd,
+      PRO_STAKE_USD_THRESHOLD,
+      TOKEN_DECIMALS
     );
   const isExpired = hadStake && validStakes.length === 0;
 
-  // 5. Final Tier Determination per Rule 2:
-  // - Admin -> PRO
+  // 5. Final Membership Tier Determination (strictly holding/staking, never overwritten by isAdmin):
   // - Pro staking >= $250 -> PRO
   // - Holding >= $20 -> MEMBER
   // - Otherwise -> FREE
-  let tier: UserTier = 'free';
+  let tier: MembershipTier = 'free';
   let downgradeReason: string | undefined;
 
-  if (isAdmin) {
-    tier = 'pro';
-  } else if (priceUnavailable) {
+  if (priceUnavailable) {
     tier = 'unknown';
     downgradeReason = 'Price oracle temporarily unavailable; skipping status changes';
   } else if (isProEligible) {
@@ -361,6 +345,7 @@ export async function resolveWalletEntitlement(
   return {
     walletAddress,
     tier,
+    membershipTier: tier,
     isAdmin,
     memberEligibility: {
       eligible: isMemberEligible,
@@ -445,6 +430,7 @@ export async function resolveUserEntitlement(
   if (!wallet) {
     return {
       tier: 'unknown',
+      membershipTier: 'unknown',
       baseTier: 'unknown',
       isAdmin: false,
       wallet: '',
@@ -455,39 +441,22 @@ export async function resolveUserEntitlement(
 
   try {
     const entitlement = await resolveWalletEntitlement(wallet, overrides);
-    if (entitlement.isAdmin) {
-      return {
-        tier: 'admin',
-        baseTier: 'pro',
-        isAdmin: true,
-        wallet,
-        verifiedAt: entitlement.resolvedAt,
-      };
-    }
-
     return {
       tier: entitlement.tier,
+      membershipTier: entitlement.tier,
       baseTier: entitlement.tier,
-      isAdmin: false,
+      isAdmin: entitlement.isAdmin,
       wallet,
       verifiedAt: entitlement.tier === 'unknown' ? null : entitlement.resolvedAt,
       reason: entitlement.downgradeReason,
     };
   } catch (err) {
     console.error('[Entitlements] resolveUserEntitlement error:', err);
-    if (isAdminWallet(wallet)) {
-      return {
-        tier: 'admin',
-        baseTier: 'pro',
-        isAdmin: true,
-        wallet,
-        verifiedAt: new Date().toISOString(),
-      };
-    }
     return {
       tier: 'unknown',
+      membershipTier: 'unknown',
       baseTier: 'unknown',
-      isAdmin: false,
+      isAdmin: isAdminWallet(wallet),
       wallet,
       verifiedAt: null,
       reason: err instanceof Error ? err.message : 'Entitlement check failed',

@@ -174,7 +174,7 @@ test('CommandPalette opens via trigger, filters & navigates via cmdk, and closes
   await act(async () => {
     alphaItem.dispatchEvent(new dom.Event('click', { bubbles: true }));
   });
-  assert.deepEqual(navigated, ['/dashboard?tab=ALPHA']);
+  assert.deepEqual(navigated, ['/dashboard?tab=ALPHA_FEED&feed=ALPHA']);
   assert.equal(container.querySelector('[data-testid="command-palette-dialog"]'), null);
 
   // Reopen and verify close button works

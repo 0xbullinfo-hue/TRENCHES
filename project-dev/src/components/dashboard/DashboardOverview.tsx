@@ -63,7 +63,7 @@ export interface DashboardOverviewProps {
   onOpenRaid?: (campaignId: string) => void;
   onUnpinPost?: (kind: FavoritePostKind, id: string) => void;
   onSelectFilter?: (filter: 'all' | 'new') => void;
-  onSelectTab?: (tab: 'ALPHA' | 'SOCIAL' | 'MAX_ALPHA' | 'STAKE') => void;
+  onSelectTab?: (tab: 'ALPHA_FEED' | 'RAIDS' | 'STAKE' | 'ALPHA' | 'SOCIAL' | 'MAX_ALPHA', feed?: 'ALPHA' | 'MAX_ALPHA') => void;
   children?: React.ReactNode;
 }
 
@@ -108,14 +108,23 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
       walletConnected: true,
       cryptoVerified: verified,
       tier: verified
-        ? isAdmin
-          ? 'admin'
-          : tier.id === 'PRO'
+        ? tier.id === 'PRO'
           ? 'pro'
           : tier.id === 'LAB_MEMBER' || tier.id === 'MEMBER'
           ? 'member'
           : 'guest'
         : 'guest',
+      membershipTier: verified
+        ? tier.id === 'PRO'
+          ? 'pro'
+          : tier.id === 'LAB_MEMBER' || tier.id === 'MEMBER'
+          ? 'member'
+          : 'free'
+        : 'free',
+      isAdmin: Boolean(verified && isAdmin),
+      tierExpiresAt: null,
+      telegramConnected: false,
+      onboardingComplete: false,
       expiresAt: null,
     };
   }, [
@@ -293,7 +302,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 
             {effectiveAuthSession.walletConnected &&
               effectiveAuthSession.tier !== 'pro' &&
-              effectiveAuthSession.tier !== 'admin' &&
               onSelectTab && (
                 <Button
                   type="button"
@@ -361,7 +369,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                   if (onOpenAlpha && model.latestAlpha) {
                     onOpenAlpha(model.latestAlpha, dest);
                   } else {
-                    onSelectTab?.(dest);
+                    onSelectTab?.('ALPHA_FEED', dest);
                   }
                 }}
                 className="h-9 px-4 font-mono text-xs font-bold uppercase gap-1.5"
@@ -399,14 +407,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             </div>
 
             <Link
-              href="/dashboard?tab=SOCIAL"
+              href="/dashboard?tab=RAIDS"
               onClick={(e) => {
                 if (onSelectTab) {
                   e.preventDefault();
-                  onSelectTab('SOCIAL');
+                  onSelectTab('RAIDS');
                 }
               }}
-              className="h-9 px-4 rounded-lg bg-surface-card hover:bg-surface-3 border border-raid-border text-raid-primary font-mono text-xs font-bold uppercase inline-flex items-center gap-1.5 shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="h-9 px-4 rounded-lg bg-ink-850 hover:bg-ink-800 border border-ink-600 text-tl-primary font-mono text-xs font-bold uppercase inline-flex items-center gap-1.5 shrink-0 tl-focus-ring"
             >
               <span>Open Raids</span>
               <ArrowUpRight className="w-3.5 h-3.5" />

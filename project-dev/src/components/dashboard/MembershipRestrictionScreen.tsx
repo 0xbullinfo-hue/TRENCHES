@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Lock, ShieldAlert, ArrowRight, Sparkles, CheckCircle2 } from 'lucide-react';
 
-export type RestrictedCategory = 'ALPHA' | 'WATCHLIST' | 'MAX_ALPHA' | 'SUBMIT_ALPHA';
+export type RestrictedCategory = 'ALPHA' | 'ALPHA_FEED' | 'WATCHLIST' | 'MAX_ALPHA' | 'SUBMIT_ALPHA';
 export type UserMembershipTier = 'FREE' | 'MEMBER' | 'PRO';
 
 export interface MembershipRestrictionScreenProps {
@@ -32,17 +32,17 @@ function getRestrictionContent(
   category: RestrictedCategory,
   userTier: UserMembershipTier
 ): RestrictionContent {
-  if (category === 'ALPHA') {
-    // 4.1 FREE user opening ALPHA
+  if (category === 'ALPHA' || category === 'ALPHA_FEED') {
+    // 4.1 FREE user opening ALPHA FEED
     return {
-      categoryName: 'ALPHA CALLS',
+      categoryName: 'ALPHA FEED',
       categoryDescription:
         'Access curated Alpha Calls, including token entries, market intelligence and trading opportunities.',
       requiredTier: 'MEMBER',
       restrictionMessage: 'Alpha Calls are available to verified Members and PRO users.',
       recommendation: 'Upgrade to Member or PRO to unlock Alpha Calls.',
       ctaLabel: 'BECOME A MEMBER',
-      ctaHref: '/dashboard/stake',
+      ctaHref: '/dashboard?tab=STAKE',
       badgeText: 'MEMBER TIER REQUIRED',
     };
   }
@@ -74,7 +74,7 @@ function getRestrictionContent(
           : 'Submit Alpha is a PRO-exclusive workspace.',
       recommendation: 'Upgrade to PRO to submit community Alpha Calls.',
       ctaLabel: 'UPGRADE TO PRO',
-      ctaHref: '/dashboard/stake',
+      ctaHref: '/dashboard?tab=STAKE',
       badgeText: 'PRO EXCLUSIVE',
     };
   }
@@ -90,7 +90,7 @@ function getRestrictionContent(
       restrictionMessage: 'Your current membership does not include MAX ALPHA access.',
       recommendation: 'Upgrade to PRO to unlock this category.',
       ctaLabel: 'UPGRADE TO PRO',
-      ctaHref: '/dashboard/stake',
+      ctaHref: '/dashboard?tab=STAKE',
       badgeText: 'PRO EXCLUSIVE',
     };
   }
@@ -104,7 +104,7 @@ function getRestrictionContent(
     restrictionMessage: 'MAX ALPHA is a PRO-exclusive category.',
     recommendation: 'Upgrade to PRO to unlock premium Alpha Calls.',
     ctaLabel: 'UPGRADE TO PRO',
-    ctaHref: '/dashboard/stake',
+    ctaHref: '/dashboard?tab=STAKE',
     badgeText: 'PRO EXCLUSIVE',
   };
 }

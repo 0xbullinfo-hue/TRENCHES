@@ -65,31 +65,37 @@ async function renderComponent(ui) {
 test('DashboardNavigationContext: readWorkspaceFromSearch & workspaceHref handle all workspaces', () => {
   assert.equal(readWorkspaceFromSearch(''), 'OVERVIEW');
   assert.equal(readWorkspaceFromSearch('?tab=unknown'), 'OVERVIEW');
-  assert.equal(readWorkspaceFromSearch('?tab=alpha'), 'ALPHA');
-  assert.equal(readWorkspaceFromSearch('?tab=MAX_ALPHA'), 'MAX_ALPHA');
+  assert.equal(readWorkspaceFromSearch('?tab=alpha'), 'ALPHA_FEED');
+  assert.equal(readWorkspaceFromSearch('?tab=ALPHA_FEED&feed=MAX_ALPHA'), 'ALPHA_FEED');
+  assert.equal(readWorkspaceFromSearch('?tab=MAX_ALPHA'), 'ALPHA_FEED');
   assert.equal(readWorkspaceFromSearch('?tab=WATCHLIST'), 'OVERVIEW');
-  assert.equal(readWorkspaceFromSearch('?tab=SOCIAL'), 'SOCIAL');
+  assert.equal(readWorkspaceFromSearch('?tab=SOCIAL'), 'RAIDS');
+  assert.equal(readWorkspaceFromSearch('?tab=RAIDS'), 'RAIDS');
   assert.equal(readWorkspaceFromSearch('?tab=stake'), 'STAKE');
-  assert.equal(readWorkspaceFromSearch('?tab=admin'), 'ADMIN');
+  assert.equal(readWorkspaceFromSearch('?tab=admin'), 'REVIEW_QUEUE');
+  assert.equal(readWorkspaceFromSearch('?tab=REVIEW_QUEUE'), 'REVIEW_QUEUE');
 
   assert.equal(workspaceHref('OVERVIEW'), '/dashboard');
-  assert.equal(workspaceHref('ALPHA'), '/dashboard?tab=ALPHA');
-  assert.equal(workspaceHref('MAX_ALPHA'), '/dashboard?tab=MAX_ALPHA');
-  assert.equal(workspaceHref('SOCIAL'), '/dashboard?tab=SOCIAL');
+  assert.equal(workspaceHref('ALPHA_FEED'), '/dashboard?tab=ALPHA_FEED&feed=ALPHA');
+  assert.equal(workspaceHref('ALPHA_FEED', 'MAX_ALPHA'), '/dashboard?tab=ALPHA_FEED&feed=MAX_ALPHA');
+  assert.equal(workspaceHref('SUBMIT_ALPHA'), '/dashboard?tab=SUBMIT_ALPHA');
+  assert.equal(workspaceHref('RAIDS'), '/dashboard?tab=RAIDS');
   assert.equal(workspaceHref('STAKE'), '/dashboard?tab=STAKE');
-  assert.equal(workspaceHref('ADMIN'), '/dashboard?tab=ADMIN');
+  assert.equal(workspaceHref('REVIEW_QUEUE'), '/dashboard?tab=REVIEW_QUEUE');
 });
 
-test('DashboardSidebar renders all 5 primary workspaces (+ Admin), active state, counts, and no Watchlist workspace', async () => {
+test('DashboardSidebar renders canonical 6 destinations with D1 entitlement hiding and active state', async () => {
   const selected = [];
   const view = await renderComponent(
     React.createElement(DashboardSidebar, {
-      active: 'ALPHA',
+      active: 'ALPHA_FEED',
+      canAccessAlphaFeed: true,
+      canAccessSubmitAlpha: true,
+      isAdmin: false,
       onSelect: (ws) => selected.push(ws),
       itemState: {
-        ALPHA: { count: 7, locked: false },
-        MAX_ALPHA: { locked: true },
-        SOCIAL: { count: 4 },
+        ALPHA_FEED: { count: 7, locked: false },
+        RAIDS: { count: 4 },
       },
     })
   );
@@ -97,45 +103,50 @@ test('DashboardSidebar renders all 5 primary workspaces (+ Admin), active state,
   try {
     const expectedIds = [
       'tab-overview',
-      'tab-alpha',
-      'tab-max-alpha',
-      'tab-social',
-      'tab-stake',
+      'tab-alpha-feed',
       'tab-submit-alpha',
+      'tab-raids',
+      'tab-stake',
     ];
     for (const id of expectedIds) {
       assert.ok(view.container.querySelector(`[data-testid="${id}"]`), `Missing sidebar item ${id}`);
     }
     assert.equal(view.container.querySelector('[data-testid="tab-watchlist"]'), null, 'Watchlist workspace must be removed');
-    assert.equal(view.container.querySelector('[data-testid="tab-admin"]'), null, 'Non-admin must not see Admin sidebar item');
+    assert.equal(view.container.querySelector('[data-testid="tab-max-alpha"]'), null, 'Max Alpha must not be an independent sidebar item');
+    assert.equal(view.container.querySelector('[data-testid="tab-admin"]'), null, 'Legacy Admin item must not exist');
+    assert.equal(view.container.querySelector('[data-testid="tab-review-queue"]'), null, 'Non-admin must not see Review Queue');
 
     const adminView = await renderComponent(
       React.createElement(DashboardSidebar, {
-        active: 'ADMIN',
+        active: 'REVIEW_QUEUE',
         isAdmin: true,
-        onSelect: () => { },
+        canAccessAlphaFeed: false,
+        canAccessSubmitAlpha: false,
+        onSelect: () => {},
       })
     );
     try {
-      assert.ok(adminView.container.querySelector('[data-testid="tab-admin"]'), 'Admin must see Admin sidebar item');
+      assert.ok(adminView.container.querySelector('[data-testid="tab-review-queue"]'), 'Admin must see Review Queue item');
+      assert.equal(adminView.container.querySelector('[data-testid="tab-alpha-feed"]'), null, 'D1: Free Admin must NOT see Alpha Feed item');
+      assert.equal(adminView.container.querySelector('[data-testid="tab-submit-alpha"]'), null, 'D1: Free Admin must NOT see Submit Alpha item');
     } finally {
       await adminView.cleanup();
     }
 
-    const activeBtn = view.container.querySelector('[data-testid="tab-alpha"]');
+    const activeBtn = view.container.querySelector('[data-testid="tab-alpha-feed"]');
     assert.equal(activeBtn.getAttribute('aria-current'), 'page');
 
-    const raidBtn = view.container.querySelector('[data-testid="tab-social"]');
+    const raidBtn = view.container.querySelector('[data-testid="tab-raids"]');
     await act(async () => {
       raidBtn.dispatchEvent(new dom.Event('click', { bubbles: true }));
     });
-    assert.deepEqual(selected, ['SOCIAL']);
+    assert.deepEqual(selected, ['RAIDS']);
 
     const stakeBtn = view.container.querySelector('[data-testid="tab-stake"]');
     await act(async () => {
       stakeBtn.dispatchEvent(new dom.Event('click', { bubbles: true }));
     });
-    assert.deepEqual(selected, ['SOCIAL', 'STAKE']);
+    assert.deepEqual(selected, ['RAIDS', 'STAKE']);
 
     const collapseBtn = view.container.querySelector('[data-testid="sidebar-collapse-toggle"]');
     assert.ok(collapseBtn, 'Desktop collapse toggle must exist');
@@ -263,7 +274,7 @@ test('DashboardOverview renders simplified dynamic blocks (no relocated cards) w
     await act(async () => {
       openAlphaBtn.dispatchEvent(new dom.Event('click', { bubbles: true }));
     });
-    assert.deepEqual(tabCalls, ['ALPHA']);
+    assert.deepEqual(tabCalls, ['ALPHA_FEED']);
   } finally {
     await view.cleanup();
   }

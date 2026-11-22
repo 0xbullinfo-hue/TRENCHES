@@ -6,7 +6,7 @@ export interface OverviewContextualNotice {
   title: string;
   message: string;
   actionLabel?: string;
-  targetTab?: 'STAKE' | 'SOCIAL' | 'ALPHA';
+  targetTab?: 'STAKE' | 'RAIDS' | 'ALPHA_FEED';
   tone: 'info' | 'brand' | 'amber';
 }
 
@@ -44,12 +44,12 @@ export function sanitizeContextualNoticeForTier(
   authSession: Pick<AuthSessionState, 'walletConnected' | 'cryptoVerified' | 'tier'>
 ): OverviewContextualNotice | null {
   if (!notice) return null;
-  const isProOrAdmin =
+  const isProTier =
     authSession.walletConnected &&
     authSession.cryptoVerified &&
-    (authSession.tier === 'pro' || authSession.tier === 'admin');
+    authSession.tier === 'pro';
 
-  if (isProOrAdmin) {
+  if (isProTier) {
     return notice;
   }
 
@@ -103,16 +103,12 @@ export function buildOverviewModel(params: {
     hasExpiredProStake,
   });
 
-  // Block 2: Latest Alpha teaser (strictly scoped by server-verified entitlement).
+  // Block 2: Latest Alpha teaser (strictly scoped by server-verified membership entitlement per D1).
   const isVerifiedEntitled =
     authSession.walletConnected &&
     authSession.cryptoVerified &&
-    (authSession.tier === 'member' ||
-      authSession.tier === 'pro' ||
-      authSession.tier === 'admin');
-  const isProOrAdmin =
-    isVerifiedEntitled &&
-    (authSession.tier === 'pro' || authSession.tier === 'admin');
+    (authSession.tier === 'member' || authSession.tier === 'pro');
+  const isProTier = isVerifiedEntitled && authSession.tier === 'pro';
 
   let latestAlpha: AlphaItem | null = null;
   if (isVerifiedEntitled) {
@@ -120,7 +116,7 @@ export function buildOverviewModel(params: {
       .filter((item) => {
         if (item.callType === 'WATCHLIST') return false;
         if (item.publishStatus && item.publishStatus !== 'PUBLISHED') return false;
-        if (!isProOrAdmin && isMaxAlphaItem(item)) return false;
+        if (!isProTier && isMaxAlphaItem(item)) return false;
         return true;
       })
       .sort((a, b) => a.ageMinutes - b.ageMinutes);

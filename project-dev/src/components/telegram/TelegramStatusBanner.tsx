@@ -12,8 +12,12 @@ const DISMISS_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 interface VerificationStatus {
   tier: 'free' | 'member' | 'pro' | 'unknown';
+  membershipTier?: 'free' | 'member' | 'pro' | 'unknown';
+  isAdmin?: boolean;
   entitlement?: {
-    tier: 'free' | 'member' | 'pro' | 'admin' | 'unknown';
+    tier: 'free' | 'member' | 'pro' | 'unknown';
+    membershipTier?: 'free' | 'member' | 'pro' | 'unknown';
+    isAdmin?: boolean;
     verified: boolean;
   };
   telegram: {
@@ -84,20 +88,24 @@ export function TelegramStatusBanner() {
 
   if (isStakeRoute || dismissed || !canFetchStatus || !status) return null;
 
-  // Hidden when confirmed joined OR when tier=free / unknown
+  const resolvedMembershipTier =
+    status.entitlement?.membershipTier ??
+    status.membershipTier ??
+    status.entitlement?.tier ??
+    status.tier;
+
+  // Hidden when confirmed joined OR when membershipTier=free / unknown
   if (
     status.telegram?.connected ||
     status.telegram?.community?.status === 'joined' ||
-    status.tier === 'free' ||
-    status.tier === 'unknown' ||
-    status.entitlement?.tier === 'unknown' ||
-    status.entitlement?.tier === 'free'
+    resolvedMembershipTier === 'free' ||
+    resolvedMembershipTier === 'unknown'
   ) {
     return null;
   }
 
-  const isProOrAdmin = status.tier === 'pro' || status.entitlement?.tier === 'pro' || status.entitlement?.tier === 'admin';
-  const bannerText = isProOrAdmin
+  const isProTier = resolvedMembershipTier === 'pro';
+  const bannerText = isProTier
     ? '📱 Connect to Telegram — your Pro signals are waiting.'
     : '📱 Connect to Telegram — join the Member community.';
 

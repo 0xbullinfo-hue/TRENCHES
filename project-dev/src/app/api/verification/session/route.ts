@@ -38,10 +38,10 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const isProOrAdmin = entitlement.isAdmin || entitlement.baseTier === 'pro';
-  const isMemberOrHigher = isProOrAdmin || entitlement.baseTier === 'member';
+  const isPro = entitlement.membershipTier === 'pro';
+  const isMemberOrHigher = isPro || entitlement.membershipTier === 'member';
 
-  if (target_tier === 'pro' && !isProOrAdmin) {
+  if (target_tier === 'pro' && !isPro) {
     return NextResponse.json(
       {
         error: 'not_eligible',

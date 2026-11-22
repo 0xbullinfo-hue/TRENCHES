@@ -38,6 +38,7 @@ import {
   type AuthSessionState,
 } from '@/lib/auth/sessionState';
 import { cleanupLegacyVerificationStorage } from '@/lib/auth/legacyCleanup';
+import { clearVerificationReturnTo } from '@/lib/verification-gate';
 import { useOptionalVerificationDismissal } from './VerificationDismissalContext';
 
 export interface CreateCallPayload {
@@ -311,7 +312,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Clear stale state immediately whenever the active wallet address changes
   useEffect(() => {
     if (prevPublicKeyRef.current !== publicKeyBase58) {
-      const hadPrevious = prevPublicKeyRef.current !== null;
+      const previousWallet = prevPublicKeyRef.current;
+      const hadPrevious = previousWallet !== null;
       prevPublicKeyRef.current = publicKeyBase58;
       signCacheRef.current.clear();
       try {
@@ -320,6 +322,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // ignore
       }
       if (hadPrevious) {
+        if (previousWallet) {
+          clearVerificationReturnTo(previousWallet);
+          dismissalCtx?.clearWalletDismissal(previousWallet);
+        }
         requestGenerationRef.current += 1;
         if (abortControllerRef.current) abortControllerRef.current.abort();
         pendingSessionClearRef.current = fetch('/api/auth/session', {
@@ -346,18 +352,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setAuthSession(
             connected && publicKeyBase58
               ? {
-                  walletAddress: publicKeyBase58,
-                  walletConnected: true,
-                  cryptoVerified: false,
-                  tier: 'guest',
-                  expiresAt: null,
-                }
+                walletAddress: publicKeyBase58,
+                walletConnected: true,
+                cryptoVerified: false,
+                tier: 'guest',
+                membershipTier: 'free',
+                isAdmin: false,
+                tierExpiresAt: null,
+                telegramConnected: false,
+                onboardingComplete: false,
+                expiresAt: null,
+              }
               : DISCONNECTED_AUTH_SESSION
           );
         });
       }
     }
-  }, [publicKeyBase58, connected]);
+  }, [publicKeyBase58, connected, dismissalCtx]);
 
   // Load and isolate unified favourites per connected wallet, migrating legacy Watchlist IDs once
   useEffect(() => {
@@ -494,8 +505,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     authSession.cryptoVerified &&
     (authSession.tier === 'member' ||
       authSession.tier === 'pro' ||
-      authSession.tier === 'admin' ||
-      isAdmin ||
       serverTier === 'PRO' ||
       serverTier === 'LAB_MEMBER' ||
       balance >= DEFAULT_MEMBER_TOKENS);
@@ -565,16 +574,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         !(wallet.connected && wallet.publicKey)
       ) {
         const demoTier =
-          demoPreset === 'admin'
-            ? 'admin'
-            : demoPreset === '1m'
-              ? 'member'
-              : 'guest';
+          demoPreset === '1m' || demoPreset === 'admin'
+            ? 'member'
+            : 'guest';
+        const demoMembershipTier =
+          demoPreset === '1m' || demoPreset === 'admin'
+            ? 'member'
+            : 'free';
         const demoAuthState: AuthSessionState = {
           walletAddress: targetWallet,
           walletConnected: true,
           cryptoVerified: true,
           tier: demoTier,
+          membershipTier: demoMembershipTier,
+          isAdmin: demoPreset === 'admin',
+          tierExpiresAt: null,
+          telegramConnected: false,
+          onboardingComplete: false,
           expiresAt: null,
         };
         setAuthSession(demoAuthState);
@@ -645,12 +661,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           serverAuthenticated: Boolean(sessionRes.ok && sessionData?.authenticated),
           serverCryptoVerified: Boolean(sessionData?.cryptoVerified),
           serverWallet: sessionData?.wallet ?? null,
-          isAdmin: Boolean(sessionData?.entitlement?.isAdmin),
+          isAdmin: Boolean(sessionData?.isAdmin ?? sessionData?.entitlement?.isAdmin),
           entitlementTier:
             sessionData?.dashboardTier ??
+            sessionData?.membershipTier ??
+            sessionData?.entitlement?.membershipTier ??
             sessionData?.entitlement?.tier ??
             sessionData?.tier ??
             null,
+          membershipTier:
+            sessionData?.membershipTier ??
+            sessionData?.entitlement?.membershipTier ??
+            sessionData?.entitlement?.tier ??
+            sessionData?.tier ??
+            null,
+          tierExpiresAt:
+            sessionData?.tierExpiresAt ??
+            sessionData?.entitlement?.proEligibility?.latestUnlockAt ??
+            null,
+          telegramConnected: Boolean(sessionData?.telegramConnected),
+          onboardingComplete: Boolean(sessionData?.onboardingComplete),
           expiresAt: sessionData?.expiresAt ?? null,
         });
 
@@ -682,10 +712,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setHasExpiredProStake(
           Boolean(
             sessionData?.hasExpiredProStake ??
-              sessionData?.entitlement?.proEligibility?.isExpired
+            sessionData?.entitlement?.proEligibility?.isExpired
           )
         );
-        if (nextAuth.tier === 'admin' || nextAuth.tier === 'pro') {
+        if (nextAuth.tier === 'pro') {
           setServerTier('PRO');
         } else if (nextAuth.tier === 'member') {
           setServerTier('LAB_MEMBER');
@@ -693,7 +723,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setServerTier('LOCKED');
         }
 
-        if (nextAuth.tier === 'guest') {
+        if (nextAuth.tier === 'guest' && !nextAuth.isAdmin) {
           setAlphas([]);
           setAdminAlphas([]);
           setCallers([]);
@@ -704,7 +734,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         setApiLoading(true);
-        const res = await fetch('/api/alphas', {
+        const alphasUrl = nextAuth.isAdmin ? '/api/alphas?scope=admin' : '/api/alphas';
+        const res = await fetch(alphasUrl, {
           credentials: 'same-origin',
           cache: 'no-store',
           signal: controller.signal,
@@ -729,6 +760,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               walletConnected: true,
               cryptoVerified: false,
               tier: 'guest',
+              membershipTier: 'free',
+              isAdmin: false,
+              tierExpiresAt: null,
+              telegramConnected: false,
+              onboardingComplete: false,
               expiresAt: null,
             };
             setAuthSession(expiredAuth);
@@ -751,7 +787,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const errData = data as AlphasErr;
           if (errData.error === 'ACCESS_DENIED_ZERO_BALANCE') {
             setVerificationState('INSUFFICIENT_MEMBERSHIP');
-            setAuthSession((prev) => ({ ...prev, tier: 'guest' }));
+            setAuthSession((prev) => ({ ...prev, tier: 'guest', membershipTier: 'free' }));
           } else {
             setVerificationState('VERIFICATION_FAILED');
           }
@@ -765,12 +801,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setAuthSession((prev) => ({
             ...prev,
             tier: resolveDashboardTier({
-              isAdmin: data.isAdmin,
               entitlementTier: data.tier,
             }),
+            membershipTier:
+              data.tier === 'PRO'
+                ? 'pro'
+                : data.tier === 'LAB_MEMBER'
+                  ? 'member'
+                  : 'free',
           }));
         }
-        setAlphas(data.items);
+        setAlphas(Array.isArray(data.items) ? data.items : []);
         setAdminAlphas(Array.isArray(data.adminItems) ? data.adminItems : []);
         setCallers(data.callers ?? []);
         setPortfolio(data.portfolio);
@@ -789,6 +830,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               walletConnected: true,
               cryptoVerified: false,
               tier: 'guest',
+              membershipTier: 'free',
+              isAdmin: false,
+              tierExpiresAt: null,
+              telegramConnected: false,
+              onboardingComplete: false,
               expiresAt: null,
             };
             setAuthSession(unverifiedFallback);
@@ -958,6 +1004,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           walletConnected: true,
           cryptoVerified: false,
           tier: 'guest',
+          membershipTier: 'free',
+          isAdmin: false,
+          tierExpiresAt: null,
+          telegramConnected: false,
+          onboardingComplete: false,
           expiresAt: null,
         });
         setNeedsSignature(true);
@@ -977,12 +1028,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         serverAuthenticated: Boolean(confirmData?.authenticated),
         serverCryptoVerified: Boolean(confirmData?.cryptoVerified),
         serverWallet: confirmData?.wallet ?? null,
-        isAdmin: Boolean(confirmData?.entitlement?.isAdmin),
+        isAdmin: Boolean(confirmData?.isAdmin ?? confirmData?.entitlement?.isAdmin),
         entitlementTier:
           confirmData?.dashboardTier ??
+          confirmData?.membershipTier ??
+          confirmData?.entitlement?.membershipTier ??
           confirmData?.entitlement?.tier ??
           confirmData?.tier ??
           null,
+        membershipTier:
+          confirmData?.membershipTier ??
+          confirmData?.entitlement?.membershipTier ??
+          confirmData?.entitlement?.tier ??
+          confirmData?.tier ??
+          null,
+        tierExpiresAt:
+          confirmData?.tierExpiresAt ??
+          confirmData?.entitlement?.proEligibility?.latestUnlockAt ??
+          null,
+        telegramConnected: Boolean(confirmData?.telegramConnected),
+        onboardingComplete: Boolean(confirmData?.onboardingComplete),
         expiresAt: confirmData?.expiresAt ?? null,
       });
 

@@ -188,12 +188,30 @@ test('Phase 2 [1/7]: Membership status strip renders all 6 canonical strings inc
         walletAddress: WALLET_A,
         walletConnected: true,
         cryptoVerified: true,
-        tier: 'admin',
+        tier: 'guest',
+        membershipTier: 'free',
+        isAdmin: true,
         expiresAt: null,
       },
       hasExpiredProStake: false,
     }).membershipLabel,
-    'ADMIN ACCESS · FULL RESEARCH DESK ACCESS'
+    'FREE · PUBLIC & RAIDS ACCESS · ADMIN'
+  );
+
+  assert.equal(
+    buildOverviewModel({
+      authSession: {
+        walletAddress: WALLET_A,
+        walletConnected: true,
+        cryptoVerified: true,
+        tier: 'pro',
+        membershipTier: 'pro',
+        isAdmin: true,
+        expiresAt: null,
+      },
+      hasExpiredProStake: false,
+    }).membershipLabel,
+    'PRO MEMBER · FULL ALPHA ACCESS · ADMIN'
   );
 });
 
@@ -656,9 +674,9 @@ test('Phase 2 [8/8]: Unverified admin wallet does not reveal Admin sidebar tab u
   try {
     await view.flush(20);
     assert.equal(
-      view.container.querySelector('[data-testid="tab-admin"]'),
+      view.container.querySelector('[data-testid="tab-review-queue"]'),
       null,
-      'Unverified admin wallet must NOT expose Admin sidebar item'
+      'Unverified admin wallet must NOT expose Review Queue sidebar item'
     );
 
     const verifiedAdminGenesis = makeMockGenesisContext({
@@ -667,11 +685,15 @@ test('Phase 2 [8/8]: Unverified admin wallet does not reveal Admin sidebar tab u
       isAdmin: true,
       needsSignature: false,
       verificationState: 'VERIFIED',
+      tier: { id: 'FREE', label: 'Free', multiplier: 1, usdTarget: 0, min: 0, baseCapSol: 0, rank: 0 },
+      isUnlocked: false,
       authSession: {
         walletAddress: WALLET_A,
         walletConnected: true,
         cryptoVerified: true,
-        tier: 'admin',
+        tier: 'guest',
+        membershipTier: 'free',
+        isAdmin: true,
         expiresAt: '2030-01-01T00:00:00.000Z',
       },
     });
@@ -688,8 +710,18 @@ test('Phase 2 [8/8]: Unverified admin wallet does not reveal Admin sidebar tab u
     );
     await view.flush(20);
     assert.ok(
-      view.container.querySelector('[data-testid="tab-admin"]'),
-      'Verified admin session must expose Admin sidebar item'
+      view.container.querySelector('[data-testid="tab-review-queue"]'),
+      'Verified admin session must expose Review Queue sidebar item'
+    );
+    assert.equal(
+      view.container.querySelector('[data-testid="tab-alpha-feed"]'),
+      null,
+      'D1: Free Admin must NOT receive Alpha Feed access in sidebar'
+    );
+    assert.equal(
+      view.container.querySelector('[data-testid="tab-submit-alpha"]'),
+      null,
+      'D1: Free Admin must NOT receive Submit Alpha access in sidebar'
     );
   } finally {
     await view.unmount();

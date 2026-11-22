@@ -93,10 +93,16 @@ test.describe('Phase 1 — Authentication & Navigation Foundation (Amendment 04)
         'sessionStorage must not persist verification dismissal'
       ).toBe(false);
 
-      // Navigate to Alpha & Social -> zero verification banners/buttons outside Overview
-      await page1.getByTestId('tab-alpha').click();
+      // Navigate client-side to Alpha Feed (via Command Palette since unauthorized tabs are hidden from sidebar)
+      // and Raids (via sidebar) -> zero verification banners/buttons outside Overview, and dismissal stays active
+      await expect(page1.getByTestId('tab-alpha-feed')).toHaveCount(0);
+      await page1.getByRole('button', { name: /Quick jump/i }).first().click();
+      await expect(page1.getByTestId('command-palette-dialog')).toBeVisible({ timeout: 5000 });
+      await page1.getByText('Alpha Feed — Alpha Calls').click();
+      await expect(page1).toHaveURL(/tab=ALPHA_FEED/i);
       await expect(page1.locator('button', { hasText: /verify wallet/i })).toHaveCount(0);
-      await page1.getByTestId('tab-social').click();
+      await page1.getByTestId('tab-raids').click();
+      await expect(page1).toHaveURL(/tab=RAIDS/i);
       await expect(page1.locator('button', { hasText: /verify wallet/i })).toHaveCount(0);
 
       // Return to Overview via client nav -> dismissal stays active
@@ -105,7 +111,7 @@ test.describe('Phase 1 — Authentication & Navigation Foundation (Amendment 04)
       await expect(page1.getByTestId('overview-alert-verify-wallet')).toHaveCount(0);
 
       // 4. Connected-unverified clicking Stake intercepts before Stake mounts,
-      // saves trenchlabs:returnTo:<wallet>, clears dismissal, and returns to Overview
+      // saves returnTo:<wallet>, clears dismissal, and returns to Overview
       await page1.getByTestId('tab-stake').click();
       await expect(page1.getByTestId('overview-alert-verify-wallet')).toBeVisible({
         timeout: 10000,
@@ -114,7 +120,7 @@ test.describe('Phase 1 — Authentication & Navigation Foundation (Amendment 04)
 
       const savedReturnRaw = await page1.evaluate(
         (key) => window.sessionStorage.getItem(key),
-        `trenchlabs:returnTo:${walletLower}`
+        `returnTo:${walletLower}`
       );
       expect(savedReturnRaw).toBeTruthy();
       const savedReturn = JSON.parse(savedReturnRaw!);
@@ -139,7 +145,7 @@ test.describe('Phase 1 — Authentication & Navigation Foundation (Amendment 04)
       await expect(page1.getByTestId('stake-workspace')).toBeVisible({ timeout: 15000 });
       const consumedReturn = await page1.evaluate(
         (key) => window.sessionStorage.getItem(key),
-        `trenchlabs:returnTo:${walletLower}`
+        `returnTo:${walletLower}`
       );
       expect(consumedReturn).toBeNull();
 

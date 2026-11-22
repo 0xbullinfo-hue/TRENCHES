@@ -41,12 +41,12 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
     });
 
     // 1. Open Social Posts feed in real Chrome, connect Wallet A, verify via centralized Overview, and return to selected raid
-    await page.goto(`${BASE_URL}/dashboard?tab=SOCIAL`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE_URL}/dashboard?tab=RAIDS`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('body')).toBeVisible();
-    await expect(page).toHaveURL(/tab=SOCIAL/i);
+    await expect(page).toHaveURL(/tab=RAIDS/i);
     await connectInjectedPhantom(page);
-    await expect(page.getByTestId('tab-social')).toBeVisible({ timeout: 15000 });
-    await page.getByTestId('tab-social').click();
+    await expect(page.getByTestId('tab-raids')).toBeVisible({ timeout: 15000 });
+    await page.getByTestId('tab-raids').click();
 
     // 2. Fetch active campaigns from live server
     const campaignsRes = await page.request.get(`${BASE_URL}/api/campaigns`);
@@ -220,7 +220,7 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
     await connectInjectedPhantom(page);
     await page.getByTestId('overview-verify-wallet-btn').click();
     await expect(page.getByTestId('overview-alert-verify-wallet')).toHaveCount(0, { timeout: 15000 });
-    await page.getByTestId('tab-social').click();
+    await page.getByTestId('tab-raids').click();
 
     const campaignsRes = await page.request.get(`${BASE_URL}/api/campaigns`);
     const campaignsData = await campaignsRes.json();
@@ -273,7 +273,7 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
     await connectInjectedPhantom(page);
     await page.getByTestId('overview-verify-wallet-btn').click();
     await expect(page.getByTestId('overview-alert-verify-wallet')).toHaveCount(0, { timeout: 15000 });
-    await page.getByTestId('tab-social').click();
+    await page.getByTestId('tab-raids').click();
 
     const campaignsRes = await page.request.get(`${BASE_URL}/api/campaigns`);
     const campaignsData = await campaignsRes.json();
@@ -323,7 +323,7 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
     await connectInjectedPhantom(page);
     await page.getByTestId('overview-verify-wallet-btn').click();
     await expect(page.getByTestId('overview-alert-verify-wallet')).toHaveCount(0, { timeout: 15000 });
-    await page.getByTestId('tab-social').click();
+    await page.getByTestId('tab-raids').click();
 
     const campaignsRes = await page.request.get(`${BASE_URL}/api/campaigns`);
     const campaignsData = await campaignsRes.json();

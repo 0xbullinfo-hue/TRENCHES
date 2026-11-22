@@ -44,8 +44,9 @@ export async function GET(req: NextRequest) {
     const member = await getTelegramMember(wallet);
     const pendingSession = !member ? await getActivePendingVerificationSessionForWallet(wallet) : null;
 
-    const isQualified = entitlement.tier !== 'free' && entitlement.tier !== 'unknown';
-    const isProOrAdmin = entitlement.isAdmin || entitlement.baseTier === 'pro';
+    const isQualified =
+      entitlement.membershipTier === 'member' || entitlement.membershipTier === 'pro';
+    const isProMember = entitlement.membershipTier === 'pro';
 
     // 1. Identity status (independent of group join & alerts)
     let identityStatus: TelegramIdentityStatus = 'not_connected';
@@ -61,11 +62,11 @@ export async function GET(req: NextRequest) {
     if (member && (groupStatus === 'joined' || groupStatus === 'invite_pending')) {
       communityTier = member.tier === 'pro' ? 'pro' : 'member';
       // Never expose a Pro community tier to a Member-only or Free wallet
-      if (communityTier === 'pro' && !isProOrAdmin && entitlement.tier !== 'unknown') {
-        communityTier = entitlement.baseTier === 'member' ? 'member' : null;
+      if (communityTier === 'pro' && !isProMember && entitlement.membershipTier !== 'unknown') {
+        communityTier = entitlement.membershipTier === 'member' ? 'member' : null;
       }
     } else if (isQualified) {
-      communityTier = isProOrAdmin ? 'pro' : 'member';
+      communityTier = isProMember ? 'pro' : 'member';
     }
 
     // 3. Private notification subscription status & preferences (independent of community group membership)
@@ -78,7 +79,7 @@ export async function GET(req: NextRequest) {
 
     // 4. Target & Action eligibility
     const expectedCommunityTier: 'member' | 'pro' | null =
-      !isQualified ? null : isProOrAdmin ? 'pro' : 'member';
+      !isQualified ? null : isProMember ? 'pro' : 'member';
 
     const joinedExpectedGroup =
       Boolean(member) &&
@@ -90,12 +91,6 @@ export async function GET(req: NextRequest) {
     const targetTier: 'member' | 'pro' | null =
       !isQualified || joinedExpectedGroup ? null : expectedCommunityTier;
 
-    const actions = {
-      canConnect: isQualified && (identityStatus !== 'connected' || !joinedExpectedGroup),
-      canJoinCommunity: isQualified && !joinedExpectedGroup,
-      canEnableNotifications: isQualified && identityStatus === 'connected',
-    };
-
     const legacyConnected = identityStatus === 'connected' && groupStatus === 'joined';
     const legacyConnectedTier = legacyConnected ? communityTier : null;
     const legacyConnectedAt = legacyConnected ? (member?.joined_at ?? member?.last_synced_at ?? null) : null;
@@ -103,7 +98,9 @@ export async function GET(req: NextRequest) {
     const payload: VerificationStatusResponse = {
       ok: true,
       entitlement: {
-        tier: entitlement.tier,
+        tier: entitlement.membershipTier,
+        membershipTier: entitlement.membershipTier,
+        isAdmin: entitlement.isAdmin,
         verified: isQualified,
         checkedAt: entitlement.verifiedAt,
         ...(entitlement.reason ? { reason: entitlement.reason } : {}),
@@ -125,9 +122,15 @@ export async function GET(req: NextRequest) {
         connected_tier: legacyConnectedTier,
         connected_at: legacyConnectedAt,
       },
-      actions,
+      actions: {
+        canConnect: (isQualified || entitlement.isAdmin) && (identityStatus !== 'connected' || !joinedExpectedGroup),
+        canJoinCommunity: isQualified && !joinedExpectedGroup,
+        canEnableNotifications: (isQualified || entitlement.isAdmin) && identityStatus === 'connected',
+      },
       wallet,
-      tier: entitlement.baseTier,
+      tier: entitlement.membershipTier,
+      membershipTier: entitlement.membershipTier,
+      isAdmin: entitlement.isAdmin,
       can_connect: isQualified,
       target_tier: targetTier,
     };

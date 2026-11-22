@@ -289,19 +289,16 @@ export async function createTelegramInvite(
   return meta.inviteLink;
 }
 
-function formatTierLabel(tier: UserTier): string {
-  switch (tier) {
-    case 'admin':
-      return 'ADMIN';
-    case 'pro':
-      return 'PRO';
-    case 'member':
-      return 'MEMBER';
-    case 'free':
-      return 'FREE';
-    default:
-      return 'TEMPORARILY UNAVAILABLE';
-  }
+function formatTierLabel(tier: UserTier, isAdmin = false): string {
+  const baseLabel =
+    tier === 'pro'
+      ? 'PRO'
+      : tier === 'member'
+      ? 'MEMBER'
+      : tier === 'free'
+      ? 'FREE'
+      : 'TEMPORARILY UNAVAILABLE';
+  return isAdmin ? `${baseLabel} · ADMIN` : baseLabel;
 }
 
 function formatGroupStatusLabel(status: GroupStatus): string {
@@ -489,7 +486,7 @@ export async function handleTelegramVerification(
     }
 
     const qualifiedGroupTier: 'member' | 'pro' =
-      entitlement.isAdmin || entitlement.baseTier === 'pro' ? 'pro' : 'member';
+      entitlement.membershipTier === 'pro' ? 'pro' : 'member';
 
     // Strict Member -> Pro gate enforcement: NEVER issue a Pro invite to a Member-only wallet
     if (targetTier === 'pro' && qualifiedGroupTier !== 'pro') {
@@ -743,8 +740,8 @@ export async function handleTelegramChatMemberUpdate(
     return { handled: true, action: 'deferred_unknown_entitlement' };
   }
 
-  const qualifiedForPro = entitlement.isAdmin || entitlement.baseTier === 'pro';
-  const qualifiedForMember = qualifiedForPro || entitlement.baseTier === 'member';
+  const qualifiedForPro = entitlement.membershipTier === 'pro';
+  const qualifiedForMember = qualifiedForPro || entitlement.membershipTier === 'member';
 
   if (eventGroupTier === 'pro' && !qualifiedForPro) {
     // Unauthorized join in Pro group -> remove immediately & reconcile
@@ -917,25 +914,28 @@ export async function handleStatusCommand(
 
   const shortWallet = `${member.wallet_address.slice(0, 6)}...${member.wallet_address.slice(-4)}`;
   const communityName =
-    entitlement.tier === 'admin' || entitlement.baseTier === 'pro'
+    entitlement.membershipTier === 'pro'
       ? 'Pro'
-      : entitlement.baseTier === 'member'
+      : entitlement.membershipTier === 'member'
       ? 'Member'
       : 'None';
 
   const notifLabel = formatNotifStatusLabel(member.notification_status);
   const groupLabel = formatGroupStatusLabel(member.group_status);
-  const isQualified = entitlement.tier !== 'free' && entitlement.tier !== 'unknown';
+  const isQualified =
+    entitlement.membershipTier === 'member' || entitlement.membershipTier === 'pro';
   const accessState =
     entitlement.tier === 'unknown'
       ? 'Temporarily Unavailable (Recheck Pending)'
-      : !isQualified
+      : !isQualified && !entitlement.isAdmin
       ? 'Inactive (Does Not Meet Eligibility)'
       : member.group_status === 'joined' || member.notification_status === 'enabled'
       ? 'Active'
       : member.group_status === 'invite_pending'
       ? 'Pending Group Join'
-      : 'Verified (Action Available)';
+      : isQualified
+      ? 'Verified (Action Available)'
+      : 'Admin Operational Link';
 
   let actionLine = '';
   if (entitlement.tier === 'unknown') {
@@ -952,7 +952,7 @@ export async function handleStatusCommand(
   const text =
     `<b>TRENCHLABS ACCOUNT STATUS</b>\n\n` +
     `Wallet: Connected (<code>${shortWallet}</code>)\n` +
-    `Tier: <b>${formatTierLabel(entitlement.tier)}</b>\n\n` +
+    `Tier: <b>${formatTierLabel(entitlement.tier, entitlement.isAdmin)}</b>\n\n` +
     `Telegram Identity: ${member.identity_status === 'blocked' ? 'Blocked' : 'Connected'}\n` +
     `Community: ${communityName}\n` +
     `Group Membership: <b>${groupLabel}</b>\n\n` +
@@ -1477,14 +1477,14 @@ export async function completeLink(
         : undefined;
 
     const entitlement = await resolveUserEntitlement(wallet);
-    if (entitlement.tier === 'free' || entitlement.tier === 'unknown') {
+    if (entitlement.tier === 'unknown' || (!entitlement.isAdmin && entitlement.membershipTier === 'free')) {
       return null;
     }
 
     const updated = await setTelegramNotificationStatus(wallet, 'enabled', {
       telegram_user_id: numericUserId,
       telegram_chat_id: String(chatId),
-      entitlement_tier: entitlement.tier,
+      entitlement_tier: entitlement.membershipTier,
     });
     if (!updated.ok) {
       return null;
@@ -1841,8 +1841,8 @@ export async function dispatchDelayedMemberCalls(
         await Promise.all(
           subs.slice(i, i + BATCH).map(async ([wallet, chatId]) => {
             try {
-              if (isAdminWallet(wallet) || delivered.has(wallet)) {
-                // Admin received instant alert, or this subscriber already has a durable delivery receipt
+              if (delivered.has(wallet)) {
+                // Subscriber already has a durable delivery receipt
                 return;
               }
               const tier = await resolveTierFn(wallet);
@@ -1927,8 +1927,7 @@ export async function notifyNewCall(r: AlphaRecord, budgetMs = 50_000): Promise<
     await Promise.all(
       subs.slice(i, i + BATCH).map(async ([wallet, chatId]) => {
         try {
-          const isAdmin = isAdminWallet(wallet);
-          const tier = isAdmin ? 'pro' : await resolveTier(wallet);
+          const tier = await resolveTier(wallet);
 
           if (tier === 'free' || tier === 'unknown') {
             result.skipped++;
@@ -2045,8 +2044,7 @@ export async function notifyTpTriggered(
     await Promise.all(
       subs.slice(i, i + BATCH).map(async ([wallet, chatId]) => {
         try {
-          const isAdmin = isAdminWallet(wallet);
-          const tier = isAdmin ? 'pro' : await resolveTier(wallet);
+          const tier = await resolveTier(wallet);
           if (tier === 'free' || tier === 'unknown') {
             result.skipped++;
             return;
@@ -2108,8 +2106,7 @@ export async function notifySlTriggered(
     await Promise.all(
       subs.slice(i, i + BATCH).map(async ([wallet, chatId]) => {
         try {
-          const isAdmin = isAdminWallet(wallet);
-          const tier = isAdmin ? 'pro' : await resolveTier(wallet);
+          const tier = await resolveTier(wallet);
           if (tier === 'free' || tier === 'unknown') {
             result.skipped++;
             return;

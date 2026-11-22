@@ -198,7 +198,10 @@ test('Section 18.A/B: Entitlement boundaries ($19.99 vs $20.00 Member, 89d vs 90
   assert.equal((await entitlements.resolveUserEntitlement(wExactMember)).tier, 'member');
   assert.equal((await entitlements.resolveUserEntitlement(w89d)).tier, 'free');
   assert.equal((await entitlements.resolveUserEntitlement(w90d)).tier, 'pro');
-  assert.equal((await entitlements.resolveUserEntitlement(ADMIN_WALLET)).tier, 'admin');
+  const adminFreeEnt = await entitlements.resolveUserEntitlement(ADMIN_WALLET);
+  assert.equal(adminFreeEnt.tier, 'free');
+  assert.equal(adminFreeEnt.membershipTier, 'free');
+  assert.equal(adminFreeEnt.isAdmin, true);
   assert.equal((await entitlements.resolveUserEntitlement(wRpcErr)).tier, 'unknown');
 });
 

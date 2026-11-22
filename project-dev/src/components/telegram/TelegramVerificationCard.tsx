@@ -55,6 +55,7 @@ const BOT_URL = process.env.NEXT_PUBLIC_BOT_URL || 'https://t.me/Trenchlabs_bot'
 
 interface NormalizedViewModel {
   entitlementTier: UserTier;
+  isAdmin: boolean;
   entitlementVerified: boolean;
   entitlementReason?: string;
   identityStatus: TelegramIdentityStatus;
@@ -75,9 +76,14 @@ function normalizeStatusData(
 ): NormalizedViewModel | null {
   if (!data) return null;
 
-  const rawTier = data.entitlement?.tier ?? data.tier ?? 'free';
+  const isAdmin = Boolean(data.entitlement?.isAdmin ?? data.isAdmin);
+  const rawTier =
+    data.entitlement?.membershipTier ??
+    data.membershipTier ??
+    data.entitlement?.tier ??
+    data.tier ??
+    'free';
   const entitlementTier: UserTier =
-    rawTier === 'admin' ||
     rawTier === 'pro' ||
     rawTier === 'member' ||
     rawTier === 'free' ||
@@ -86,7 +92,7 @@ function normalizeStatusData(
       : 'free';
 
   const entitlementVerified =
-    data.entitlement?.verified ?? (entitlementTier !== 'free' && entitlementTier !== 'unknown');
+    data.entitlement?.verified ?? (entitlementTier === 'member' || entitlementTier === 'pro');
 
   const legacyConnected = Boolean(data.telegram?.connected);
   const identityStatus: TelegramIdentityStatus =
@@ -99,7 +105,7 @@ function normalizeStatusData(
     data.telegram?.community?.tier ?? data.telegram?.connected_tier ?? null;
   if (!communityTier && entitlementVerified) {
     communityTier =
-      entitlementTier === 'admin' || entitlementTier === 'pro' || fallbackIsPro
+      entitlementTier === 'pro' || fallbackIsPro
         ? 'pro'
         : 'member';
   }
@@ -127,7 +133,7 @@ function normalizeStatusData(
   const targetTier: 'member' | 'pro' | null =
     data.target_tier !== undefined
       ? data.target_tier
-      : entitlementTier === 'admin' || entitlementTier === 'pro'
+      : entitlementTier === 'pro'
       ? 'pro'
       : entitlementTier === 'member'
       ? 'member'
@@ -135,6 +141,7 @@ function normalizeStatusData(
 
   return {
     entitlementTier,
+    isAdmin,
     entitlementVerified,
     entitlementReason: data.entitlement?.reason,
     identityStatus,
@@ -150,18 +157,17 @@ function normalizeStatusData(
   };
 }
 
-function entitlementDisplayLabel(tier: UserTier): { text: string; toneClass: string } {
+function entitlementDisplayLabel(tier: UserTier, isAdmin = false): { text: string; toneClass: string } {
+  const adminPrefix = isAdmin ? 'ADMIN · ' : '';
   switch (tier) {
-    case 'admin':
-      return { text: 'ADMIN — Verified', toneClass: 'text-brand' };
     case 'pro':
-      return { text: 'PRO — Verified', toneClass: 'text-brand' };
+      return { text: `${adminPrefix}PRO — Verified`, toneClass: 'text-brand' };
     case 'member':
-      return { text: 'MEMBER — Verified', toneClass: 'text-brand' };
+      return { text: `${adminPrefix}MEMBER — Verified`, toneClass: 'text-brand' };
     case 'unknown':
-      return { text: 'Temporarily Unavailable', toneClass: 'text-amber' };
+      return { text: `${adminPrefix}Temporarily Unavailable`, toneClass: 'text-amber' };
     default:
-      return { text: 'FREE — Not Qualified', toneClass: 'text-muted' };
+      return { text: `${adminPrefix}FREE — Not Qualified`, toneClass: 'text-muted' };
   }
 }
 
@@ -665,7 +671,9 @@ export function TelegramVerificationCard({
     statusBadgeClass = 'bg-surface-card text-muted border-border-default';
   }
 
-  const entitlementDisplay = vm ? entitlementDisplayLabel(vm.entitlementTier) : null;
+  const entitlementDisplay = vm
+    ? entitlementDisplayLabel(vm.entitlementTier, vm.isAdmin)
+    : null;
   const identityDisplay = vm ? identityDisplayLabel(vm.identityStatus, Boolean(pendingDeepLink)) : null;
   const communityDisplay = vm
     ? communityDisplayLabel(vm.communityStatus, vm.communityTier, vm.entitlementTier === 'unknown')

@@ -213,6 +213,24 @@ export type AlphasResponse = AlphasOk | AlphasErr;
 
 export type CampaignStatus = 'ACTIVE' | 'COMPLETED' | 'PAUSED';
 
+export type ClientDashboardTier = 'guest' | 'member' | 'pro';
+export type ClientMembershipTier = 'free' | 'member' | 'pro' | 'unknown';
+
+export interface AuthSession {
+  walletAddress: string | null;
+  walletConnected: boolean;
+  cryptoVerified: boolean;
+  tier: ClientDashboardTier;
+  membershipTier: ClientMembershipTier;
+  isAdmin: boolean;
+  tierExpiresAt: string | null;
+  telegramConnected: boolean;
+  onboardingComplete: boolean;
+  expiresAt: string | null;
+}
+
+export type AuthSessionState = AuthSession;
+
 export type SubmissionStatus = 'PENDING' | 'AIRDROPPED' | 'REJECTED';
 
 export interface CampaignSubmission {

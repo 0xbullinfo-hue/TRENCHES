@@ -26,24 +26,24 @@ const STATIC_NAV_ITEMS: CommandPaletteItem[] = [
   },
   {
     id: 'nav-alpha',
-    label: 'Alpha Calls',
+    label: 'Alpha Feed — Alpha Calls',
     subtitle: 'Lab Analysis — Curated multi-chain trade calls & setup telemetry',
     category: 'Navigation',
-    href: '/dashboard?tab=ALPHA',
+    href: '/dashboard?tab=ALPHA_FEED&feed=ALPHA',
   },
   {
     id: 'nav-max-alpha',
-    label: 'Max Alpha',
-    subtitle: 'Lab Analysis — High-conviction Pro calls',
+    label: 'Alpha Feed — Max Alpha',
+    subtitle: 'Lab Analysis — High-conviction Pro calls inside Alpha Feed',
     category: 'Navigation',
-    href: '/dashboard?tab=MAX_ALPHA',
+    href: '/dashboard?tab=ALPHA_FEED&feed=MAX_ALPHA',
   },
   {
     id: 'nav-raid',
-    label: 'Raid Campaigns',
+    label: 'Raids',
     subtitle: 'Lab Analysis — Community X campaigns & reward submissions',
     category: 'Navigation',
-    href: '/dashboard?tab=SOCIAL',
+    href: '/dashboard?tab=RAIDS',
   },
   {
     id: 'nav-stake',
@@ -99,7 +99,7 @@ export function filterCommandPaletteItems(
       subtitle: `${a.chain} • ${a.ca ? `${a.ca.slice(0, 6)}...${a.ca.slice(-4)}` : 'Pending CA'}`,
       category: 'Alpha Call' as const,
       searchFilter: a.ticker,
-      href: '/dashboard?tab=ALPHA',
+      href: a.isMaxAlpha ? '/dashboard?tab=ALPHA_FEED&feed=MAX_ALPHA' : '/dashboard?tab=ALPHA_FEED&feed=ALPHA',
     }));
 
   const baseNav = includeAdmin
@@ -107,10 +107,10 @@ export function filterCommandPaletteItems(
       ...STATIC_NAV_ITEMS,
       {
         id: 'nav-admin',
-        label: 'Admin Desk',
-        subtitle: 'Lab Analysis — Content publishing, drafts, archive & campaign management',
+        label: 'Review Queue',
+        subtitle: 'Lab Analysis — Submission review, content publishing & Raid management',
         category: 'Navigation' as const,
-        href: '/dashboard?tab=ADMIN',
+        href: '/dashboard?tab=REVIEW_QUEUE',
       },
     ]
     : STATIC_NAV_ITEMS;
@@ -131,7 +131,7 @@ export function filterCommandPaletteItems(
         subtitle: 'Apply search filter in TerminalHeader',
         category: 'Search Filter',
         searchFilter: query.trim(),
-        href: '/dashboard?tab=ALPHA',
+        href: '/dashboard?tab=ALPHA_FEED&feed=ALPHA',
       },
     ]
     : [];
@@ -170,11 +170,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     [initialAlphas, genesis?.alphas]
   );
 
-  const verifiedAdmin = genesis?.authSession
-    ? genesis.authSession.walletConnected &&
-      genesis.authSession.cryptoVerified &&
-      genesis.authSession.tier === 'admin'
-    : Boolean(genesis?.isAdmin);
+  const verifiedAdmin = Boolean(
+    genesis?.authSession?.walletConnected &&
+      genesis?.authSession?.cryptoVerified &&
+      genesis?.authSession?.isAdmin
+  );
 
   const items = useMemo(
     () => filterCommandPaletteItems(localQuery, alphas, verifiedAdmin),

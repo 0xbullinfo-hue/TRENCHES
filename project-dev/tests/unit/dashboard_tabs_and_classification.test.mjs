@@ -383,8 +383,11 @@ test('Backend Membership Matrix: PRO user & Admin receive all four categories (�
   assert.ok(proItems.some((it) => it.callType === 'MAX_ALPHA'));
   assert.ok(proItems.some((it) => it.callType === 'WATCHLIST'));
 
-  const adminItems = await alphasForTier('LOCKED', Date.now(), dummyRegistry, true);
-  assert.equal(adminItems.length, 3, 'Admin must bypass tier restrictions and receive all 3 calls');
+  const adminFeedItems = await alphasForTier('LOCKED', Date.now(), dummyRegistry, true, false);
+  assert.equal(adminFeedItems.length, 0, 'D1: Free Admin must NOT bypass tier restrictions on user feed');
+
+  const adminReviewItems = await alphasForTier('LOCKED', Date.now(), dummyRegistry, true, true);
+  assert.equal(adminReviewItems.length, 3, 'Admin Review Queue mode (includeUnpublished=true) returns inventory');
 });
 
 test('Admin Classification & Category Moving: updating callType moves destination cleanly without duplicates (§5 & §6)', () => {
@@ -428,8 +431,8 @@ test('Restriction Screen Copy Matrix (§4.1 - §4.5): verified in MembershipRest
     'utf-8'
   );
 
-  // 4.1 FREE user opening ALPHA
-  assert.ok(src.includes('ALPHA CALLS'));
+  // 4.1 FREE user opening ALPHA FEED
+  assert.ok(src.includes('ALPHA FEED'));
   assert.ok(src.includes('Access curated Alpha Calls, including token entries, market intelligence and trading opportunities.'));
   assert.ok(src.includes('Alpha Calls are available to verified Members and PRO users.'));
   assert.ok(src.includes('Upgrade to Member or PRO to unlock Alpha Calls.'));

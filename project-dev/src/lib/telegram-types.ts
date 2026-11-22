@@ -1,8 +1,11 @@
-export type UserTier = 'free' | 'member' | 'pro' | 'admin' | 'unknown';
+export type MembershipTier = 'free' | 'member' | 'pro' | 'unknown';
+
+export type UserTier = MembershipTier;
 
 export type EntitlementResult = {
-  tier: UserTier;
-  baseTier: 'free' | 'member' | 'pro' | 'unknown';
+  tier: MembershipTier;
+  membershipTier: MembershipTier;
+  baseTier: MembershipTier;
   isAdmin: boolean;
   wallet: string;
   verifiedAt: string | null;
@@ -116,7 +119,7 @@ export type TelegramMemberRecord = {
   wallet_address: string;
   telegram_user_id: number | null;
   telegram_chat_id: string | null;
-  entitlement_tier: UserTier;
+  entitlement_tier: MembershipTier | 'admin';
   tier: 'member' | 'pro';
   identity_status: Exclude<TelegramIdentityStatus, 'not_connected'>;
   group_status: GroupStatus;
@@ -144,7 +147,9 @@ export type VerificationStatusResponse = {
   ok: boolean;
 
   entitlement: {
-    tier: UserTier;
+    tier: MembershipTier;
+    membershipTier?: MembershipTier;
+    isAdmin?: boolean;
     verified: boolean;
     checkedAt: string | null;
     reason?: string;
@@ -177,7 +182,9 @@ export type VerificationStatusResponse = {
 
   /** Legacy top-level compatibility fields */
   wallet: string;
-  tier: 'free' | 'member' | 'pro' | 'unknown';
+  tier: MembershipTier;
+  membershipTier?: MembershipTier;
+  isAdmin?: boolean;
   can_connect: boolean;
   target_tier: 'member' | 'pro' | null;
 };

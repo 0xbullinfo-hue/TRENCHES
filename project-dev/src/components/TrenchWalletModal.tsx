@@ -254,7 +254,7 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
                 className="h-auto p-2.5 rounded-lg bg-surface hover:bg-surface-card border border-brand/50 hover:border-brand text-white font-mono text-xs transition-colors text-left flex flex-col justify-between items-start"
               >
                 <span className="text-brand font-black">⚡ Master Admin</span>
-                <span className="text-xs text-muted mt-0.5">Admin Desk &amp; Pro</span>
+                <span className="text-xs text-muted mt-0.5">Review Queue &amp; Desk</span>
               </Button>
 
               <Button

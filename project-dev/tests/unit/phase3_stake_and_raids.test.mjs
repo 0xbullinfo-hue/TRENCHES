@@ -309,7 +309,12 @@ test('Amendment 04 §9 [3/4]: Admin displays Admin access on Overview and actual
     walletAddress: WALLET_A,
     walletConnected: true,
     cryptoVerified: true,
-    tier: 'admin',
+    tier: 'guest',
+    membershipTier: 'free',
+    isAdmin: true,
+    tierExpiresAt: null,
+    telegramConnected: false,
+    onboardingComplete: false,
     expiresAt: '2026-12-01T00:00:00.000Z',
   };
   const overview = buildOverviewModel({
@@ -318,7 +323,7 @@ test('Amendment 04 §9 [3/4]: Admin displays Admin access on Overview and actual
     alphas: [],
     campaigns: [],
   });
-  assert.equal(overview.membershipLabel, 'ADMIN ACCESS · FULL RESEARCH DESK ACCESS');
+  assert.equal(overview.membershipLabel, 'FREE · PUBLIC & RAIDS ACCESS · ADMIN');
 
   const genesis = makeMockGenesisContext({
     connected: true,

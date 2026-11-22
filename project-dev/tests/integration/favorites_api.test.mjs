@@ -143,6 +143,7 @@ globalThis.fetch = async (url, options = {}) => {
 };
 
 const { signSession, SESSION_COOKIE_NAME } = await import('../../src/server/auth.ts');
+const { createStake } = await import('../../src/server/db.ts');
 const { GET, POST, DELETE } = await import('../../src/app/api/favorites/route.ts');
 
 function authedReq(url, method, wallet, body) {
@@ -245,22 +246,69 @@ test('POST/GET/DELETE /api/favorites enforce membership gates, wallet isolation,
     ['alpha-100', 'raid-open-1']
   );
 
-  // 5. ADMIN/PRO wallet can favorite MAX_ALPHA cleanly and delete cleanly
-  const adminMax = await POST(
+  // 5. D1: Free ADMIN_WALLET (no holding/stake) is rejected from MAX_ALPHA & ALPHA (403)
+  const adminFreeMax = await POST(
     authedReq('http://localhost/api/favorites', 'POST', ADMIN_WALLET, {
+      id: 'max-secret-denied',
+      kind: 'MAX_ALPHA',
+      active: true,
+    })
+  );
+  assert.equal(adminFreeMax.status, 403);
+
+  const adminFreeAlpha = await POST(
+    authedReq('http://localhost/api/favorites', 'POST', ADMIN_WALLET, {
+      id: 'alpha-denied',
+      kind: 'ALPHA',
+      active: true,
+    })
+  );
+  assert.equal(adminFreeAlpha.status, 403);
+
+  // 6. Ordinary PRO wallet (90-day StakePoint stake >= $250) can favorite MAX_ALPHA cleanly and delete cleanly
+  const proWallet = Keypair.generate().publicKey.toBase58();
+  await createStake({
+    wallet_address: proWallet,
+    amount_raw: String(BigInt(15_000_000) * BigInt(10 ** TOKEN_DECIMALS)), // $300 at $0.00002
+    lock_days: 90,
+    tx_signature: 'fav_pro_stake_sig_1',
+  });
+
+  const proMax = await POST(
+    authedReq('http://localhost/api/favorites', 'POST', proWallet, {
       id: 'max-secret-1',
       kind: 'MAX_ALPHA',
       active: true,
     })
   );
-  assert.equal(adminMax.status, 200);
-  const adminMaxJson = await adminMax.json();
-  assert.ok(adminMaxJson.favorites.some((f) => f.id === 'max-secret-1' && f.kind === 'MAX_ALPHA'));
+  assert.equal(proMax.status, 200);
+  const proMaxJson = await proMax.json();
+  assert.ok(proMaxJson.favorites.some((f) => f.id === 'max-secret-1' && f.kind === 'MAX_ALPHA'));
 
   const delRes = await DELETE(
-    authedReq('http://localhost/api/favorites?id=max-secret-1&kind=MAX_ALPHA', 'DELETE', ADMIN_WALLET)
+    authedReq('http://localhost/api/favorites?id=max-secret-1&kind=MAX_ALPHA', 'DELETE', proWallet)
   );
   assert.equal(delRes.status, 200);
   const delJson = await delRes.json();
   assert.equal(delJson.favorites.some((f) => f.id === 'max-secret-1'), false);
+
+  // 7. Admin wallet WITH real PRO stake can favorite & delete MAX_ALPHA (D1)
+  await createStake({
+    wallet_address: ADMIN_WALLET,
+    amount_raw: String(BigInt(15_000_000) * BigInt(10 ** TOKEN_DECIMALS)),
+    lock_days: 90,
+    tx_signature: 'fav_admin_pro_stake_sig_2',
+  });
+  const adminStakedMax = await POST(
+    authedReq('http://localhost/api/favorites', 'POST', ADMIN_WALLET, {
+      id: 'max-admin-pro-1',
+      kind: 'MAX_ALPHA',
+      active: true,
+    })
+  );
+  assert.equal(adminStakedMax.status, 200);
+  const adminDelRes = await DELETE(
+    authedReq('http://localhost/api/favorites?id=max-admin-pro-1&kind=MAX_ALPHA', 'DELETE', ADMIN_WALLET)
+  );
+  assert.equal(adminDelRes.status, 200);
 });

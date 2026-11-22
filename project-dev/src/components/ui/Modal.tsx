@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { cn } from './cn';
+import { getFocusableElements, handleFocusTrapKeyDown } from '@/lib/ui/focusTrap';
 
 export interface ModalProps {
   isOpen: boolean;
@@ -9,20 +10,6 @@ export interface ModalProps {
   children: React.ReactNode;
   className?: string;
   containerClassName?: string;
-}
-
-function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
-  if (!container) return [];
-  const candidates = container.querySelectorAll(
-    'button, a, input, select, textarea, [tabindex]'
-  );
-  return Array.from(candidates).filter((el) => {
-    const disabled = el.getAttribute('disabled') !== null || (el as unknown as { disabled?: boolean }).disabled;
-    const tabIndex = el.getAttribute('tabindex');
-    const isHidden = el.getAttribute('aria-hidden') === 'true';
-    if (disabled || isHidden || tabIndex === '-1') return false;
-    return true;
-  }) as HTMLElement[];
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -78,27 +65,7 @@ export const Modal: React.FC<ModalProps> = ({
       }
 
       if (e.key === 'Tab' && modalRef.current) {
-        const focusables = getFocusableElements(modalRef.current);
-
-        if (focusables.length === 0) {
-          e.preventDefault();
-          return;
-        }
-
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-
-        if (e.shiftKey) {
-          if (document.activeElement === first || document.activeElement === modalRef.current) {
-            e.preventDefault();
-            last.focus();
-          }
-        } else {
-          if (document.activeElement === last) {
-            e.preventDefault();
-            first.focus();
-          }
-        }
+        handleFocusTrapKeyDown(e, modalRef.current);
       }
     };
 

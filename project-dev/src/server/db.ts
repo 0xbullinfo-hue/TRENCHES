@@ -771,8 +771,9 @@ export function normalizeTelegramMemberRow(
     raw.identity_status ||
     (rawUserId !== null || raw.telegram_chat_id ? 'connected' : 'pending');
   const legacyTier: 'member' | 'pro' = raw.tier === 'pro' ? 'pro' : 'member';
+  const rawEntitlementTier = raw.entitlement_tier === 'admin' ? undefined : raw.entitlement_tier;
   const entitlementTier: UserTier =
-    raw.entitlement_tier ||
+    rawEntitlementTier ||
     (rawUserId !== null || legacyInGroup ? legacyTier : 'free');
   const notificationStatus: NotificationStatus = raw.notification_status || 'disabled';
   const lastSynced = raw.last_synced_at || now;
@@ -2203,7 +2204,7 @@ export async function setTelegramNotificationStatus(
       if (opts?.telegram_chat_id !== undefined) existing.telegram_chat_id = String(opts.telegram_chat_id);
       if (opts?.entitlement_tier !== undefined) {
         existing.entitlement_tier = opts.entitlement_tier;
-        if (opts.entitlement_tier === 'pro' || opts.entitlement_tier === 'admin') existing.tier = 'pro';
+        if (opts.entitlement_tier === 'pro') existing.tier = 'pro';
         else if (opts.entitlement_tier === 'member') existing.tier = 'member';
       }
       if (existing.telegram_chat_id && existing.identity_status !== 'blocked') {
@@ -2227,7 +2228,7 @@ export async function setTelegramNotificationStatus(
     }
 
     const legacyTier: 'member' | 'pro' =
-      opts?.entitlement_tier === 'pro' || opts?.entitlement_tier === 'admin' ? 'pro' : 'member';
+      opts?.entitlement_tier === 'pro' ? 'pro' : 'member';
     const created = normalizeTelegramMemberRow({
       wallet: walletAddress,
       wallet_address: walletAddress,
@@ -2650,14 +2651,10 @@ export async function rollbackTelegramMigration(): Promise<{ restored: boolean; 
 // -------------------------------------------------------------
 
 export async function resolveTier(walletAddress: string): Promise<'free' | 'member' | 'pro' | 'unknown'> {
-  if (isAdminWallet(walletAddress)) {
-    return 'pro';
-  }
-
   try {
     const { resolveWalletEntitlement } = await import('@/server/entitlements');
     const ent = await resolveWalletEntitlement(walletAddress);
-    return ent.tier;
+    return ent.membershipTier;
   } catch (err) {
     console.error('[TrenchLabs DB] resolveTier error:', err);
     return 'unknown';

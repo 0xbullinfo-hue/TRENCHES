@@ -493,9 +493,12 @@ export async function alphasForTier(
   isAdmin = false,
   includeUnpublished = false
 ): Promise<AlphaItem[]> {
+  // Only authorized admin inventory mode (`scope=admin` / `includeUnpublished`) elevates call visibility.
+  // Regular user feeds strictly follow actual holding/staking `tier` per D1.
+  const adminInventoryMode = Boolean(isAdmin && includeUnpublished);
   const rank = TIERS[tier].rank;
-  const isProViewer = rank >= TIERS.PRO.rank || isAdmin;
-  const isMemberViewer = rank >= TIERS.LAB_MEMBER.rank || isAdmin;
+  const isProViewer = rank >= TIERS.PRO.rank || adminInventoryMode;
+  const isMemberViewer = rank >= TIERS.LAB_MEMBER.rank || adminInventoryMode;
 
   // Section 7 Backend Membership Enforcement:
   // A FREE user must never receive ALPHA, WATCHLIST or MAX ALPHA records from the backend.
@@ -540,7 +543,7 @@ export async function alphasForTier(
     const callType = getCallType(r);
     const publishStatus = resolvePublishStatus(r);
     const destinations = resolveDestinations(r);
-    const locked = TIERS[r.minTier].rank > rank;
+    const locked = adminInventoryMode ? false : TIERS[r.minTier].rank > rank;
     const minBalanceRequired = TIERS[r.minTier].min;
     const serialTag = r.serialTag || `EXP${String(idx + 1).padStart(2, '0')}`;
     return {

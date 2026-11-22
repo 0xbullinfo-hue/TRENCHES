@@ -52,7 +52,7 @@ test.describe('Phase 3 — Stake Single CTA, Verification Boundary & Raids Guest
       );
 
       // 1. Open Raids as disconnected guest
-      await page.goto(`${BASE_URL}/dashboard?tab=SOCIAL`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${BASE_URL}/dashboard?tab=RAIDS`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('body')).toContainText(/COMMUNITY REWARD RAIDS/i, {
         timeout: 15000,
       });
@@ -69,7 +69,7 @@ test.describe('Phase 3 — Stake Single CTA, Verification Boundary & Raids Guest
         await expect(goToPost).toHaveAttribute('rel', 'noopener noreferrer nofollow');
         const returnToBefore = await page.evaluate(
           (k) => window.sessionStorage.getItem(k),
-          `trenchlabs:returnTo:${walletLower}`
+          `returnTo:${walletLower}`
         );
         expect(returnToBefore).toBeNull();
 
@@ -77,18 +77,18 @@ test.describe('Phase 3 — Stake Single CTA, Verification Boundary & Raids Guest
         await page.getByTestId(`raid-submit-proof-${activeCamp.id}`).click();
         const phantomOption = page.getByRole('button', { name: /Phantom/i }).first();
         await expect(phantomOption).toBeVisible({ timeout: 5000 });
-        await expect(page).toHaveURL(/tab=SOCIAL/i);
+        await expect(page).toHaveURL(/tab=RAIDS/i);
 
         // Connect unverified Phantom -> saves returnTo(RAIDS, raidId) & redirects to Overview
         await phantomOption.click();
         await expect(page.getByTestId('overview-alert-verify-wallet')).toBeVisible({
           timeout: 15000,
         });
-        await expect(page).toHaveURL(/tab=OVERVIEW/i);
+        await expect(page).toHaveURL(/\/dashboard(?:$|\?tab=OVERVIEW)/i);
 
         const savedReturnRaw = await page.evaluate(
           (k) => window.sessionStorage.getItem(k),
-          `trenchlabs:returnTo:${walletLower}`
+          `returnTo:${walletLower}`
         );
         expect(savedReturnRaw).toBeTruthy();
         const savedReturn = JSON.parse(savedReturnRaw!);
@@ -108,7 +108,7 @@ test.describe('Phase 3 — Stake Single CTA, Verification Boundary & Raids Guest
 
         const consumedReturn = await page.evaluate(
           (k) => window.sessionStorage.getItem(k),
-          `trenchlabs:returnTo:${walletLower}`
+          `returnTo:${walletLower}`
         );
         expect(consumedReturn).toBeNull();
 

@@ -11,12 +11,22 @@ import {
 } from '@/server/auth';
 import { resolveDashboardTier } from '@/lib/auth/sessionState';
 import { resolveWalletEntitlement } from '@/server/entitlements';
+import { getTelegramMember } from '@/server/db';
 import { KV_CONFIGURED, kvLock } from '@/server/kv';
 import { clientIp, rateLimit } from '@/server/ratelimit';
 
 export const dynamic = 'force-dynamic';
 
 const seenSessionSigs = new Map<string, number>();
+
+async function readSessionTelegramStatus(wallet: string): Promise<boolean> {
+  try {
+    const member = await getTelegramMember(wallet);
+    return Boolean(member && member.identity_status === 'connected');
+  } catch {
+    return false;
+  }
+}
 
 export async function GET(req: NextRequest) {
   const session = await getAuthSession(req);
@@ -27,16 +37,21 @@ export async function GET(req: NextRequest) {
         cryptoVerified: false,
         wallet: null,
         tier: 'free',
+        membershipTier: 'free',
         dashboardTier: 'guest',
+        isAdmin: false,
+        tierExpiresAt: null,
+        telegramConnected: false,
+        onboardingComplete: false,
         expiresAt: null,
       },
       { status: 401, headers: { 'Cache-Control': 'no-store' } }
     );
   }
   const entitlement = await resolveWalletEntitlement(session.wallet);
+  const telegramConnected = await readSessionTelegramStatus(session.wallet);
   const dashboardTier = resolveDashboardTier({
-    isAdmin: entitlement.isAdmin,
-    entitlementTier: entitlement.tier,
+    entitlementTier: entitlement.membershipTier,
   });
 
   return NextResponse.json(
@@ -44,8 +59,13 @@ export async function GET(req: NextRequest) {
       authenticated: true,
       cryptoVerified: session.cryptoVerified ?? true,
       wallet: session.wallet,
-      tier: entitlement.tier,
+      tier: entitlement.membershipTier,
+      membershipTier: entitlement.membershipTier,
       dashboardTier,
+      isAdmin: entitlement.isAdmin,
+      tierExpiresAt: entitlement.proEligibility.latestUnlockAt ?? null,
+      telegramConnected,
+      onboardingComplete: false,
       expiresAt: session.expiresAt ?? null,
       hasExpiredProStake: entitlement.proEligibility.isExpired,
       entitlement,
@@ -116,10 +136,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Sessions are not configured' }, { status: 503 });
   }
   const entitlement = await resolveWalletEntitlement(wallet);
+  const telegramConnected = await readSessionTelegramStatus(wallet);
   const parsedToken = verifySessionTokenWithExpiry(token);
   const dashboardTier = resolveDashboardTier({
-    isAdmin: entitlement.isAdmin,
-    entitlementTier: entitlement.tier,
+    entitlementTier: entitlement.membershipTier,
   });
 
   const res = NextResponse.json(
@@ -128,8 +148,13 @@ export async function POST(req: NextRequest) {
       authenticated: true,
       cryptoVerified: true,
       wallet,
-      tier: entitlement.tier,
+      tier: entitlement.membershipTier,
+      membershipTier: entitlement.membershipTier,
       dashboardTier,
+      isAdmin: entitlement.isAdmin,
+      tierExpiresAt: entitlement.proEligibility.latestUnlockAt ?? null,
+      telegramConnected,
+      onboardingComplete: false,
       expiresAt: parsedToken?.expiresAt ?? null,
       hasExpiredProStake: entitlement.proEligibility.isExpired,
       entitlement,

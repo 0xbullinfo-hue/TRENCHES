@@ -43,7 +43,7 @@ export const POST = withRouteAuth<NextRequest, typeof notificationToggleSchema>(
 
     const requiresQualification =
       input.enabled === true || input.preferences !== undefined;
-    if (requiresQualification && entitlement.tier === 'free') {
+    if (requiresQualification && !entitlement.isAdmin && entitlement.membershipTier === 'free') {
       return NextResponse.json(
         {
           error: 'not_eligible',

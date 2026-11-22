@@ -100,6 +100,24 @@ function tooMany(retryAfter: number) {
 
 const storeDown = () => err(502, 'STORE_UNAVAILABLE', 'Calls store unavailable. Retry shortly.');
 
+async function buildAdminMutationAlphasResponse(wallet: string, registry: AlphaRecord[]) {
+  const entitlement = await resolveWalletEntitlement(wallet);
+  const resolvedTierId: TierId =
+    entitlement.membershipTier === 'pro'
+      ? 'PRO'
+      : entitlement.membershipTier === 'member'
+      ? 'LAB_MEMBER'
+      : 'LOCKED';
+  const items =
+    resolvedTierId === 'LOCKED'
+      ? []
+      : await hydrateAlphaItems(await alphasForTier(resolvedTierId, Date.now(), registry, false, false));
+  const adminItems = await hydrateAlphaItems(
+    await alphasForTier('PRO', Date.now(), registry, true, true)
+  );
+  return { ok: true, items, adminItems };
+}
+
 export async function GET(req: NextRequest) {
   const ipLimit = await rateLimit(`get:ip:${clientIp(req)}`, 60, 60);
   if (!ipLimit.ok) return tooMany(ipLimit.retryAfter);
@@ -139,25 +157,27 @@ export async function GET(req: NextRequest) {
   }
   const entitlement = await resolveWalletEntitlement(wallet);
   const balance = entitlement.memberEligibility.balanceTokens;
-  const userTier = entitlement.tier;
-  if (userTier === 'unknown' && !isAdmin) {
-    return err(502, 'RPC_UNAVAILABLE', 'Solana RPC unavailable. Retry shortly.');
-  }
-  if (!isAdmin && userTier === 'free') {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: 'ACCESS_DENIED_ZERO_BALANCE',
-        message: `Access restricted. Holding at least $20 worth of $H42 (${GENESIS_MINT}) or staking $250 on StakePoint is required.`,
-        balance,
-        items: [],
-      },
-      { status: 403, headers: NO_STORE }
-    );
+  const userTier = entitlement.membershipTier;
+  if (scope !== 'admin') {
+    if (userTier === 'unknown') {
+      return err(502, 'RPC_UNAVAILABLE', 'Solana RPC unavailable. Retry shortly.');
+    }
+    if (userTier === 'free') {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'ACCESS_DENIED_ZERO_BALANCE',
+          message: `Access restricted. Holding at least $20 worth of $H42 (${GENESIS_MINT}) or staking $250 on StakePoint is required.`,
+          balance,
+          items: [],
+        },
+        { status: 403, headers: NO_STORE }
+      );
+    }
   }
 
   const requestedCallType = req.nextUrl.searchParams.get('callType')?.toUpperCase() as CallType | undefined;
-  if (requestedCallType && !isAdmin) {
+  if (requestedCallType && scope !== 'admin') {
     if (requestedCallType === 'WATCHLIST' || requestedCallType === 'MAX_ALPHA') {
       if (userTier !== 'pro') {
         return err(403, 'FORBIDDEN', `Access restricted. PRO membership is required to access ${requestedCallType}.`);
@@ -165,7 +185,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const resolvedTierId: TierId = isAdmin || userTier === 'pro' ? 'PRO' : userTier === 'member' ? 'LAB_MEMBER' : 'LOCKED';
+  const resolvedTierId: TierId = userTier === 'pro' ? 'PRO' : userTier === 'member' ? 'LAB_MEMBER' : 'LOCKED';
   const tier = TIERS[resolvedTierId];
   let registry;
   try {
@@ -173,7 +193,10 @@ export async function GET(req: NextRequest) {
   } catch {
     return storeDown();
   }
-  const baseItems = await alphasForTier(tier.id, Date.now(), registry, isAdmin, false);
+  const baseItems =
+    resolvedTierId === 'LOCKED'
+      ? []
+      : await alphasForTier(tier.id, Date.now(), registry, false, false);
 
   // Wire validated market telemetry into calls. Every item is labelled LIVE / CACHED / STALE /
   // UNAVAILABLE / MANUAL so the UI never presents recorded or stale numbers as live provider data.
@@ -182,9 +205,10 @@ export async function GET(req: NextRequest) {
     items = items.filter((it) => it.callType === requestedCallType);
   }
 
-  const adminItems = isAdmin
-    ? await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), registry, true, true))
-    : undefined;
+  const adminItems =
+    isAdmin && scope === 'admin'
+      ? await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), registry, true, true))
+      : undefined;
 
   let verifiedUsersCount = 0;
   try {
@@ -197,7 +221,7 @@ export async function GET(req: NextRequest) {
   const body: AlphasOk = {
     ok: true,
     tier: tier.id,
-    tierLabel: isAdmin ? 'Master Admin' : tier.label,
+    tierLabel: tier.label,
     multiplier: tier.multiplier,
     allocationCap: allocationCap(tier),
     balance,
@@ -502,11 +526,7 @@ export async function POST(req: NextRequest) {
 
     const updatedRegistry = await loadCallsRegistry();
     return NextResponse.json(
-      {
-        ok: true,
-        items: await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), updatedRegistry, true, false)),
-        adminItems: await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), updatedRegistry, true, true)),
-      },
+      await buildAdminMutationAlphasResponse(ADMIN_WALLET, updatedRegistry),
       { headers: NO_STORE }
     );
   } catch (e) {
@@ -803,11 +823,7 @@ export async function PATCH(req: NextRequest) {
 
     const updatedRegistry = await loadCallsRegistry();
     return NextResponse.json(
-      {
-        ok: true,
-        items: await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), updatedRegistry, true, false)),
-        adminItems: await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), updatedRegistry, true, true)),
-      },
+      await buildAdminMutationAlphasResponse(ADMIN_WALLET, updatedRegistry),
       { headers: NO_STORE }
     );
   } catch (e) {
@@ -846,11 +862,7 @@ export async function DELETE(req: NextRequest) {
 
     const updatedRegistry = await loadCallsRegistry();
     return NextResponse.json(
-      {
-        ok: true,
-        items: await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), updatedRegistry, true, false)),
-        adminItems: await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), updatedRegistry, true, true)),
-      },
+      await buildAdminMutationAlphasResponse(ADMIN_WALLET, updatedRegistry),
       { headers: NO_STORE }
     );
   } catch (e) {

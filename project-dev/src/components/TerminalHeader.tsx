@@ -176,7 +176,7 @@ export const TerminalHeader: React.FC = () => {
                 <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-xs font-sans font-bold bg-surface-card border border-border-default uppercase text-muted">
                   {!authSession.cryptoVerified
                     ? 'UNVERIFIED'
-                    : isAdmin
+                    : authSession.isAdmin
                     ? 'ADMIN'
                     : tier.id === 'PRO'
                     ? 'PRO'
@@ -225,7 +225,13 @@ export const TerminalHeader: React.FC = () => {
           >
             {connected && authSession.cryptoVerified ? (
               <span className="font-mono text-xs font-black text-brand uppercase">
-                {isAdmin ? 'AD' : tier.id === 'PRO' ? 'PR' : tier.id === 'LAB_MEMBER' ? 'MB' : 'FR'}
+                {authSession.isAdmin || isAdmin
+                  ? 'AD'
+                  : tier.id === 'PRO'
+                  ? 'PR'
+                  : tier.id === 'LAB_MEMBER'
+                  ? 'MB'
+                  : 'FR'}
               </span>
             ) : (
               <User className="w-4 h-4 text-muted" />

@@ -18,6 +18,7 @@ import {
   GENESIS_MINT,
   isAdminWallet,
 } from '@/lib/config';
+import { clearVerificationReturnTo } from '@/lib/verification-gate';
 import {
   MEMBER_USD_TARGET,
   calculateRequiredTokens,
@@ -440,20 +441,19 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   );
 
   const tier = useMemo(() => {
-    if (isAdmin) return TIERS.PRO;
     if (serverTier && (serverTier === 'PRO' || serverTier === 'LAB_MEMBER')) {
       const serverTierObj = TIERS[serverTier];
       const balanceTierObj = tierFor(balance);
       return serverTierObj.rank >= balanceTierObj.rank ? serverTierObj : balanceTierObj;
     }
     return tierFor(balance);
-  }, [balance, serverTier, isAdmin]);
+  }, [balance, serverTier]);
 
   const multiplier = tier.multiplier;
   const capSol = useMemo(() => allocationCap(tier), [tier]);
   const points = useMemo(() => longevityPoints(balance), [balance]);
 
-  const isZeroBalance = connected && !isAdmin && serverTier !== 'PRO' && serverTier !== 'LAB_MEMBER' && balance < DEFAULT_MEMBER_TOKENS;
+  const isZeroBalance = connected && serverTier !== 'PRO' && serverTier !== 'LAB_MEMBER' && balance < DEFAULT_MEMBER_TOKENS;
 
   const setDemoPreset = useCallback((preset: DemoPreset) => {
     if (!DEMO_ENABLED && preset !== 'live' && preset !== 'disconnected') return;
@@ -469,6 +469,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const disconnectDemoOrWallet = useCallback(async () => {
+    const previousWallet = publicKeyBase58;
+    clearVerificationReturnTo(previousWallet);
     try {
       fetch('/api/auth/session', { method: 'DELETE', credentials: 'same-origin' }).catch(() => { });
       if (wallet.connected || wallet.wallet) {
@@ -499,7 +501,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-  }, [wallet]);
+  }, [publicKeyBase58, wallet]);
 
   const effectiveDemoPreset: DemoPreset =
     wallet.connected && wallet.publicKey ? 'live' : demoPreset;

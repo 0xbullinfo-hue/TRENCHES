@@ -74,6 +74,11 @@ test('Phase 1 [1/10]: Canonical AuthSessionState fails closed and resolves Dashb
     walletConnected: false,
     cryptoVerified: false,
     tier: 'guest',
+    membershipTier: 'free',
+    isAdmin: false,
+    tierExpiresAt: null,
+    telegramConnected: false,
+    onboardingComplete: false,
     expiresAt: null,
   });
 
@@ -125,18 +130,18 @@ test('Phase 1 [1/10]: Canonical AuthSessionState fails closed and resolves Dashb
     }).tier,
     'pro'
   );
-  assert.equal(
-    buildAuthSessionState({
-      connectedWallet: WALLET_A,
-      walletConnected: true,
-      serverAuthenticated: true,
-      serverCryptoVerified: true,
-      serverWallet: WALLET_A,
-      isAdmin: true,
-      entitlementTier: 'free',
-    }).tier,
-    'admin'
-  );
+  const adminFreeSession = buildAuthSessionState({
+    connectedWallet: WALLET_A,
+    walletConnected: true,
+    serverAuthenticated: true,
+    serverCryptoVerified: true,
+    serverWallet: WALLET_A,
+    isAdmin: true,
+    entitlementTier: 'free',
+  });
+  assert.equal(adminFreeSession.tier, 'guest');
+  assert.equal(adminFreeSession.membershipTier, 'free');
+  assert.equal(adminFreeSession.isAdmin, true);
   assert.equal(resolveDashboardTier({ entitlementTier: 'unknown' }), 'guest');
   assert.equal(
     formatMembershipStripLabel(DISCONNECTED_AUTH_SESSION),
@@ -242,7 +247,7 @@ test('Phase 1 [4/10]: returnNavigation & verificationRouting enforce allowlist, 
   shims.sessionStorage.clear();
   const baseNow = 1_700_000_000_000;
 
-  assert.equal(returnToKey('AbCDef123'), 'trenchlabs:returnTo:abcdef123');
+  assert.equal(returnToKey('AbCDef123'), 'returnTo:abcdef123');
 
   // External GO TO POST and unentitled destinations do NOT create returnTo
   const navCalls = [];
@@ -337,7 +342,7 @@ test('Phase 1 [4/10]: returnNavigation & verificationRouting enforce allowlist, 
   );
   assert.equal(consumed?.workspace, 'RAIDS');
   assert.equal(consumed?.raidId, 'raid-42');
-  assert.equal(buildReturnHref(consumed), '/dashboard?tab=SOCIAL&raidId=raid-42');
+  assert.equal(buildReturnHref(consumed), '/dashboard?tab=RAIDS&raidId=raid-42');
   assert.equal(
     consumeVerificationReturnTo(
       WALLET_A,
@@ -767,8 +772,8 @@ test('Phase 1 [9/10]: IncubatorHub blocks Stake mount when unverified, saves STA
     const savedReturn = peekVerificationReturnTo(WALLET_A, { storage: shims.sessionStorage });
     assert.equal(savedReturn?.workspace, 'STAKE');
 
-    // No verification controls on ALPHA when unverified FREE user opens it (shows restriction screen only)
-    shims.updateUrl('http://localhost:3008/dashboard?tab=ALPHA');
+    // No verification controls on ALPHA_FEED when unverified FREE user opens it (shows restriction screen only)
+    shims.updateUrl('http://localhost:3008/dashboard?tab=ALPHA_FEED&feed=ALPHA');
 
     // Now simulate server-confirmed verification -> returns automatically to STAKE & consumes returnTo once
     const verifiedGenesis = makeMockGenesisContext({
@@ -809,10 +814,11 @@ test('Phase 1 [9/10]: IncubatorHub blocks Stake mount when unverified, saves STA
 
 test('Phase 1 [10/10]: Architectural invariants across navigation, Stake guard, providers, and non-Overview verification ban', () => {
   assert.equal(readWorkspaceFromSearch('?tab=STAKE'), 'STAKE');
-  assert.equal(readWorkspaceFromSearch('?tab=RAIDS'), 'SOCIAL');
-  assert.equal(readWorkspaceFromSearch('?tab=ALPHA_FEED'), 'ALPHA');
-  assert.equal(readWorkspaceFromSearch('?tab=ALPHA_FEED&feed=MAX_ALPHA'), 'MAX_ALPHA');
+  assert.equal(readWorkspaceFromSearch('?tab=RAIDS'), 'RAIDS');
+  assert.equal(readWorkspaceFromSearch('?tab=ALPHA_FEED'), 'ALPHA_FEED');
+  assert.equal(readWorkspaceFromSearch('?tab=ALPHA_FEED&feed=MAX_ALPHA'), 'ALPHA_FEED');
   assert.equal(readWorkspaceFromSearch('?tab=SUBMIT_ALPHA'), 'SUBMIT_ALPHA');
+  assert.equal(readWorkspaceFromSearch('?tab=REVIEW_QUEUE'), 'REVIEW_QUEUE');
   assert.equal(readWorkspaceFromSearch('?tab=WATCHLIST'), 'OVERVIEW');
 
   const root = process.cwd();

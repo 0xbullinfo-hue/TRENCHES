@@ -30,10 +30,8 @@ function normalizeKind(raw: unknown): FavoritePostKind | null {
 
 function canAccessFavoriteKind(
   kind: FavoritePostKind,
-  tier: string,
-  isAdmin: boolean
+  tier: string
 ): boolean {
-  if (isAdmin) return true;
   if (kind === 'RAID') return true;
   if (kind === 'ALPHA') return tier === 'member' || tier === 'pro';
   if (kind === 'MAX_ALPHA') return tier === 'pro';
@@ -81,7 +79,7 @@ function filterAccessibleFavorites(
   return favorites.filter((fav) => {
     const check = resolveEffectiveKindForRecord(fav.id, fav.kind, callsById, isAdmin);
     if (!check.allowed) return false;
-    return canAccessFavoriteKind(check.effectiveKind, tier, isAdmin);
+    return canAccessFavoriteKind(check.effectiveKind, tier);
   });
 }
 
@@ -172,7 +170,7 @@ export async function POST(req: NextRequest) {
 
       const resolved = resolveEffectiveKindForRecord(id, kind, callsById, isAdmin);
       if (!resolved.allowed) continue;
-      if (!canAccessFavoriteKind(resolved.effectiveKind, session.tier, isAdmin)) continue;
+      if (!canAccessFavoriteKind(resolved.effectiveKind, session.tier)) continue;
 
       validToMerge.push({
         id,
@@ -208,7 +206,7 @@ export async function POST(req: NextRequest) {
 
   if (active) {
     const resolved = resolveEffectiveKindForRecord(id, kind, callsById, isAdmin);
-    if (!resolved.allowed || !canAccessFavoriteKind(resolved.effectiveKind, session.tier, isAdmin)) {
+    if (!resolved.allowed || !canAccessFavoriteKind(resolved.effectiveKind, session.tier)) {
       return NextResponse.json(
         {
           ok: false,

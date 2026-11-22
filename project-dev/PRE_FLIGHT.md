@@ -1,10 +1,13 @@
 # TRENCHLABS — Phase 0 Audit & Baseline (`DEFINITIVE MASTER PATCH v1.0`)
 
 **Date:** 2026-11-22  
-**Authoritative Spec:** [docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md](docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md) *(Reconstructed working copy — Parts 0–14; supersedes Master Spec V2.0, Amendment 03, and Amendment 04)*  
+**Working Specification:** [docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md](docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md) *(Reconstructed working copy — Parts 0–14, 1,374 lines; supersedes Master Spec V2.0, Amendment 03, and Amendment 04)*  
 **Application Root:** `c:\Users\1\repos\Trench_Lab\project-dev`  
 **Repository:** `0xbullinfo-hue/TRENCHES`  
-**Phase Status:** Phase 0 Complete — paused before Phase 1 pending review
+**Current Phase Status:** Phase 1 Complete (`5f16f83`) & Accepted — Decision Lock (`DECISIONS.md` D1–D7) & Phase 2 Scope Mapped Prior to Phase 2 Code Changes
+
+> **Specification Provenance & Source-Integrity Notice:**  
+> `project-dev/docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md` is a **1,374-line reconstructed working specification** supplied in-session from project decisions and requirements. Per its internal notice, it is **not a verbatim or independently verified recovery** of the original ChatGPT prompt/document. Original wording and omitted sub-details were not independently verified against an external source file; its contents are preserved as supplied, and any product/technical decisions beyond explicit wording follow the owner-locked decisions in [DECISIONS.md](DECISIONS.md) (D1–D7).
 
 ---
 

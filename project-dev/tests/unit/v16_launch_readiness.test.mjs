@@ -252,17 +252,30 @@ test('V1.6 Fix D [4/6]: Authenticated PRO retrieves ALPHA, MAX_ALPHA, and WATCHL
   }
 });
 
-test('V1.6 Fix D [5/6]: Configured Admin remains authorized across all tiers and entitlements', async () => {
-  const ent = await resolveWalletEntitlement(ADMIN_WALLET, {
+test('V1.6 Fix D [5/6]: Configured Admin keeps independent Admin authorization across real Free and Pro membership tiers (D1)', async () => {
+  const freeAdmin = await resolveWalletEntitlement(ADMIN_WALLET, {
     mockHoldingTokens: 0,
     mockStakedTokens: 0,
     mockPriceUsd: 0.0000164,
   });
-  assert.equal(ent.isAdmin, true);
-  assert.equal(ent.tier, 'pro');
-  assert.equal(ent.permissions.canAccessTerminal, true);
-  assert.equal(ent.permissions.canAccessProSignals, true);
-  assert.equal(ent.permissions.canAccessAdmin, true);
+  assert.equal(freeAdmin.isAdmin, true);
+  assert.equal(freeAdmin.tier, 'free');
+  assert.equal(freeAdmin.membershipTier, 'free');
+  assert.equal(freeAdmin.permissions.canAccessTerminal, false);
+  assert.equal(freeAdmin.permissions.canAccessProSignals, false);
+  assert.equal(freeAdmin.permissions.canAccessAdmin, true);
+
+  const proAdmin = await resolveWalletEntitlement(ADMIN_WALLET, {
+    mockHoldingTokens: 0,
+    mockStakedTokens: 16_000_000,
+    mockPriceUsd: 0.0000164,
+  });
+  assert.equal(proAdmin.isAdmin, true);
+  assert.equal(proAdmin.tier, 'pro');
+  assert.equal(proAdmin.membershipTier, 'pro');
+  assert.equal(proAdmin.permissions.canAccessTerminal, true);
+  assert.equal(proAdmin.permissions.canAccessProSignals, true);
+  assert.equal(proAdmin.permissions.canAccessAdmin, true);
 });
 
 test('V1.6 Fix D [6/6]: WATCHLIST entries are excluded from win rate & totals while MAX_ALPHA and ALPHA are included', () => {

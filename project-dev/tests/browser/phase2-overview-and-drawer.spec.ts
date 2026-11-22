@@ -25,7 +25,9 @@ test.describe('Phase 2 — Overview Simplification, Account Drawer & Disconnecte
       await expect(page.getByTestId('overview-alert-verify-wallet')).toHaveCount(0);
       await expect(page.getByTestId('my-pinned-posts')).toHaveCount(0);
       await expect(page.getByTestId('user-call-history')).toHaveCount(0);
-      await expect(page.getByTestId('tab-submit-alpha')).toBeVisible();
+      await expect(page.getByTestId('tab-submit-alpha')).toHaveCount(0);
+      await expect(page.getByTestId('tab-alpha-feed')).toHaveCount(0);
+      await expect(page.getByTestId('tab-review-queue')).toHaveCount(0);
 
       await page.screenshot({
         path: path.join(SCRATCH_DIR, 'phase2-overview-guest.png'),
@@ -85,8 +87,8 @@ test.describe('Phase 2 — Overview Simplification, Account Drawer & Disconnecte
       await expect(page.getByTestId('overview-alert-verify-wallet')).toBeVisible();
 
       // 5. Navigating from Drawer Notifications ("Go to Overview") while on Raid switches tabs cleanly
-      await page.getByTestId('tab-social').click();
-      await expect(page).toHaveURL(/tab=SOCIAL/i);
+      await page.getByTestId('tab-raids').click();
+      await expect(page).toHaveURL(/tab=RAIDS/i);
       await page.getByTestId('account-drawer-trigger').click();
       await page.getByTestId('drawer-tab-notifications').click();
       await page.getByRole('button', { name: /Go to Overview/i }).click();

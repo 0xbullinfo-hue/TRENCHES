@@ -86,21 +86,32 @@ export function makeMockGenesisContext(
       (overrides.verificationState === 'VERIFIED' ||
         overrides.verificationState === 'INSUFFICIENT_MEMBERSHIP')
   );
+  const resolvedDashboardTier: 'guest' | 'member' | 'pro' = derivedVerified
+    ? overrides.tier?.id === 'PRO'
+      ? 'pro'
+      : overrides.tier?.id === 'LAB_MEMBER'
+      ? 'member'
+      : 'guest'
+    : 'guest';
+  const resolvedMembershipTier: 'free' | 'member' | 'pro' | 'unknown' =
+    resolvedDashboardTier === 'pro'
+      ? 'pro'
+      : resolvedDashboardTier === 'member'
+      ? 'member'
+      : 'free';
+
   const defaultAuthSession: GenesisContextValue['authSession'] =
     derivedConnected && derivedWallet
       ? {
           walletAddress: derivedWallet,
           walletConnected: true,
           cryptoVerified: derivedVerified,
-          tier: derivedVerified
-            ? overrides.isAdmin
-              ? 'admin'
-              : overrides.tier?.id === 'PRO'
-              ? 'pro'
-              : overrides.tier?.id === 'LAB_MEMBER'
-              ? 'member'
-              : 'guest'
-            : 'guest',
+          tier: resolvedDashboardTier,
+          membershipTier: resolvedMembershipTier,
+          isAdmin: Boolean(derivedVerified && overrides.isAdmin),
+          tierExpiresAt: null,
+          telegramConnected: false,
+          onboardingComplete: false,
           expiresAt: null,
         }
       : {
@@ -108,6 +119,11 @@ export function makeMockGenesisContext(
           walletConnected: false,
           cryptoVerified: false,
           tier: 'guest',
+          membershipTier: 'free',
+          isAdmin: false,
+          tierExpiresAt: null,
+          telegramConnected: false,
+          onboardingComplete: false,
           expiresAt: null,
         };
 

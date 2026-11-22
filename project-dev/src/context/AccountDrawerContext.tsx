@@ -80,7 +80,7 @@ export function AccountDrawerProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const { authSession, isAdmin, tier, isUnlocked, demoEnabled, demoPreset } =
+  const { authSession, isUnlocked, demoEnabled, demoPreset } =
     useGenesisBalance();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -236,7 +236,7 @@ export function AccountDrawerProvider({
     authSession.walletConnected &&
       authSession.cryptoVerified &&
       isUnlocked &&
-      (isAdmin || tier.id === 'PRO' || authSession.tier === 'pro' || authSession.tier === 'admin')
+      authSession.tier === 'pro'
   );
   const onboardingDoneOrDismissed = onboardingDismissed || onboardingCompleted;
 

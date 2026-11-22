@@ -348,6 +348,15 @@ test('AC 20 & 32: Pro user verification session creation and 10-minute expiry', 
     body: JSON.stringify({ target_tier: 'pro' }),
   });
 
+  if (res.status === 503) {
+    // Live pre-launch / oracle-outage fail-closed: under D1, even ADMIN_WALLET must fail closed instead of forging PRO
+    const outageData = await res.json();
+    assert.equal(outageData.error, 'entitlement_unavailable');
+    assert.equal(outageData.retryable, true);
+    assert.equal(outageData.session_id, undefined);
+    return;
+  }
+
   assert.equal(res.status, 200);
   const data = await res.json();
   assert.ok(data.session_id);
