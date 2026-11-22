@@ -580,7 +580,7 @@ export async function alphasForTier(
             {
               id: `${r.id}:init`,
               state: lifecycleState,
-              at: r.publishedAt || r.updatedAt || new Date(now).toISOString(),
+              at: r.publishedAt || r.updatedAt || '',
               note: 'Published to feed',
             },
           ];
