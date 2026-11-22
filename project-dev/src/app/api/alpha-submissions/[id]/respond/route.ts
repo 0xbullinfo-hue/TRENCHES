@@ -6,7 +6,6 @@ import {
   validateXUrl,
 } from '@/lib/alpha-submissions';
 import { getAuthSession } from '@/server/auth';
-import { resolveWalletEntitlement } from '@/server/entitlements';
 import { respondToMoreInfoSubmission } from '@/server/alpha-submissions';
 
 export const dynamic = 'force-dynamic';
@@ -25,11 +24,6 @@ export async function POST(
     const session = await getAuthSession(req);
     if (!session || !session.cryptoVerified) {
       return jsonErr(401, 'UNAUTHENTICATED', 'Verified wallet session required.');
-    }
-
-    const entitlement = await resolveWalletEntitlement(session.wallet);
-    if (entitlement.membershipTier !== 'pro') {
-      return jsonErr(403, 'PRO_REQUIRED', 'Active PRO membership is required.');
     }
 
     const rawBody = await req.text();

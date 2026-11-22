@@ -140,3 +140,38 @@ test('Phase 6 Concurrency [3/3]: Partial-failure reconciliation repairs SHORTLIS
   assert.equal(repaired?.publishedCallId, 'alpha-call-reconciled-1');
   assert.equal(repaired?.events[repaired.events.length - 1]?.actor, 'SYSTEM');
 });
+
+test('Phase 6 Concurrency [4/4]: 10 concurrent identical idempotency requests return the exact same stored submission', async () => {
+  const wallet = Keypair.generate().publicKey.toBase58();
+  const solCa = Keypair.generate().publicKey.toBase58();
+  const norm = validateAndNormalizeSubmissionCa('SOLANA', solCa);
+  assert.equal(norm.ok, true);
+  if (!norm.ok) return;
+
+  const idemKey = crypto.randomUUID();
+  const payloadHash = hashSubmissionPayload({ ca: norm.ca, ticker: 'IDEM10' });
+  const results = await Promise.all(
+    Array.from({ length: 10 }, () =>
+      createAlphaSubmission({
+        wallet,
+        chain: 'SOLANA',
+        ca: norm.ca,
+        normalizedCa: norm.normalizedCa,
+        dedupKey: norm.dedupKey,
+        ticker: 'IDEM10',
+        xUrl: 'https://x.com/idem10/status/1',
+        websiteUrl: 'https://idem10.xyz',
+        idempotencyKey: idemKey,
+        payloadHash,
+      })
+    )
+  );
+
+  assert.equal(results.every((r) => r.ok), true);
+  const ids = new Set(results.map((r) => (r.ok ? r.submission.id : null)));
+  assert.equal(ids.size, 1);
+  const createdCount = results.filter((r) => r.ok && r.statusCode === 201).length;
+  const replayedCount = results.filter((r) => r.ok && r.statusCode === 200 && r.replayed).length;
+  assert.equal(createdCount, 1);
+  assert.equal(replayedCount, 9);
+});

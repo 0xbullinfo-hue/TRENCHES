@@ -580,7 +580,12 @@ export async function POST(req: NextRequest) {
 
     // Push to Telegram subscribers AFTER the response is sent (only when published, never for drafts).
     if (publishStatus === 'PUBLISHED') {
-      after(() => notifyNewCall(newRecord).catch((e) => console.error('[TrenchLabs] Telegram fan-out failed:', e)));
+      try {
+        after(() => notifyNewCall(newRecord).catch((e) => console.error('[TrenchLabs] Telegram fan-out failed:', e)));
+      } catch {
+        // Fallback when invoked outside Next.js request async scope (e.g. direct route unit tests)
+        void notifyNewCall(newRecord).catch((e) => console.error('[TrenchLabs] Telegram fan-out failed:', e));
+      }
     }
 
     const updatedRegistry = await loadCallsRegistry();

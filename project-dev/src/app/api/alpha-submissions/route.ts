@@ -43,25 +43,31 @@ function isSameOriginMutation(req: NextRequest): boolean {
   }
 }
 
-async function requireVerifiedProSession(req: NextRequest) {
+async function requireVerifiedSession(req: NextRequest) {
   const session = await getAuthSession(req);
   if (!session || !session.cryptoVerified) {
     return { ok: false as const, res: jsonErr(401, 'UNAUTHENTICATED', 'Verified wallet session required.') };
   }
-  const entitlement = await resolveWalletEntitlement(session.wallet);
+  return { ok: true as const, wallet: session.wallet };
+}
+
+async function requireVerifiedProSession(req: NextRequest) {
+  const verified = await requireVerifiedSession(req);
+  if (!verified.ok) return verified;
+  const entitlement = await resolveWalletEntitlement(verified.wallet);
   if (entitlement.membershipTier !== 'pro') {
     return {
       ok: false as const,
       res: jsonErr(403, 'PRO_REQUIRED', 'Active PRO membership is required for Alpha submissions.'),
     };
   }
-  return { ok: true as const, wallet: session.wallet };
+  return { ok: true as const, wallet: verified.wallet };
 }
 
-/** GET /api/alpha-submissions — Owner-only contributor submission list & timeline */
+/** GET /api/alpha-submissions — Owner-only contributor submission list & timeline (accessible after PRO expiry) */
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireVerifiedProSession(req);
+    const auth = await requireVerifiedSession(req);
     if (!auth.ok) return auth.res;
     const items = await listContributorSubmissions(auth.wallet);
     return NextResponse.json({ ok: true, items }, { headers: NO_STORE });
