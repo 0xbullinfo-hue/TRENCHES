@@ -16,7 +16,6 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 export function getButtonClass({
   variant = 'primary',
   size = 'md',
-  theme = 'legacy',
   className,
 }: {
   variant?: ButtonVariant;
@@ -24,33 +23,12 @@ export function getButtonClass({
   theme?: ButtonSurfaceTheme;
   className?: string;
 } = {}): string {
-  if (theme === 'ink') {
-    return cn(
-      INK_BUTTON_RECIPES.base,
-      INK_BUTTON_RECIPES.sizes[size],
-      INK_BUTTON_RECIPES.variants[variant],
-      className
-    );
-  }
-
-  const base =
-    'inline-flex items-center justify-center font-semibold rounded-lg transition-colors duration-150 select-none disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
-
-  const sizes: Record<ButtonSize, string> = {
-    sm: 'h-8 px-3 text-xs gap-1.5',
-    md: 'h-10 px-4 text-xs gap-2',
-    lg: 'h-12 px-6 text-sm gap-2.5',
-    hero: 'h-12 sm:h-14 px-6 sm:px-7 text-sm sm:text-base gap-2.5',
-  };
-
-  const variants: Record<ButtonVariant, string> = {
-    primary: 'bg-brand text-canvas hover:bg-brand-hover',
-    secondary: 'border border-border-default bg-surface-card text-ink hover:border-brand hover:bg-surface-3',
-    ghost: 'text-muted hover:bg-surface-card hover:text-ink',
-    danger: 'bg-danger text-ink hover:bg-danger/85',
-  };
-
-  return cn(base, sizes[size], variants[variant], className);
+  return cn(
+    INK_BUTTON_RECIPES.base,
+    INK_BUTTON_RECIPES.sizes[size],
+    INK_BUTTON_RECIPES.variants[variant],
+    className
+  );
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(

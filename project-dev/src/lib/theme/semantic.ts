@@ -22,24 +22,24 @@ export function directionOf(value: number | bigint | null | undefined): Directio
 
 export const semantic = {
   text: {
-    up: 'text-brand',
-    down: 'text-danger',
-    flat: 'text-muted',
+    up: 'text-price-up',
+    down: 'text-price-down',
+    flat: 'text-price-flat',
   },
   bg: {
-    up: 'bg-brand/15',
-    down: 'bg-danger/15',
-    flat: 'bg-surface-2',
+    up: 'bg-mint-900/40',
+    down: 'bg-status-error/10',
+    flat: 'bg-graphite-750',
   },
   solidBg: {
-    up: 'bg-brand',
-    down: 'bg-danger',
-    flat: 'bg-muted',
+    up: 'bg-status-success',
+    down: 'bg-status-error',
+    flat: 'bg-graphite-600',
   },
   border: {
-    up: 'border-brand/40',
-    down: 'border-danger/40',
-    flat: 'border-border-default',
+    up: 'border-mint-700',
+    down: 'border-status-error/40',
+    flat: 'border-graphite-600',
   },
   pnlClass(value: number | bigint | null | undefined): string {
     return this.text[directionOf(value)];

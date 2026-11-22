@@ -22,11 +22,11 @@ export const Badge: React.FC<BadgeProps> = ({
   ...props
 }) => {
   const variants = {
-    default: 'bg-surface-card border border-border-default text-ink',
-    alpha: 'bg-surface-card border border-border-default text-ink',
-    raid: 'bg-surface-card border border-border-default text-ink',
+    default: INK_BADGE_RECIPES.variants.neutral,
+    alpha: INK_BADGE_RECIPES.variants.neutral,
+    raid: INK_BADGE_RECIPES.variants.neutral,
     neutral: INK_BADGE_RECIPES.variants.neutral,
-    danger: 'bg-surface-card border border-border-default text-danger',
+    danger: INK_BADGE_RECIPES.variants.error,
     success: INK_BADGE_RECIPES.variants.success,
     warning: INK_BADGE_RECIPES.variants.warning,
     error: INK_BADGE_RECIPES.variants.error,
@@ -36,7 +36,7 @@ export const Badge: React.FC<BadgeProps> = ({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold tracking-wide',
+        'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge text-[10px] font-semibold uppercase tracking-[0.05em]',
         variants[variant],
         className
       )}

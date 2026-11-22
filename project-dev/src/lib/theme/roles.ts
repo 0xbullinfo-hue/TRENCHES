@@ -3,20 +3,20 @@
  */
 export const roles = {
   pageBackground: 'bg-canvas',
-  cardBackground: 'bg-surface-card',
-  cardBorder: 'border-line',
-  divider: 'border-line',
-  primaryText: 'text-ink',
-  secondaryText: 'text-muted',
-  tertiaryText: 'text-dim',
-  primaryAction: 'bg-brand text-canvas hover:bg-brand/90',
-  signalAccent: 'text-alpha',
-  communityAccent: 'text-raid',
-  success: 'text-brand',
-  danger: 'text-danger',
-  warning: 'text-amber',
+  cardBackground: 'bg-surface',
+  cardBorder: 'border-default',
+  divider: 'border-default',
+  primaryText: 'text-text-primary',
+  secondaryText: 'text-text-secondary',
+  tertiaryText: 'text-text-tertiary',
+  primaryAction: 'bg-mint-400 text-text-inverse hover:bg-mint-500', // primary button
+  signalAccent: 'text-mint-400',
+  communityAccent: 'text-mint-400',
+  success: 'text-status-success',
+  danger: 'text-status-error',
+  warning: 'text-status-warning',
   focusRing:
-    'focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2',
+    'focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2 focus:ring-offset-canvas',
 } as const;
 
 export type RoleKey = keyof typeof roles;

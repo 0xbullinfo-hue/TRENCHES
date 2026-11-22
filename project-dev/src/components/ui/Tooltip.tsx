@@ -60,7 +60,7 @@ export function Tooltip({
           id={tooltipId}
           role="tooltip"
           className={cn(
-            'absolute whitespace-nowrap px-2 py-1 text-[11px] text-white uppercase bg-surface-card border border-border-default rounded-md shadow-none pointer-events-none transition-opacity z-20',
+            'absolute whitespace-nowrap px-2 py-1 text-[11px] text-text-primary uppercase bg-surface border border-default rounded-input pointer-events-none transition-opacity z-20',
             positionClasses[position],
             className
           )}

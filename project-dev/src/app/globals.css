@@ -160,13 +160,13 @@
     font-variant-numeric: tabular-nums;
   }
   ::selection {
-    background: #065F46;
-    color: #F8FAFC;
+    background: var(--mint-900);
+    color: var(--text-primary);
   }
   ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track { background: #0A0E13; }
-  ::-webkit-scrollbar-thumb { background: #252D38; }
-  ::-webkit-scrollbar-thumb:hover { background: #34D399; }
+  ::-webkit-scrollbar-track { background: var(--graphite-950); }
+  ::-webkit-scrollbar-thumb { background: var(--graphite-700); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--mint-400); }
 }
 
 @layer utilities {
@@ -181,29 +181,29 @@
 
 @layer components {
   .btn {
-    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
+    @apply focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2 focus:ring-offset-canvas;
   }
   .chip,
   .chip-active {
-    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-brand;
+    @apply focus:outline-none focus:ring-2 focus:ring-focus;
   }
   .tl-focus-ring {
-    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-mint-400 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900;
+    @apply focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2 focus:ring-offset-canvas;
   }
   .tl-card {
-    @apply bg-ink-850 border border-ink-700 rounded-xl shadow-none;
+    @apply bg-surface border border-default rounded-card;
   }
   .tl-input {
-    @apply bg-ink-850 border border-ink-600 text-tl-primary placeholder:text-tl-tertiary focus:border-mint-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint-400 shadow-none;
+    @apply bg-input border border-default text-text-primary placeholder:text-graphite-500 rounded-input focus:border-accent focus:outline-none focus:ring-2 focus:ring-focus;
   }
   .tl-btn-primary {
-    @apply bg-mint-400 text-ink-900 hover:bg-mint-300 font-semibold shadow-none tl-focus-ring;
+    /* button */ @apply bg-mint-400 text-text-inverse hover:bg-mint-500 active:bg-mint-600 font-semibold tl-focus-ring;
   }
   .tl-btn-secondary {
-    @apply bg-ink-800 border border-ink-600 text-tl-primary hover:border-mint-500 hover:bg-ink-750 font-semibold shadow-none tl-focus-ring;
+    @apply bg-transparent border border-accent text-mint-400 hover:bg-mint-900/40 hover:border-mint-500 active:bg-mint-900/60 font-medium tl-focus-ring;
   }
   .tl-btn-ghost {
-    @apply bg-transparent text-tl-secondary hover:bg-ink-800 hover:text-tl-primary font-semibold shadow-none tl-focus-ring;
+    @apply bg-transparent text-text-secondary hover:bg-elevated hover:text-text-primary active:bg-elevated font-semibold tl-focus-ring;
   }
 }
 
@@ -218,13 +218,13 @@
   font-weight: 700 !important;
   letter-spacing: 0.04em;
   line-height: 36px !important;
-  background: #34D399 !important;
-  color: #0A0E13 !important;
+  background: var(--mint-400) !important;
+  color: var(--text-inverse) !important;
   box-shadow: none !important;
   transition: background-color 150ms;
 }
 .wallet-adapter-button:not([disabled]):hover {
-  background: #6EE7B7 !important;
+  background: var(--mint-500) !important;
 }
 .wallet-adapter-button-start-icon {
   width: 16px !important;
@@ -236,9 +236,9 @@
   height: 16px;
 }
 .wallet-adapter-dropdown-list {
-  background: #11161D !important;
-  border: 1px solid #252D38 !important;
-  border-radius: 12px !important;
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-default) !important;
+  border-radius: 10px !important;
   box-shadow: none !important;
   padding: 6px !important;
   font-family: var(--font-mono), monospace !important;
@@ -246,30 +246,30 @@
 .wallet-adapter-dropdown-list-item {
   height: 34px !important;
   padding: 0 10px !important;
-  border-radius: 6px !important;
+  border-radius: 8px !important;
   font-size: 11px !important;
   font-weight: 500 !important;
-  color: #F8FAFC !important;
+  color: var(--text-primary) !important;
 }
 .wallet-adapter-dropdown-list-item:not([disabled]):hover {
-  background: #161C24 !important;
-  color: #34D399 !important;
+  background: var(--bg-elevated) !important;
+  color: var(--mint-400) !important;
 }
 .wallet-adapter-modal-wrapper {
-  background: #11161D !important;
-  border: 1px solid #252D38 !important;
-  border-radius: 16px !important;
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-default) !important;
+  border-radius: 10px !important;
   box-shadow: none !important;
   font-family: var(--font-inter), sans-serif !important;
 }
 .wallet-adapter-modal-title {
   font-size: 18px !important;
   font-weight: 600 !important;
-  color: #F8FAFC !important;
+  color: var(--text-primary) !important;
 }
 .wallet-adapter-modal-list .wallet-adapter-button {
   background: transparent !important;
-  color: #F8FAFC !important;
+  color: var(--text-primary) !important;
   box-shadow: none !important;
   height: 44px !important;
   line-height: 44px !important;
@@ -277,22 +277,22 @@
   font-size: 13px !important;
 }
 .wallet-adapter-modal-list .wallet-adapter-button:not([disabled]):hover {
-  background: #161C24 !important;
-  color: #34D399 !important;
+  background: var(--bg-elevated) !important;
+  color: var(--mint-400) !important;
 }
 .wallet-adapter-modal-list li:not(:first-of-type) {
   margin-top: 4px !important;
 }
 .wallet-adapter-modal-overlay {
-  background: #0A0E13 !important;
+  background: var(--bg-canvas) !important;
   opacity: 0.9;
 }
 .wallet-adapter-modal-button-close {
-  background: #161C24 !important;
-  border-radius: 6px !important;
+  background: var(--bg-elevated) !important;
+  border-radius: 8px !important;
 }
 .wallet-adapter-modal-list-more {
-  color: #848E9C !important;
+  color: var(--text-secondary) !important;
   font-family: var(--font-mono), monospace !important;
   font-size: 11px !important;
 }

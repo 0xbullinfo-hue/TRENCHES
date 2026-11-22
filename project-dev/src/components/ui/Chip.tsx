@@ -16,10 +16,10 @@ export const Chip: React.FC<ChipProps> = ({
     <button
       type={type}
       className={cn(
-        'inline-flex h-7 items-center rounded-md border px-2.5 font-mono text-2xs font-semibold uppercase tracking-[0.06em] transition-colors duration-150 select-none shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+        'inline-flex h-7 items-center rounded-badge border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] transition-colors duration-150 select-none focus:outline-none focus:ring-2 focus:ring-focus',
         active
-          ? 'border-brand bg-brand-bg text-brand hover:text-brand-hover'
-          : 'border-border-default bg-surface-card text-muted hover:text-ink',
+          ? 'border-mint-700 bg-mint-900/40 text-mint-300 hover:border-mint-500'
+          : 'border-graphite-600 bg-graphite-750 text-text-tertiary hover:text-text-primary',
         className
       )}
       {...props}

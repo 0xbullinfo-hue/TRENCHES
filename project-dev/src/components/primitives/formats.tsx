@@ -52,7 +52,7 @@ export function WalletAddress({ value }: { value: string }) {
     return <span className="font-mono">{value}</span>;
   }
   return (
-    <span className="font-mono text-muted">
+    <span className="font-mono text-text-secondary">
       {value.slice(0, 4)}…{value.slice(-4)}
     </span>
   );
