@@ -23,6 +23,11 @@ import {
   buildCallers,
 } from '@/server/alphas-data';
 import { getAuthSession, verifyAdminAuth, verifyWalletAuth } from '@/server/auth';
+import {
+  finalizeSubmissionPublication,
+  recordSubmissionReconcileMarker,
+  verifySourceSubmissionForPublish,
+} from '@/server/alpha-submissions';
 import { clientIp, rateLimit } from '@/server/ratelimit';
 import { notifyNewCall, dispatchDelayedMemberCalls } from '@/server/telegram';
 import { getMarketData } from '@/server/market-data';
@@ -422,6 +427,21 @@ export async function POST(req: NextRequest) {
                   },
                 ];
 
+    const sourceSubmissionId =
+      typeof payload.sourceSubmissionId === 'string' && payload.sourceSubmissionId.trim()
+        ? payload.sourceSubmissionId.trim()
+        : null;
+    if (sourceSubmissionId) {
+      const subCheck = await verifySourceSubmissionForPublish(sourceSubmissionId);
+      if (!subCheck.ok) {
+        return err(
+          subCheck.statusCode,
+          'BAD_REQUEST',
+          subCheck.message
+        );
+      }
+    }
+
     const newRecord: AlphaRecord = {
       id: `${rawTicker.toLowerCase().replace(/[^a-z0-9]/g, '')}-${Date.now().toString(36)}`,
       name,
@@ -502,6 +522,7 @@ export async function POST(req: NextRequest) {
         typeof payload.contributorAttribution === 'string' && payload.contributorAttribution.trim()
           ? payload.contributorAttribution.trim().slice(0, 48)
           : null,
+      ...(sourceSubmissionId ? { sourceSubmissionId } : {}),
       lifecycleState: 'ACTIVE',
       lifecycleEvents: [
         {
@@ -525,6 +546,18 @@ export async function POST(req: NextRequest) {
 
     const saveRes = await withRegistryLock(async () => {
       const current = await loadCallsRegistry();
+      if (sourceSubmissionId) {
+        const duplicateSource = current.find(
+          (c) => (c as { sourceSubmissionId?: string | null }).sourceSubmissionId === sourceSubmissionId
+        );
+        if (duplicateSource) {
+          throw new Error(`Submission ${sourceSubmissionId} has already been published as ${duplicateSource.id}.`);
+        }
+        const subCheck = await verifySourceSubmissionForPublish(sourceSubmissionId);
+        if (!subCheck.ok) {
+          throw new Error(subCheck.message);
+        }
+      }
       if (!newRecord.serialTag) {
         newRecord.serialTag = `EXP${String(current.length + 1).padStart(2, '0')}`;
       }
@@ -534,6 +567,15 @@ export async function POST(req: NextRequest) {
 
     if (!saveRes.success) {
       return err(500, 'STORE_UNAVAILABLE', `Persistence failed: ${saveRes.error}`);
+    }
+
+    if (sourceSubmissionId) {
+      await recordSubmissionReconcileMarker(sourceSubmissionId, newRecord.id);
+      await finalizeSubmissionPublication({
+        submissionId: sourceSubmissionId,
+        callId: newRecord.id,
+        adminWallet: ADMIN_WALLET,
+      });
     }
 
     // Push to Telegram subscribers AFTER the response is sent (only when published, never for drafts).

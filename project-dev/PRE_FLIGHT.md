@@ -146,3 +146,11 @@ Inspected `src/app/globals.css`, `tailwind.config.ts`, `src/lib/theme/roles.ts`,
 - **Submit Alpha & Review Queue Backend/UI (Parts 5.3, 5.6, 9):** Currently a static stub (`IncubatorHub.tsx:1286-1297`) with no `src/lib/chains.ts`, `alpha_submissions` persistence, UUIDv4 idempotency, rate limits, 30d cooldown, private-note separation, admin Review Queue tabs, Prepare Publication hand-off, or atomic `sourceSubmissionId` reconciliation.
 - **Raids & Stake Refinement (Parts 5.4, 5.5, 10):** Raids lacks `ALL | AVAILABLE | COMPLETED` filter grouping with `PENDING REVIEW` vs `APPROVED` badges; Stake still mounts decorative `DashboardStakingCard` metrics alongside `StakeClientView` and has redundant header/overview copy conflicts with Part 5.4.
 - **Accessibility & QA (Part 11):** `@axe-core/playwright` must be installed and wired into browser tests; `playwright.config.ts` default port `3008` mismatch with dev port `3000` must be cleanly resolved or documented.
+
+
+---
+
+## Phase 6 Pre-Flight & Backend Verification Baseline
+- **Backend Scope:** `src/lib/chains.ts`, `src/lib/alpha-submissions.ts`, `src/server/alpha-submissions.ts`, `src/server/db.ts`, `src/server/ratelimit.ts`, `src/app/api/alpha-submissions/**`, `src/app/api/admin/alpha-submissions/**`, and `POST /api/alphas` (`sourceSubmissionId` 1-to-1 provenance).
+- **Verified Checks:** `npm run lint` (0 errors/warnings), `npm run typecheck` (0 errors), `npm test` (443/443), `npm run test:integration` (134/134).
+- **Remaining UI Scope:** Phase 7 (`SubmitAlphaWorkspace`) and Phase 8 (`ReviewQueueWorkspace`) remain scheduled and not yet started.

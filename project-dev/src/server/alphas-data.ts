@@ -98,6 +98,7 @@ export interface AlphaRecord {
   lifecycleState?: AlphaLifecycleState;
   lifecycleEvents?: AlphaLifecycleEvent[];
   contributorAttribution?: string | null;
+  sourceSubmissionId?: string | null;
   /** Direct onchain or DexScreener token logo image URL */
   logoUrl?: string;
   sparkline: number[];
@@ -641,6 +642,7 @@ export async function alphasForTier(
       lifecycleState,
       lifecycleEvents,
       contributorAttribution: attributionEnabled ? (r.contributorAttribution?.trim() || null) : null,
+      ...(r.sourceSubmissionId ? { sourceSubmissionId: r.sourceSubmissionId } : {}),
       logoUrl: r.logoUrl,
       sparkline: r.sparkline,
       art: r.art,

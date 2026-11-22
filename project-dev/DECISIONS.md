@@ -90,3 +90,14 @@
 
 ### S4 — Preservation Commitments (`Parts 0.5, 6`)
 - Preserve Account Drawer 5-tab utilities (`CONTENT`, `HISTORY`, `NOTIFICATIONS`, `WALLET`, `GETTING STARTED`), StakePoint tx verification & cooldown rules, Raid challenge/signature/anti-replay/reward logic, Telegram linking & dispatch cron, `/ledger` admin & public records, and per-token market-data hydration.
+
+
+---
+
+## Phase 6 Decisions — Secure Alpha Submission Backend
+- **Submission Persistence (`S5`):** Reuse `src/server/db.ts` (`withDbLock`, `loadDb`, `saveDb`) with `alpha_submissions`, `alpha_submission_idempotency`, `alpha_submission_dedup_index`, and `alpha_submission_reconcile_markers` rather than introducing a parallel store.
+- **Chain & Contract Address Normalization (`S6`):** Canonical submission chains are `SOLANA`, `ETHEREUM`, `BASE`, and `BSC` (`src/lib/chains.ts`). Solana preserves case-sensitive Base58; EVM normalizes to lowercase hex. Deduplication keys use `CHAIN:normalizedCa`.
+- **Idempotency & Replay Protection (`S7`):** `POST /api/alpha-submissions` requires a UUIDv4 `Idempotency-Key` header. Replays within 24 hours with identical payload SHA-256 hash return `200` with the stored submission; mismatched payloads return `409`.
+- **30-Day Rejection Cooldown & Active/Published Dedup (`S8`):** Active (`SUBMITTED`, `UNDER_REVIEW`, `MORE_INFO_REQUIRED`, `SHORTLISTED`) and published submissions or existing calls in `calls_registry` block duplicate `CHAIN:normalizedCa` submissions (`409`). Rejected submissions enforce a 30-day cooldown (`409` with `retryAfter`).
+- **1-to-1 Publication Provenance & Reconciliation (`S9`):** `POST /api/alphas` validates `sourceSubmissionId` (`SHORTLISTED` and unlinked, returning `404`/`409` otherwise), binds `publishedAlphaId` 1-to-1 to the submission, writes reconcile markers to prevent half-committed states, and exposes `sourceSubmissionId` on `AlphaRecord` / `AlphaItem`.
+- **Contributor DTO Privacy (`S10`):** Contributor-facing responses (`toContributorSubmissionDto`) strip `internalNotes` and `reviewedBy` at the API boundary; only Admin endpoints expose them.

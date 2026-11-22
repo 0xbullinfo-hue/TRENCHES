@@ -8,6 +8,10 @@ import { resolveStakePointConfig } from '@/lib/stakepoint/config';
 import { getGenesisPrice } from '@/server/price';
 import { DEFAULT_GENESIS_USD_PRICE } from '@/lib/tiers';
 import type { FavoritePostKind, FavoritePostRecord } from '@/lib/types';
+import type {
+  AlphaSubmissionIdempotencyRecord,
+  AlphaSubmissionRecord,
+} from '@/lib/alpha-submissions';
 import {
   normalizeNotificationPreferences,
   type GroupStatus,
@@ -152,6 +156,13 @@ export interface TrenchDatabaseSchema {
   audit_logs: AuditLogRow[];
   raid_challenges?: RaidChallengeRow[];
   user_favorites?: Record<string, FavoritePostRecord[]>;
+  alpha_submissions?: AlphaSubmissionRecord[];
+  alpha_submission_idempotency?: AlphaSubmissionIdempotencyRecord[];
+  alpha_submission_dedup_index?: Record<string, string>;
+  alpha_submission_reconcile_markers?: Record<
+    string,
+    { submissionId: string; callId: string; recordedAt: string }
+  >;
 }
 
 const DATA_FILE_PATH = path.join(process.cwd(), 'data', 'db.json');
@@ -239,6 +250,10 @@ function buildInitialSeed(): TrenchDatabaseSchema {
     audit_logs: [],
     raid_challenges: [],
     user_favorites: {},
+    alpha_submissions: [],
+    alpha_submission_idempotency: [],
+    alpha_submission_dedup_index: {},
+    alpha_submission_reconcile_markers: {},
   };
 }
 
@@ -660,7 +675,7 @@ export async function acquireFileLock(
   throw new Error('Database file lock acquisition timeout');
 }
 
-async function withDbLock<T>(fn: () => Promise<T> | T): Promise<T> {
+export async function withDbLock<T>(fn: () => Promise<T> | T): Promise<T> {
   const activeLock = dbLockStorage.getStore();
   if (activeLock) {
     return Promise.resolve(fn());
@@ -835,6 +850,17 @@ function hydrateSchema(parsed: TrenchDatabaseSchema): TrenchDatabaseSchema {
   if (!Array.isArray(parsed.audit_logs)) parsed.audit_logs = [];
   if (!Array.isArray(parsed.raid_challenges)) parsed.raid_challenges = [];
   if (!parsed.user_favorites || typeof parsed.user_favorites !== 'object') parsed.user_favorites = {};
+  if (!Array.isArray(parsed.alpha_submissions)) parsed.alpha_submissions = [];
+  if (!Array.isArray(parsed.alpha_submission_idempotency)) parsed.alpha_submission_idempotency = [];
+  if (!parsed.alpha_submission_dedup_index || typeof parsed.alpha_submission_dedup_index !== 'object') {
+    parsed.alpha_submission_dedup_index = {};
+  }
+  if (
+    !parsed.alpha_submission_reconcile_markers ||
+    typeof parsed.alpha_submission_reconcile_markers !== 'object'
+  ) {
+    parsed.alpha_submission_reconcile_markers = {};
+  }
 
   parsed.telegram_members = parsed.telegram_members
     .filter((m) => m && typeof m.wallet_address === 'string' && m.wallet_address.trim().length > 0)

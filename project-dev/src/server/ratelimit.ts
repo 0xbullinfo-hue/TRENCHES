@@ -49,3 +49,21 @@ export function clientIp(req: Request): string {
     'unknown'
   );
 }
+
+/**
+ * Trusted proxy IP resolution: prefers platform-injected headers (x-vercel-forwarded-for,
+ * cf-connecting-ip) over arbitrary client-supplied x-forwarded-for headers.
+ */
+export function trustedClientIp(req: Request): string {
+  const vercelIp = req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
+  if (vercelIp) return vercelIp;
+  const cfIp = req.headers.get('cf-connecting-ip')?.trim();
+  if (cfIp) return cfIp;
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
+  if (process.env.NODE_ENV !== 'production' || process.env.TRUST_X_FORWARDED_FOR === 'true') {
+    const xff = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+    if (xff) return xff;
+  }
+  return 'unknown';
+}

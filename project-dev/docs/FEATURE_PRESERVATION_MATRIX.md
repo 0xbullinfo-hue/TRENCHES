@@ -91,3 +91,12 @@ The following existing scope boundaries remain active at Phase 3 closure and mus
 3. **Client-Side Wallet-Scoped EVM Binding:** Multi-chain `0x` EVM binding in [AccountDrawer.tsx](../src/components/account/AccountDrawer.tsx#L653-L713) (`setBoundEvmAddress` in [GenesisContext.tsx](../src/context/GenesisContext.tsx)) persists client-side per connected wallet rather than through a backend database endpoint.
 4. **Submit Alpha Backend Pipeline:** Full PRO research submission persistence, duplicate detection, cooldown enforcement, `MORE_INFO_REQUIRED` resubmission endpoints, and audit event logs remain scheduled for **Phase 6** (backend) and **Phase 7** (UI) per [DECISIONS.md](../DECISIONS.md) (`S3`).
 
+
+### Phase 6 Update — Alpha Submission Backend Complete
+- **Backend Implemented (Phase 6):**
+  - `src/lib/chains.ts` & `src/lib/alpha-submissions.ts`: Canonical chain/CA normalization, status transition rules, URL/note/ticker validators, and contributor DTO sanitization (`internalNotes` / `reviewedBy` stripped).
+  - `src/server/db.ts`: `alpha_submissions`, `alpha_submission_idempotency`, `alpha_submission_dedup_index`, and `alpha_submission_reconcile_markers` collections + `withDbLock` export.
+  - `src/server/alpha-submissions.ts`: Locked submission creation, UUIDv4 `Idempotency-Key` replay/conflict, active/published + `calls_registry` dedup, 30-day rejection cooldown, `MORE_INFO_REQUIRED` contributor response, Admin queue & review transitions, 1-to-1 publication provenance, and reconciliation.
+  - Endpoints: `GET/POST /api/alpha-submissions`, `GET /api/alpha-submissions/lookup`, `POST /api/alpha-submissions/[id]/respond`, `GET /api/admin/alpha-submissions`, `PATCH /api/admin/alpha-submissions/[id]`, plus `sourceSubmissionId` provenance integration in `POST /api/alphas`.
+- **Remaining UI Work (Phase 7 & 8 — Scheduled):**
+  - `SubmitAlphaWorkspace` UI and `ReviewQueueWorkspace` UI remain to be wired to these Phase 6 backend endpoints in Phases 7 and 8.

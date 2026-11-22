@@ -137,6 +137,8 @@ export interface AlphaItem {
   lifecycleEvents?: AlphaLifecycleEvent[];
   /** Phase 5: Admin-approved contributor attribution (exposed only when SOURCE_CONTRIBUTOR_ATTRIBUTION_ENABLED=true) */
   contributorAttribution?: string | null;
+  /** Phase 6: 1-to-1 source submission provenance */
+  sourceSubmissionId?: string | null;
   /** Direct onchain or DexScreener token logo image URL */
   logoUrl?: string;
   sparkline: number[];
