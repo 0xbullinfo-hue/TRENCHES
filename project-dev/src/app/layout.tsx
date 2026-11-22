@@ -20,7 +20,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#0A0E13',
+  themeColor: '#0E0E10',
 };
 
 function resolveMetadataBase(): URL {
@@ -87,7 +87,7 @@ export default function RootLayout({
     >
       <body
         suppressHydrationWarning
-        className="min-h-screen flex flex-col bg-canvas text-ink font-sans antialiased"
+        className="min-h-screen flex flex-col bg-canvas text-text-primary font-sans antialiased"
       >
         <Providers>{children}</Providers>
         <Toaster theme="dark" position="bottom-right" richColors />

@@ -10,7 +10,7 @@ import { CommunitySection } from '@/components/landing/CommunitySection';
 
 export default function LandingPage() {
   return (
-    <div className="flex flex-col bg-canvas">
+    <div className="flex flex-col bg-canvas text-text-primary">
       {/* 1. Hero Section & Trust Metrics */}
       <HeroTerminal />
 

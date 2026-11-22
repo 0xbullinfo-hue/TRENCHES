@@ -37,7 +37,7 @@ export default async function PublicLedgerPage(props: {
       : null;
 
   return (
-    <div className="py-12 sm:py-16 bg-canvas min-h-[calc(100vh-140px)]">
+    <div className="py-12 sm:py-16 bg-canvas text-text-primary min-h-[calc(100vh-140px)]">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Page Header */}
         <div className="pb-6 border-b border-brand-border/20 max-w-3xl space-y-2">
