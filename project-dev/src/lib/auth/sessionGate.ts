@@ -1,3 +1,5 @@
+import type { AuthSessionState } from './sessionState';
+
 export interface SessionGateState {
   connected: boolean;
   publicKeyBase58: string | null;
@@ -5,6 +7,7 @@ export interface SessionGateState {
   verificationState: string;
   demoEnabled: boolean;
   demoPreset: string;
+  authSession?: AuthSessionState | null;
 }
 
 /**
@@ -20,6 +23,16 @@ export function canFetchSessionEndpoints(
   fallbackWhenDetached = true
 ): boolean {
   if (!state) return fallbackWhenDetached;
+  if (state.authSession) {
+    return Boolean(
+      state.connected &&
+        state.publicKeyBase58 &&
+        state.authSession.walletConnected &&
+        state.authSession.cryptoVerified &&
+        state.authSession.walletAddress === state.publicKeyBase58 &&
+        (!state.demoEnabled || state.demoPreset === 'live')
+    );
+  }
   return Boolean(
     state.connected &&
       state.publicKeyBase58 &&

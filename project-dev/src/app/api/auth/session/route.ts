@@ -5,9 +5,11 @@ import {
   SESSION_MAX_AGE_SEC,
   getAuthSession,
   signSession,
+  verifySessionTokenWithExpiry,
   verifySolanaSignature,
   MAX_TIMESTAMP_DRIFT_MS,
 } from '@/server/auth';
+import { resolveDashboardTier } from '@/lib/auth/sessionState';
 import { resolveWalletEntitlement } from '@/server/entitlements';
 import { KV_CONFIGURED, kvLock } from '@/server/kv';
 import { clientIp, rateLimit } from '@/server/ratelimit';
@@ -19,15 +21,37 @@ const seenSessionSigs = new Map<string, number>();
 export async function GET(req: NextRequest) {
   const session = await getAuthSession(req);
   if (!session) {
-    return NextResponse.json({ authenticated: false }, { status: 401 });
+    return NextResponse.json(
+      {
+        authenticated: false,
+        cryptoVerified: false,
+        wallet: null,
+        tier: 'free',
+        dashboardTier: 'guest',
+        expiresAt: null,
+      },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
   const entitlement = await resolveWalletEntitlement(session.wallet);
-  return NextResponse.json({
-    authenticated: true,
-    wallet: session.wallet,
-    tier: entitlement.tier,
-    entitlement,
+  const dashboardTier = resolveDashboardTier({
+    isAdmin: entitlement.isAdmin,
+    entitlementTier: entitlement.tier,
   });
+
+  return NextResponse.json(
+    {
+      authenticated: true,
+      cryptoVerified: session.cryptoVerified ?? true,
+      wallet: session.wallet,
+      tier: entitlement.tier,
+      dashboardTier,
+      expiresAt: session.expiresAt ?? null,
+      hasExpiredProStake: entitlement.proEligibility.isExpired,
+      entitlement,
+    },
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
 }
 
 export async function POST(req: NextRequest) {
@@ -92,13 +116,26 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Sessions are not configured' }, { status: 503 });
   }
   const entitlement = await resolveWalletEntitlement(wallet);
-
-  const res = NextResponse.json({
-    ok: true,
-    wallet,
-    tier: entitlement.tier,
-    entitlement,
+  const parsedToken = verifySessionTokenWithExpiry(token);
+  const dashboardTier = resolveDashboardTier({
+    isAdmin: entitlement.isAdmin,
+    entitlementTier: entitlement.tier,
   });
+
+  const res = NextResponse.json(
+    {
+      ok: true,
+      authenticated: true,
+      cryptoVerified: true,
+      wallet,
+      tier: entitlement.tier,
+      dashboardTier,
+      expiresAt: parsedToken?.expiresAt ?? null,
+      hasExpiredProStake: entitlement.proEligibility.isExpired,
+      entitlement,
+    },
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
 
   res.cookies.set({
     name: SESSION_COOKIE_NAME,

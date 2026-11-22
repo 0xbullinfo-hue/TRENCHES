@@ -41,6 +41,7 @@ export interface TelegramVerificationCardProps {
   isPro?: boolean;
   isVerified?: boolean;
   needsVerification?: boolean;
+  hideVerifyButton?: boolean;
   walletAddress?: string | null;
   onVerifyWallet?: () => void;
   onConnectWallet?: () => void;
@@ -226,6 +227,7 @@ export function TelegramVerificationCard({
   isPro = false,
   isVerified,
   needsVerification,
+  hideVerifyButton = false,
   walletAddress,
   onVerifyWallet,
   onConnectWallet,
@@ -795,7 +797,7 @@ export function TelegramVerificationCard({
         {/* Connected Wallet without Signed Session */}
         {connected && isUnauthenticated && (
           <div data-testid="telegram-unauthenticated-state" className="flex flex-wrap items-center gap-2">
-            {handleVerify && (
+            {!hideVerifyButton && handleVerify && (
               <Button
                 type="button"
                 variant="primary"

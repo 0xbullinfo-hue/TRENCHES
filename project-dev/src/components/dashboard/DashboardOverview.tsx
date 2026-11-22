@@ -30,7 +30,9 @@ import {
   Star,
   Target,
   Wallet,
+  X,
 } from 'lucide-react';
+import { useOptionalVerificationDismissal } from '@/context/GenesisContext';
 import { ProProgressBar } from './ProProgressBar';
 import { OnboardingChecklist } from './OnboardingChecklist';
 import { WeeklyPerformanceDigest } from './WeeklyPerformanceDigest';
@@ -51,6 +53,10 @@ export interface DashboardOverviewProps {
   isAdmin?: boolean;
   isVerified?: boolean;
   needsVerification?: boolean;
+  isVerifying?: boolean;
+  verificationError?: string | null;
+  isVerificationDismissed?: boolean;
+  onDismissVerification?: () => void;
   telegramConnected?: boolean | null;
   favorites?: FavoritePostRecord[];
   alphas?: AlphaItem[];
@@ -74,8 +80,12 @@ interface OverviewAlertItem {
   id: string;
   title: string;
   description: string;
+  errorMessage?: string | null;
   actionLabel: string;
   tone: 'brand' | 'amber' | 'danger';
+  loading?: boolean;
+  dismissible?: boolean;
+  onDismiss?: () => void;
   onAction: () => void;
 }
 
@@ -92,6 +102,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   isAdmin = false,
   isVerified = false,
   needsVerification = false,
+  isVerifying = false,
+  verificationError = null,
+  isVerificationDismissed,
+  onDismissVerification,
   favorites = [],
   alphas = [],
   campaigns = [],
@@ -110,6 +124,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 }) => {
   // Secondary analytics, setup checklist & Telegram/EVM forms are collapsed by default to keep Overview compact (Section 12.2 F)
   const [secondaryExpanded, setSecondaryExpanded] = useState(false);
+  const dismissalCtx = useOptionalVerificationDismissal();
+  const isDismissed =
+    isVerificationDismissed ??
+    (walletAddress ? dismissalCtx?.isWalletDismissed(walletAddress) ?? false : false);
 
   const isPro = isAdmin || tier.id === 'PRO';
   const isMember = !isPro && (tier.id === 'MEMBER' || tier.id === 'LAB_MEMBER');
@@ -139,20 +157,32 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     return seen.size;
   }, [favorites, alphas, campaigns, membershipTier, isAdmin, isPro]);
 
-  // Actionable alerts — only shown when action is actually required (Section 12.2 C & 12.3)
+  // Actionable alerts — only shown when action is actually required (Section 12.2 C & 12.3, Amendment 04 §§3, 5, 7)
   const alerts = useMemo<OverviewAlertItem[]>(() => {
     const list: OverviewAlertItem[] = [];
     if (!connected) return list;
 
-    if (needsVerification && onVerifyWallet) {
-      list.push({
-        id: 'verify-wallet',
-        title: 'Wallet Signature Required',
-        description: `Sign a one-time verification message in ${shortAddress} to load gated Alpha calls and confirm stakes.`,
-        actionLabel: 'Verify Wallet',
-        tone: 'brand',
-        onAction: onVerifyWallet,
-      });
+    if (needsVerification) {
+      if (onVerifyWallet && !isDismissed) {
+        list.push({
+          id: 'verify-wallet',
+          title: verificationError ? 'Verification Incomplete' : 'Wallet Signature Required',
+          description: `Sign a one-time verification message in ${shortAddress} to load gated Alpha calls and confirm stakes.`,
+          errorMessage: verificationError,
+          actionLabel: verificationError ? 'Retry' : 'Verify Wallet',
+          tone: verificationError ? 'danger' : 'brand',
+          loading: isVerifying,
+          dismissible: true,
+          onDismiss: () => {
+            if (onDismissVerification) {
+              onDismissVerification();
+            } else if (walletAddress) {
+              dismissalCtx?.dismissWallet(walletAddress);
+            }
+          },
+          onAction: onVerifyWallet,
+        });
+      }
     } else if (membershipTier === 'FREE') {
       list.push({
         id: 'upgrade-member',
@@ -174,7 +204,21 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     }
 
     return list;
-  }, [connected, needsVerification, onVerifyWallet, shortAddress, membershipTier, isPro, onSelectTab]);
+  }, [
+    connected,
+    needsVerification,
+    onVerifyWallet,
+    isDismissed,
+    verificationError,
+    shortAddress,
+    isVerifying,
+    onDismissVerification,
+    walletAddress,
+    dismissalCtx,
+    membershipTier,
+    isPro,
+    onSelectTab,
+  ]);
 
   return (
     <div className="space-y-4">
@@ -449,18 +493,43 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                   <p className="font-sans text-xs text-muted leading-snug">
                     {alert.description}
                   </p>
+                  {alert.errorMessage && (
+                    <p
+                      data-testid="overview-verification-error"
+                      role="alert"
+                      className="font-mono text-xs text-danger font-semibold pt-1"
+                    >
+                      {alert.errorMessage}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              <Button
-                type="button"
-                variant={alert.tone === 'brand' ? 'primary' : 'secondary'}
-                size="sm"
-                onClick={alert.onAction}
-                className="h-9 px-4 text-xs font-black uppercase shrink-0"
-              >
-                {alert.actionLabel}
-              </Button>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  type="button"
+                  data-testid={alert.id === 'verify-wallet' ? 'overview-verify-wallet-btn' : undefined}
+                  variant={alert.tone === 'brand' ? 'primary' : 'secondary'}
+                  size="sm"
+                  disabled={alert.loading}
+                  loading={alert.loading}
+                  onClick={alert.onAction}
+                  className="h-9 px-4 text-xs font-black uppercase shrink-0"
+                >
+                  {alert.actionLabel}
+                </Button>
+                {alert.dismissible && alert.onDismiss && (
+                  <button
+                    type="button"
+                    data-testid="dismiss-verification-banner"
+                    aria-label="Dismiss verification banner"
+                    onClick={alert.onDismiss}
+                    className="h-9 w-9 rounded-lg border border-border-default bg-surface-card hover:bg-surface-3 text-muted hover:text-white inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </section>
@@ -492,8 +561,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                 isPro={isPro}
                 isVerified={isVerified}
                 needsVerification={needsVerification}
+                hideVerifyButton
                 walletAddress={walletAddress}
-                onVerifyWallet={onVerifyWallet}
                 onConnectWallet={onConnectWallet}
                 onStatusChange={onTelegramStatusChange}
               />

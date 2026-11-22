@@ -4,14 +4,16 @@ import React from 'react';
 import Link from 'next/link';
 import { Lock, ShieldAlert, ArrowRight, Sparkles, CheckCircle2 } from 'lucide-react';
 
-export type RestrictedCategory = 'ALPHA' | 'WATCHLIST' | 'MAX_ALPHA';
+export type RestrictedCategory = 'ALPHA' | 'WATCHLIST' | 'MAX_ALPHA' | 'SUBMIT_ALPHA';
 export type UserMembershipTier = 'FREE' | 'MEMBER' | 'PRO';
 
 export interface MembershipRestrictionScreenProps {
   category: RestrictedCategory;
   userTier: UserMembershipTier;
   onUpgradeClick?: () => void;
+  /** @deprecated Verification UI renders exclusively on Overview (Amendment 04 §6.3). */
   onVerifyClick?: () => void;
+  /** @deprecated Verification UI renders exclusively on Overview (Amendment 04 §6.3). */
   needsVerification?: boolean;
 }
 
@@ -57,6 +59,23 @@ function getRestrictionContent(
       ctaLabel: 'UNLOCK WATCHLIST ACCESS',
       ctaHref: '/dashboard?tab=STAKE',
       badgeText: 'MEMBER+ ACCESS REQUIRED',
+    };
+  }
+
+  if (category === 'SUBMIT_ALPHA') {
+    return {
+      categoryName: 'SUBMIT ALPHA',
+      categoryDescription:
+        'Submit curated community trade calls for editorial review and ranking inside TRENCHLABS.',
+      requiredTier: 'PRO',
+      restrictionMessage:
+        userTier === 'MEMBER'
+          ? 'Your current membership does not include Submit Alpha access.'
+          : 'Submit Alpha is a PRO-exclusive workspace.',
+      recommendation: 'Upgrade to PRO to submit community Alpha Calls.',
+      ctaLabel: 'UPGRADE TO PRO',
+      ctaHref: '/dashboard/stake',
+      badgeText: 'PRO EXCLUSIVE',
     };
   }
 
@@ -171,17 +190,8 @@ export const MembershipRestrictionScreen: React.FC<MembershipRestrictionScreenPr
         </div>
       </div>
 
-      {/* Action CTA Button */}
+      {/* Action CTA Button (Overview holds the sole verification UI per Amendment 04 §6.3) */}
       <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
-        {needsVerification && onVerifyClick && (
-          <button
-            type="button"
-            onClick={onVerifyClick}
-            className="w-full sm:w-auto min-h-[44px] px-8 py-3 rounded-lg bg-surface border border-brand text-brand hover:bg-surface-3 font-sans text-xs sm:text-sm font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
-          >
-            <span>VERIFY WALLET OWNERSHIP</span>
-          </button>
-        )}
         {onUpgradeClick ? (
           <button
             type="button"

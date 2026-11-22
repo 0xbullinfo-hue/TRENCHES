@@ -31,6 +31,14 @@ import {
   DEMO_ENABLED,
   useWalletState,
 } from './WalletContext';
+import {
+  DISCONNECTED_AUTH_SESSION,
+  buildAuthSessionState,
+  resolveDashboardTier,
+  type AuthSessionState,
+} from '@/lib/auth/sessionState';
+import { cleanupLegacyVerificationStorage } from '@/lib/auth/legacyCleanup';
+import { useOptionalVerificationDismissal } from './VerificationDismissalContext';
 
 export interface CreateCallPayload {
   name: string;
@@ -65,6 +73,12 @@ export type VerificationState =
   | 'INSUFFICIENT_MEMBERSHIP';
 
 export interface AuthContextValue {
+  authSession: AuthSessionState;
+  authChecking: boolean;
+  hasExpiredProStake: boolean;
+  verificationError: string | null;
+  clearVerificationError: () => void;
+  refreshAuthSession: () => Promise<AuthSessionState>;
   alphas: AlphaItem[];
   adminAlphas: AlphaItem[];
   adminActionError: string | null;
@@ -230,6 +244,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [apiError, setApiError] = useState<string | null>(null);
   const [needsSignature, setNeedsSignature] = useState<boolean>(false);
   const [verificationState, setVerificationState] = useState<VerificationState>('DISCONNECTED');
+  const [authSession, setAuthSession] = useState<AuthSessionState>(DISCONNECTED_AUTH_SESSION);
+  const [authChecking, setAuthChecking] = useState<boolean>(false);
+  const [hasExpiredProStake, setHasExpiredProStake] = useState<boolean>(false);
+  const [verificationError, setVerificationError] = useState<string | null>(null);
+  const clearVerificationError = useCallback(() => setVerificationError(null), []);
+  const dismissalCtx = useOptionalVerificationDismissal();
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [favorites, setFavorites] = useState<FavoritePostRecord[]>([]);
@@ -244,8 +264,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const requestGenerationRef = useRef(0);
   const signCacheRef = useRef(new Map<string, { ts: number; headers: Record<string, string> }>());
   const prevPublicKeyRef = useRef<string | null>(null);
+  const activeWalletRef = useRef<string | null>(publicKeyBase58);
+  useEffect(() => {
+    activeWalletRef.current = publicKeyBase58;
+  }, [publicKeyBase58]);
   const pendingSessionClearRef = useRef<Promise<unknown> | null>(null);
   const fetchAlphasRef = useRef<(interactiveAuth?: boolean, gen?: number) => Promise<void>>(async () => { });
+
+  // Amendment 04 §11: Purge legacy browser verification flags on bootstrap without touching unrelated keys
+  useEffect(() => {
+    cleanupLegacyVerificationStorage();
+  }, []);
 
   const recordAllocation = useCallback(
     (ticker: string, chain: Chain, amountSol: string) => {
@@ -310,8 +339,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setPortfolio(null);
           setFavorites([]);
           setApiError(null);
+          setVerificationError(null);
+          setHasExpiredProStake(false);
           setNeedsSignature(connected);
           setVerificationState(connected ? 'CONNECTED_UNVERIFIED' : 'DISCONNECTED');
+          setAuthSession(
+            connected && publicKeyBase58
+              ? {
+                  walletAddress: publicKeyBase58,
+                  walletConnected: true,
+                  cryptoVerified: false,
+                  tier: 'guest',
+                  expiresAt: null,
+                }
+              : DISCONNECTED_AUTH_SESSION
+          );
         });
       }
     }
@@ -447,74 +489,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [alphas, toggleFavorite]
   );
 
-  const isUnlocked = connected && !needsSignature && (isAdmin || serverTier === 'PRO' || serverTier === 'LAB_MEMBER' || balance >= DEFAULT_MEMBER_TOKENS);
-
-  const getAccessHeaders = useCallback(
-    async (interactive = false): Promise<Record<string, string> | null> => {
-      const activeAdapter = wallet.wallet?.adapter;
-      const pubKey = wallet.publicKey || activeAdapter?.publicKey;
-      if (!pubKey) {
-        return null;
-      }
-      const addr = pubKey.toBase58();
-
-      try {
-        const cached = JSON.parse(sessionStorage.getItem(ACCESS_STORAGE_KEY) || 'null');
-        if (cached && cached.wallet === addr && Date.now() - cached.ts < 4 * 60_000) {
-          return cached.sessionAuthenticated ? {} : cached.headers;
-        }
-      } catch {
-        // ignore cache read failure
-      }
-
-      if (!interactive) {
-        return null;
-      }
-
-      const activeSignMessage =
-        wallet.signMessage ||
-        (activeAdapter && typeof (activeAdapter as any).signMessage === 'function'
-          ? (activeAdapter as any).signMessage.bind(activeAdapter)
-          : null);
-
-      if (!activeSignMessage) {
-        return null;
-      }
-
-      try {
-        const ts = Date.now();
-        const msg = `TrenchLabs Access|POST|/api/auth/session|${ts}`;
-        const sig = await activeSignMessage(new TextEncoder().encode(msg));
-        const headers = {
-          'x-wallet': addr,
-          'x-timestamp': String(ts),
-          'x-signature': Array.from(sig)
-            .map((b) => (b as number).toString(16).padStart(2, '0'))
-            .join(''),
-        };
-        const sessionRes = await fetch('/api/auth/session', {
-          method: 'POST',
-          headers,
-          credentials: 'same-origin',
-        });
-        if (!sessionRes.ok) {
-          return null;
-        }
-        try {
-          sessionStorage.setItem(
-            ACCESS_STORAGE_KEY,
-            JSON.stringify({ wallet: addr, ts, sessionAuthenticated: true })
-          );
-        } catch {
-          // ignore cache write failure
-        }
-        return {};
-      } catch {
-        return null;
-      }
-    },
-    [wallet]
-  );
+  const isUnlocked =
+    authSession.walletConnected &&
+    authSession.cryptoVerified &&
+    (authSession.tier === 'member' ||
+      authSession.tier === 'pro' ||
+      authSession.tier === 'admin' ||
+      isAdmin ||
+      serverTier === 'PRO' ||
+      serverTier === 'LAB_MEMBER' ||
+      balance >= DEFAULT_MEMBER_TOKENS);
 
   const signRequestHeaders = useCallback(
     async (method: string, path: string): Promise<Record<string, string> | null> => {
@@ -556,8 +540,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const fetchAlphasFromBackend = useCallback(
-    async (interactiveAuth = false, generation?: number) => {
-      if (!connected) {
+    async (_interactiveAuth = false, generation?: number): Promise<AuthSessionState> => {
+      const targetWallet = publicKeyBase58?.trim() || null;
+      if (!connected || !targetWallet) {
         setAlphas([]);
         setAdminAlphas([]);
         setAdminActionError(null);
@@ -566,7 +551,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setApiError(null);
         setNeedsSignature(false);
         setVerificationState('DISCONNECTED');
-        return;
+        setHasExpiredProStake(false);
+        setAuthChecking(false);
+        setAuthSession(DISCONNECTED_AUTH_SESSION);
+        return DISCONNECTED_AUTH_SESSION;
       }
 
       // In dev mode with an explicit non-live demo preset (never while a real wallet is connected), load fixture
@@ -576,6 +564,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         demoPreset !== 'disconnected' &&
         !(wallet.connected && wallet.publicKey)
       ) {
+        const demoTier =
+          demoPreset === 'admin'
+            ? 'admin'
+            : demoPreset === '1m'
+              ? 'member'
+              : 'guest';
+        const demoAuthState: AuthSessionState = {
+          walletAddress: targetWallet,
+          walletConnected: true,
+          cryptoVerified: true,
+          tier: demoTier,
+          expiresAt: null,
+        };
+        setAuthSession(demoAuthState);
+        setHasExpiredProStake(false);
+        setAuthChecking(false);
         setApiLoading(true);
         try {
           const res = await fetch('/api/alphas/fixture', { cache: 'no-store' });
@@ -590,46 +594,128 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setNeedsSignature(false);
             setVerificationState('VERIFIED');
             setApiLoading(false);
-            return;
+            return demoAuthState;
           }
         } catch {
           // fallback
         }
         setApiLoading(false);
+        setNeedsSignature(false);
+        setVerificationState('VERIFIED');
+        return demoAuthState;
       }
 
-      // Live connected wallet: acquire cryptographic authorization headers
-      const headers = await getAccessHeaders(interactiveAuth);
-      if (typeof generation === 'number' && generation !== requestGenerationRef.current) return;
-      if (!headers) {
-        setOnChainBalance(0);
-        setServerTier(null);
-        setAlphas([]);
-        setAdminAlphas([]);
-        setCallers([]);
-        setPortfolio(null);
-        setNeedsSignature(true);
-        setVerificationState('CONNECTED_UNVERIFIED');
-        return;
-      }
-      setNeedsSignature(false);
-
+      // Live connected wallet: always consult server GET /api/auth/session first (cross-device authoritative)
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
       const controller = new AbortController();
       abortControllerRef.current = controller;
+      const timeoutId = setTimeout(() => controller.abort(), 15_000);
+      setAuthChecking(true);
 
-      setApiLoading(true);
       try {
+        if (pendingSessionClearRef.current) {
+          await pendingSessionClearRef.current;
+        }
+        if (
+          (typeof generation === 'number' && generation !== requestGenerationRef.current) ||
+          activeWalletRef.current !== targetWallet
+        ) {
+          return DISCONNECTED_AUTH_SESSION;
+        }
+
+        const sessionRes = await fetch('/api/auth/session', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        const sessionData = await sessionRes.json().catch(() => null);
+
+        if (
+          (typeof generation === 'number' && generation !== requestGenerationRef.current) ||
+          activeWalletRef.current !== targetWallet
+        ) {
+          return DISCONNECTED_AUTH_SESSION;
+        }
+
+        const nextAuth = buildAuthSessionState({
+          connectedWallet: targetWallet,
+          walletConnected: true,
+          serverAuthenticated: Boolean(sessionRes.ok && sessionData?.authenticated),
+          serverCryptoVerified: Boolean(sessionData?.cryptoVerified),
+          serverWallet: sessionData?.wallet ?? null,
+          isAdmin: Boolean(sessionData?.entitlement?.isAdmin),
+          entitlementTier:
+            sessionData?.dashboardTier ??
+            sessionData?.entitlement?.tier ??
+            sessionData?.tier ??
+            null,
+          expiresAt: sessionData?.expiresAt ?? null,
+        });
+
+        setAuthSession(nextAuth);
+
+        if (!nextAuth.cryptoVerified) {
+          try {
+            sessionStorage.removeItem(ACCESS_STORAGE_KEY);
+          } catch {
+            // ignore
+          }
+          setOnChainBalance(0);
+          setServerTier(null);
+          setHasExpiredProStake(false);
+          setAlphas([]);
+          setAdminAlphas([]);
+          setCallers([]);
+          setPortfolio(null);
+          setNeedsSignature(true);
+          setVerificationState('CONNECTED_UNVERIFIED');
+          return nextAuth;
+        }
+
+        setNeedsSignature(false);
+        const bal = sessionData?.entitlement?.memberEligibility?.balanceTokens;
+        if (typeof bal === 'number') {
+          setOnChainBalance(bal);
+        }
+        setHasExpiredProStake(
+          Boolean(
+            sessionData?.hasExpiredProStake ??
+              sessionData?.entitlement?.proEligibility?.isExpired
+          )
+        );
+        if (nextAuth.tier === 'admin' || nextAuth.tier === 'pro') {
+          setServerTier('PRO');
+        } else if (nextAuth.tier === 'member') {
+          setServerTier('LAB_MEMBER');
+        } else {
+          setServerTier('LOCKED');
+        }
+
+        if (nextAuth.tier === 'guest') {
+          setAlphas([]);
+          setAdminAlphas([]);
+          setCallers([]);
+          setPortfolio(null);
+          setApiError(null);
+          setVerificationState('INSUFFICIENT_MEMBERSHIP');
+          return nextAuth;
+        }
+
+        setApiLoading(true);
         const res = await fetch('/api/alphas', {
-          headers,
           credentials: 'same-origin',
           cache: 'no-store',
           signal: controller.signal,
         });
         const data: AlphasResponse = await res.json();
-        if (typeof generation === 'number' && generation !== requestGenerationRef.current) return;
+        if (
+          (typeof generation === 'number' && generation !== requestGenerationRef.current) ||
+          activeWalletRef.current !== targetWallet
+        ) {
+          return DISCONNECTED_AUTH_SESSION;
+        }
 
         if (!res.ok || !data.ok) {
           if (res.status === 401) {
@@ -638,6 +724,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             } catch {
               // ignore
             }
+            const expiredAuth: AuthSessionState = {
+              walletAddress: targetWallet,
+              walletConnected: true,
+              cryptoVerified: false,
+              tier: 'guest',
+              expiresAt: null,
+            };
+            setAuthSession(expiredAuth);
+            setNeedsSignature(true);
+            setVerificationState('CONNECTED_UNVERIFIED');
+            setAlphas([]);
+            setAdminAlphas([]);
+            setCallers([]);
+            setPortfolio(null);
+            return expiredAuth;
           }
           if (typeof data.balance === 'number') {
             setOnChainBalance(data.balance);
@@ -650,41 +751,75 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const errData = data as AlphasErr;
           if (errData.error === 'ACCESS_DENIED_ZERO_BALANCE') {
             setVerificationState('INSUFFICIENT_MEMBERSHIP');
+            setAuthSession((prev) => ({ ...prev, tier: 'guest' }));
           } else {
             setVerificationState('VERIFICATION_FAILED');
           }
           setApiError(!data.ok ? errData.message || errData.error : 'ACCESS_DENIED_ZERO_BALANCE');
-        } else {
-          setOnChainBalance(data.balance);
-          if (data.tier) {
-            setServerTier(data.tier);
-          }
-          setAlphas(data.items);
-          setAdminAlphas(Array.isArray(data.adminItems) ? data.adminItems : []);
-          setCallers(data.callers ?? []);
-          setPortfolio(data.portfolio);
-          setVerifiedUsersCount(typeof data.verifiedUsersCount === 'number' ? data.verifiedUsersCount : 0);
-          setApiError(null);
-          setVerificationState('VERIFIED');
+          return nextAuth;
         }
+
+        setOnChainBalance(data.balance);
+        if (data.tier) {
+          setServerTier(data.tier);
+          setAuthSession((prev) => ({
+            ...prev,
+            tier: resolveDashboardTier({
+              isAdmin: data.isAdmin,
+              entitlementTier: data.tier,
+            }),
+          }));
+        }
+        setAlphas(data.items);
+        setAdminAlphas(Array.isArray(data.adminItems) ? data.adminItems : []);
+        setCallers(data.callers ?? []);
+        setPortfolio(data.portfolio);
+        setVerifiedUsersCount(typeof data.verifiedUsersCount === 'number' ? data.verifiedUsersCount : 0);
+        setApiError(null);
+        setVerificationState('VERIFIED');
+        return nextAuth;
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
-          if (typeof generation !== 'number' || generation === requestGenerationRef.current) {
-            setApiError((err as Error).message || 'Solana RPC network unavailable');
-            setVerificationState('VERIFICATION_FAILED');
+          if (
+            (typeof generation !== 'number' || generation === requestGenerationRef.current) &&
+            activeWalletRef.current === targetWallet
+          ) {
+            const unverifiedFallback: AuthSessionState = {
+              walletAddress: targetWallet,
+              walletConnected: true,
+              cryptoVerified: false,
+              tier: 'guest',
+              expiresAt: null,
+            };
+            setAuthSession(unverifiedFallback);
+            setNeedsSignature(true);
+            setVerificationState('CONNECTED_UNVERIFIED');
           }
         }
+        return DISCONNECTED_AUTH_SESSION;
       } finally {
-        if (typeof generation !== 'number' || generation === requestGenerationRef.current) {
+        clearTimeout(timeoutId);
+        if (
+          typeof generation !== 'number' ||
+          generation === requestGenerationRef.current
+        ) {
+          setAuthChecking(false);
           setApiLoading(false);
         }
       }
     },
-    [connected, demoPreset, isAdmin, getAccessHeaders, setOnChainBalance, setServerTier, wallet.connected, wallet.publicKey]
+    [connected, publicKeyBase58, demoPreset, isAdmin, setOnChainBalance, setServerTier, wallet.connected, wallet.publicKey]
   );
 
   useEffect(() => {
-    fetchAlphasRef.current = fetchAlphasFromBackend;
+    fetchAlphasRef.current = async (interactiveAuth = false, gen?: number) => {
+      await fetchAlphasFromBackend(interactiveAuth, gen);
+    };
+  }, [fetchAlphasFromBackend]);
+
+  const refreshAuthSession = useCallback(async (): Promise<AuthSessionState> => {
+    const gen = ++requestGenerationRef.current;
+    return await fetchAlphasFromBackend(false, gen);
   }, [fetchAlphasFromBackend]);
 
   const requestUnlockSignature = useCallback(async () => {
@@ -694,6 +829,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       demoPreset !== 'disconnected' &&
       !(wallet.connected && wallet.publicKey)
     ) {
+      setVerificationError(null);
       setNeedsSignature(false);
       setVerificationState('VERIFIED');
       const gen = ++requestGenerationRef.current;
@@ -705,11 +841,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const pubKey = wallet.publicKey || activeAdapter?.publicKey;
     if (!pubKey) {
       console.warn('[TrenchLabs] Cannot sign: no active wallet public key');
+      setVerificationError('No active wallet connected. Please connect your Solana wallet.');
       setApiError('No active wallet connected. Please connect your Solana wallet.');
       setVerificationState('CONNECTED_UNVERIFIED');
       return;
     }
     const addr = pubKey.toBase58();
+    const gen = ++requestGenerationRef.current;
 
     const activeSignMessage =
       wallet.signMessage ||
@@ -719,6 +857,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     if (!activeSignMessage) {
       console.warn('[TrenchLabs] Active wallet does not support message signing');
+      setVerificationError('Verification unavailable. Try again.');
       setApiError(
         'Connected wallet does not support message signing. Please connect with Phantom, Solflare, or Trust Wallet.'
       );
@@ -726,12 +865,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    const reqController = new AbortController();
+    const timeoutId = setTimeout(() => reqController.abort(), 15_000);
+
     try {
+      setVerificationError(null);
+      setApiError(null);
       setVerificationState('VERIFYING');
       setApiLoading(true);
       const ts = Date.now();
       const msg = `TrenchLabs Access|POST|/api/auth/session|${ts}`;
-      const sigBytes = await activeSignMessage(new TextEncoder().encode(msg));
+
+      let sigBytes: Uint8Array;
+      try {
+        sigBytes = await activeSignMessage(new TextEncoder().encode(msg));
+      } catch (signErr: unknown) {
+        if (activeWalletRef.current !== addr || requestGenerationRef.current !== gen) {
+          return;
+        }
+        const errName = (signErr as { name?: string })?.name || '';
+        const errMsg = (signErr as { message?: string })?.message || '';
+        if (
+          errName === 'WalletSignMessageError' ||
+          /user rejected|rejected|window closed|cancelled|canceled|denied/i.test(errMsg)
+        ) {
+          setVerificationError('Verification cancelled. Sign the message to verify your wallet.');
+          setVerificationState('CONNECTED_UNVERIFIED');
+          return;
+        }
+        setVerificationError('Verification unavailable. Try again.');
+        setVerificationState('VERIFICATION_FAILED');
+        return;
+      }
+
+      if (activeWalletRef.current !== addr || requestGenerationRef.current !== gen) {
+        return;
+      }
+
       const sigHex = Array.from(sigBytes)
         .map((b) => (b as number).toString(16).padStart(2, '0'))
         .join('');
@@ -743,34 +913,108 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (pendingSessionClearRef.current) {
         await pendingSessionClearRef.current;
       }
+      if (activeWalletRef.current !== addr || requestGenerationRef.current !== gen) {
+        return;
+      }
+
       const sessionRes = await fetch('/api/auth/session', {
         method: 'POST',
         headers,
         credentials: 'same-origin',
+        signal: reqController.signal,
       });
-      if (!sessionRes.ok) {
-        throw new Error('Failed to verify wallet session with server.');
+      if (activeWalletRef.current !== addr || requestGenerationRef.current !== gen) {
+        return;
       }
-      sessionStorage.setItem(
-        ACCESS_STORAGE_KEY,
-        JSON.stringify({ wallet: addr, ts, sessionAuthenticated: true })
-      );
-      setNeedsSignature(false);
-      const gen = ++requestGenerationRef.current;
-      await fetchAlphasFromBackend(true, gen);
-    } catch (err: unknown) {
-      const errMsg = (err as { message?: string })?.message || '';
-      if (/user rejected|window closed|cancelled|canceled|denied/i.test(errMsg)) {
+      if (!sessionRes.ok) {
+        setVerificationError('Verification unavailable. Try again.');
+        setVerificationState('VERIFICATION_FAILED');
+        return;
+      }
+
+      const postData = await sessionRes.json().catch(() => null);
+      if (activeWalletRef.current !== addr || requestGenerationRef.current !== gen) {
+        return;
+      }
+
+      // Refresh canonical auth state directly from GET /api/auth/session (single authoritative source)
+      const confirmRes = await fetch('/api/auth/session', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: reqController.signal,
+      });
+      if (activeWalletRef.current !== addr || requestGenerationRef.current !== gen) {
+        return;
+      }
+
+      if (!confirmRes.ok) {
+        try {
+          sessionStorage.removeItem(ACCESS_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+        setAuthSession({
+          walletAddress: addr,
+          walletConnected: true,
+          cryptoVerified: false,
+          tier: 'guest',
+          expiresAt: null,
+        });
+        setNeedsSignature(true);
+        setVerificationError('Verification unavailable. Try again.');
         setVerificationState('CONNECTED_UNVERIFIED');
         return;
       }
+
+      const confirmData = await confirmRes.json().catch(() => postData);
+      if (activeWalletRef.current !== addr || requestGenerationRef.current !== gen) {
+        return;
+      }
+
+      const confirmedAuth = buildAuthSessionState({
+        connectedWallet: addr,
+        walletConnected: true,
+        serverAuthenticated: Boolean(confirmData?.authenticated),
+        serverCryptoVerified: Boolean(confirmData?.cryptoVerified),
+        serverWallet: confirmData?.wallet ?? null,
+        isAdmin: Boolean(confirmData?.entitlement?.isAdmin),
+        entitlementTier:
+          confirmData?.dashboardTier ??
+          confirmData?.entitlement?.tier ??
+          confirmData?.tier ??
+          null,
+        expiresAt: confirmData?.expiresAt ?? null,
+      });
+
+      if (!confirmedAuth.cryptoVerified) {
+        setAuthSession(confirmedAuth);
+        setNeedsSignature(true);
+        setVerificationError('Verification unavailable. Try again.');
+        setVerificationState('CONNECTED_UNVERIFIED');
+        return;
+      }
+
+      dismissalCtx?.clearWalletDismissal(addr);
+      setVerificationError(null);
+      setAuthSession(confirmedAuth);
+      setNeedsSignature(false);
+
+      const postGen = ++requestGenerationRef.current;
+      await fetchAlphasFromBackend(true, postGen);
+    } catch (err: unknown) {
+      if (activeWalletRef.current !== addr || requestGenerationRef.current !== gen) {
+        return;
+      }
       console.warn('[TrenchLabs] Sign to unlock error:', err);
+      setVerificationError('Verification unavailable. Try again.');
       setVerificationState('VERIFICATION_FAILED');
-      setApiError(errMsg || 'Failed to sign message. Please unlock your wallet and try again.');
     } finally {
-      setApiLoading(false);
+      clearTimeout(timeoutId);
+      if (activeWalletRef.current === addr) {
+        setApiLoading(false);
+      }
     }
-  }, [wallet, demoPreset, fetchAlphasFromBackend]);
+  }, [wallet, demoPreset, fetchAlphasFromBackend, dismissalCtx]);
 
   useEffect(() => {
     const gen = ++requestGenerationRef.current;
@@ -1070,6 +1314,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setPortfolio(null);
     setVerifiedUsersCount(0);
     setApiError(null);
+    setVerificationError(null);
+    setHasExpiredProStake(false);
+    setAuthChecking(false);
+    setAuthSession(DISCONNECTED_AUTH_SESSION);
     setNeedsSignature(false);
     setVerificationState('DISCONNECTED');
     try {
@@ -1085,6 +1333,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [fetchAlphasFromBackend]);
 
   const value: AuthContextValue = {
+    authSession,
+    authChecking,
+    hasExpiredProStake,
+    verificationError,
+    clearVerificationError,
+    refreshAuthSession,
     alphas,
     adminAlphas,
     adminActionError,

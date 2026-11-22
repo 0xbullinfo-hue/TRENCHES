@@ -77,7 +77,47 @@ export function makeMockWalletContext(
 export function makeMockGenesisContext(
   overrides: Partial<GenesisContextValue> = {}
 ): GenesisContextValue {
+  const derivedConnected = Boolean(overrides.connected);
+  const derivedWallet = overrides.publicKeyBase58 ?? null;
+  const derivedVerified = Boolean(
+    derivedConnected &&
+      derivedWallet &&
+      overrides.needsSignature === false &&
+      (overrides.verificationState === 'VERIFIED' ||
+        overrides.verificationState === 'INSUFFICIENT_MEMBERSHIP')
+  );
+  const defaultAuthSession: GenesisContextValue['authSession'] =
+    derivedConnected && derivedWallet
+      ? {
+          walletAddress: derivedWallet,
+          walletConnected: true,
+          cryptoVerified: derivedVerified,
+          tier: derivedVerified
+            ? overrides.isAdmin
+              ? 'admin'
+              : overrides.tier?.id === 'PRO'
+              ? 'pro'
+              : overrides.tier?.id === 'LAB_MEMBER'
+              ? 'member'
+              : 'guest'
+            : 'guest',
+          expiresAt: null,
+        }
+      : {
+          walletAddress: null,
+          walletConnected: false,
+          cryptoVerified: false,
+          tier: 'guest',
+          expiresAt: null,
+        };
+
   return {
+    authSession: overrides.authSession ?? defaultAuthSession,
+    authChecking: false,
+    hasExpiredProStake: false,
+    verificationError: null,
+    clearVerificationError: () => undefined,
+    refreshAuthSession: async () => overrides.authSession ?? defaultAuthSession,
     connected: false,
     publicKeyBase58: null,
     shortAddress: '',

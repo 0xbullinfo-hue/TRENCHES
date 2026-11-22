@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react';
 import { WalletModalProvider } from '@solana/wallet-adapter-react-ui';
 import { PhantomWalletAdapter } from '@solana/wallet-adapter-phantom';
@@ -10,11 +10,15 @@ import { MAINTENANCE_CONFIG, SOLANA_RPC } from '@/lib/config';
 import { MaintenanceScreen } from '@/components/MaintenanceScreen';
 import { GenesisProvider } from '@/context/GenesisContext';
 import { useWalletGuard } from '@/hooks/useWalletGuard';
+import { cleanupLegacyVerificationStorage } from '@/lib/auth/legacyCleanup';
 
 import '@solana/wallet-adapter-react-ui/styles.css';
 
 function WalletGuardBootstrap() {
   useWalletGuard();
+  useEffect(() => {
+    cleanupLegacyVerificationStorage();
+  }, []);
   return null;
 }
 

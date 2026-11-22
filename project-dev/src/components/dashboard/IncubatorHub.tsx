@@ -14,8 +14,13 @@ import {
   type UserMembershipTier,
   type RestrictedCategory,
 } from './MembershipRestrictionScreen';
-import { useGenesisBalance } from '@/context/GenesisContext';
+import { useGenesisBalance, useOptionalVerificationDismissal } from '@/context/GenesisContext';
 import { canFetchSessionEndpoints } from '@/lib/auth/sessionGate';
+import { consumeVerificationReturnTo } from '@/lib/auth/returnNavigation';
+import {
+  hasMembershipForReturnTarget,
+  initiateVerifiedNavigationOrRedirect,
+} from '@/lib/auth/verificationRouting';
 import { GENESIS_MINT } from '@/lib/config';
 import { TokenArtwork } from './TokenArtwork';
 import { AlphaCallCard } from './AlphaCallCard';
@@ -50,8 +55,6 @@ import {
   Check,
   Copy,
   ExternalLink,
-  KeyRound,
-  Lock,
   Pin,
   RefreshCw,
   ShieldAlert,
@@ -67,14 +70,20 @@ const DASHBOARD_TABS: DashboardTab[] = [
   'SOCIAL',
   'MAX_ALPHA',
   'STAKE',
+  'SUBMIT_ALPHA',
   'ADMIN',
 ];
 
 /** Reads `?tab=` from the current URL. Missing/unknown/legacy Watchlist values resolve to Overview. */
 const readTabFromUrl = (): DashboardTab => {
   if (typeof window === 'undefined') return 'OVERVIEW';
-  const tabParam = new URLSearchParams(window.location.search).get('tab')?.toUpperCase();
+  const params = new URLSearchParams(window.location.search);
+  const tabParam = params.get('tab')?.toUpperCase();
   if (tabParam === 'WATCHLIST') return 'OVERVIEW';
+  if (tabParam === 'RAIDS') return 'SOCIAL';
+  if (tabParam === 'ALPHA_FEED') {
+    return params.get('feed')?.toUpperCase() === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA';
+  }
   return DASHBOARD_TABS.includes(tabParam as DashboardTab) ? (tabParam as DashboardTab) : 'OVERVIEW';
 };
 
@@ -84,6 +93,7 @@ const WORKSPACE_TITLES: Record<DashboardTab, { title: string; subtitle: string }
   MAX_ALPHA: { title: 'Max Alpha', subtitle: 'High-conviction Pro setups restricted to StakePoint & Pro members' },
   SOCIAL: { title: 'Raid', subtitle: 'Community X reward campaigns and proof submissions' },
   STAKE: { title: 'Stake $H42', subtitle: 'StakePoint 90-day staking, transaction verification and Pro access' },
+  SUBMIT_ALPHA: { title: 'Submit Alpha', subtitle: 'Pro community trade submissions and editorial review queue' },
   ADMIN: { title: 'Admin Desk', subtitle: 'Centralized content publishing, drafts, archive and Raid management' },
 };
 
@@ -94,7 +104,11 @@ const FILTER_PLACEHOLDERS: Record<FilterableWorkspace, string> = {
 
 export const IncubatorHub: React.FC = () => {
   const navCtx = useDashboardNavigation();
+  const dismissal = useOptionalVerificationDismissal();
   const {
+    authSession,
+    authChecking,
+    verificationError,
     connected,
     connectWallet,
     isUnlocked,
@@ -132,6 +146,7 @@ export const IncubatorHub: React.FC = () => {
   } = useGenesisBalance();
 
   const [fallbackTab, setFallbackTab] = useState<DashboardTab>('OVERVIEW');
+  const [selectedRaidId, setSelectedRaidId] = useState<string | null>(null);
   const currentTab: DashboardTab = navCtx ? navCtx.activeWorkspace : fallbackTab;
 
   // Strictly isolated per-workspace filter states (Section 10)
@@ -159,8 +174,19 @@ export const IncubatorHub: React.FC = () => {
     }));
   }, []);
 
-  const handleSelectTab = useCallback(
-    (tab: DashboardTab) => {
+  const navigateToTab = useCallback(
+    (tab: DashboardTab, options?: { raidId?: string | null }) => {
+      if (typeof window !== 'undefined' && options?.raidId !== undefined) {
+        const url = new URL(window.location.href);
+        if (options.raidId) {
+          url.searchParams.set('raidId', options.raidId);
+        } else {
+          url.searchParams.delete('raidId');
+        }
+        window.history.replaceState(window.history.state, '', url.toString());
+        setSelectedRaidId(options.raidId);
+      }
+
       if (navCtx) {
         navCtx.selectWorkspace(tab);
         return;
@@ -176,6 +202,89 @@ export const IncubatorHub: React.FC = () => {
       }
     },
     [navCtx]
+  );
+
+  const isLiveSessionMode = !demoEnabled || demoPreset === 'live';
+
+  const currentMembershipTier: UserMembershipTier = useMemo(() => {
+    if (!connected) return 'FREE';
+    if (isAdmin || tier.id === 'PRO') return 'PRO';
+    if (tier.id === 'LAB_MEMBER') return 'MEMBER';
+    return 'FREE';
+  }, [connected, isAdmin, tier.id]);
+
+  const isWalletVerified = canFetchSessionEndpoints(
+    {
+      connected,
+      publicKeyBase58,
+      needsSignature,
+      verificationState,
+      demoEnabled,
+      demoPreset,
+      authSession,
+    },
+    false
+  );
+
+  const handleSelectTab = useCallback(
+    (tab: DashboardTab) => {
+      if (
+        isLiveSessionMode &&
+        connected &&
+        publicKeyBase58 &&
+        !isWalletVerified &&
+        !authChecking
+      ) {
+        const entitlement = {
+          isMember: currentMembershipTier === 'MEMBER' || currentMembershipTier === 'PRO',
+          isPro: currentMembershipTier === 'PRO',
+          isAdmin: Boolean(isAdmin),
+        };
+        if (tab === 'STAKE') {
+          initiateVerifiedNavigationOrRedirect({
+            target: { workspace: 'STAKE' },
+            authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
+            entitlement,
+            clearDismissal: dismissal?.clearWalletDismissal,
+            navigateToOverview: () => navigateToTab('OVERVIEW'),
+          });
+          return;
+        }
+        if (
+          (tab === 'ALPHA' && hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: 'ALPHA' }, entitlement)) ||
+          (tab === 'MAX_ALPHA' && hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: 'MAX_ALPHA' }, entitlement)) ||
+          (tab === 'SUBMIT_ALPHA' && hasMembershipForReturnTarget({ workspace: 'SUBMIT_ALPHA' }, entitlement))
+        ) {
+          const target =
+            tab === 'ALPHA'
+              ? ({ workspace: 'ALPHA_FEED', feed: 'ALPHA' } as const)
+              : tab === 'MAX_ALPHA'
+              ? ({ workspace: 'ALPHA_FEED', feed: 'MAX_ALPHA' } as const)
+              : ({ workspace: 'SUBMIT_ALPHA' } as const);
+          initiateVerifiedNavigationOrRedirect({
+            target,
+            authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
+            entitlement,
+            clearDismissal: dismissal?.clearWalletDismissal,
+            navigateToOverview: () => navigateToTab('OVERVIEW'),
+          });
+          return;
+        }
+      }
+      navigateToTab(tab);
+    },
+    [
+      authChecking,
+      authSession,
+      connected,
+      currentMembershipTier,
+      dismissal,
+      isAdmin,
+      isLiveSessionMode,
+      isWalletVerified,
+      navigateToTab,
+      publicKeyBase58,
+    ]
   );
 
   // Sync fallback URL state when running standalone without DashboardLayout
@@ -313,17 +422,132 @@ export const IncubatorHub: React.FC = () => {
     }
   };
 
-  const isWalletVerified = canFetchSessionEndpoints(
-    {
-      connected,
-      publicKeyBase58,
-      needsSignature,
-      verificationState,
-      demoEnabled,
-      demoPreset,
-    },
-    false
-  );
+  // Page-entry guard: connected-but-unverified users landing directly on ?tab=STAKE (or entitled gated tabs)
+  // are redirected to Overview before Stake mounts, preserving their approved return destination (Amendment 04 §§2, 6, 10.2).
+  useEffect(() => {
+    if (!isLiveSessionMode || authChecking || !connected || !publicKeyBase58 || isWalletVerified) {
+      return;
+    }
+
+    const entitlement = {
+      isMember: currentMembershipTier === 'MEMBER' || currentMembershipTier === 'PRO',
+      isPro: currentMembershipTier === 'PRO',
+      isAdmin: Boolean(isAdmin),
+    };
+
+    let active = true;
+
+    if (currentTab === 'STAKE') {
+      queueMicrotask(() => {
+        if (!active) return;
+        initiateVerifiedNavigationOrRedirect({
+          target: { workspace: 'STAKE' },
+          authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
+          entitlement,
+          clearDismissal: dismissal?.clearWalletDismissal,
+          navigateToOverview: () => navigateToTab('OVERVIEW'),
+        });
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    if (
+      (currentTab === 'ALPHA' && hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: 'ALPHA' }, entitlement)) ||
+      (currentTab === 'MAX_ALPHA' && hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: 'MAX_ALPHA' }, entitlement)) ||
+      (currentTab === 'SUBMIT_ALPHA' && hasMembershipForReturnTarget({ workspace: 'SUBMIT_ALPHA' }, entitlement))
+    ) {
+      const target =
+        currentTab === 'ALPHA'
+          ? ({ workspace: 'ALPHA_FEED', feed: 'ALPHA' } as const)
+          : currentTab === 'MAX_ALPHA'
+          ? ({ workspace: 'ALPHA_FEED', feed: 'MAX_ALPHA' } as const)
+          : ({ workspace: 'SUBMIT_ALPHA' } as const);
+      queueMicrotask(() => {
+        if (!active) return;
+        initiateVerifiedNavigationOrRedirect({
+          target,
+          authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
+          entitlement,
+          clearDismissal: dismissal?.clearWalletDismissal,
+          navigateToOverview: () => navigateToTab('OVERVIEW'),
+        });
+      });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [
+    authChecking,
+    authSession,
+    connected,
+    currentMembershipTier,
+    currentTab,
+    dismissal,
+    isAdmin,
+    isLiveSessionMode,
+    isWalletVerified,
+    navigateToTab,
+    publicKeyBase58,
+  ]);
+
+  // Automatic return after server-confirmed verification (consumed once, never auto-executes actions; Amendment 04 §2.3)
+  useEffect(() => {
+    if (
+      !isLiveSessionMode ||
+      authChecking ||
+      !authSession.walletConnected ||
+      !authSession.cryptoVerified ||
+      !authSession.walletAddress
+    ) {
+      return;
+    }
+
+    const returnRecord = consumeVerificationReturnTo(authSession.walletAddress, authSession);
+    if (!returnRecord) return;
+
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      switch (returnRecord.workspace) {
+        case 'STAKE':
+          navigateToTab('STAKE');
+          break;
+        case 'RAIDS':
+          navigateToTab('SOCIAL', { raidId: returnRecord.raidId ?? null });
+          break;
+        case 'ALPHA_FEED':
+          navigateToTab(returnRecord.feed === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA');
+          break;
+        case 'SUBMIT_ALPHA':
+          navigateToTab('SUBMIT_ALPHA');
+          break;
+        default:
+          break;
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [authChecking, authSession, isLiveSessionMode, navigateToTab]);
+
+  // Sync raidId highlight/scroll when landing on SOCIAL with ?raidId=
+  useEffect(() => {
+    if (currentTab !== 'SOCIAL' || typeof window === 'undefined') return;
+    const paramRaidId = new URLSearchParams(window.location.search).get('raidId');
+    const targetRaidId = selectedRaidId || paramRaidId;
+    if (!targetRaidId) return;
+    const timer = setTimeout(() => {
+      const el =
+        document.querySelector(`[data-raid-id="${targetRaidId}"]`) ||
+        document.querySelector(`[data-testid="campaign-card-${targetRaidId}"]`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [currentTab, selectedRaidId, campaigns.length]);
 
   // Legacy ?tab=WATCHLIST links redirect cleanly onto Overview and focus My Pinned Posts
   useEffect(() => {
@@ -441,13 +665,6 @@ export const IncubatorHub: React.FC = () => {
     };
   }, [currentTab, connected, publicKeyBase58, isWalletVerified]);
 
-  const currentMembershipTier: UserMembershipTier = useMemo(() => {
-    if (!connected) return 'FREE';
-    if (isAdmin || tier.id === 'PRO') return 'PRO';
-    if (tier.id === 'LAB_MEMBER') return 'MEMBER';
-    return 'FREE';
-  }, [connected, isAdmin, tier.id]);
-
   const isProOrAdmin = currentMembershipTier === 'PRO';
 
   const isCurrentTabAuthorized = useMemo(() => {
@@ -459,6 +676,7 @@ export const IncubatorHub: React.FC = () => {
       case 'ALPHA':
         return currentMembershipTier === 'MEMBER' || currentMembershipTier === 'PRO';
       case 'MAX_ALPHA':
+      case 'SUBMIT_ALPHA':
         return currentMembershipTier === 'PRO';
       case 'ADMIN':
         return Boolean(isAdmin);
@@ -690,49 +908,6 @@ export const IncubatorHub: React.FC = () => {
         </div>
       )}
 
-      {/* WALLET SIGNATURE / VERIFICATION BANNER (Rendered inside Overview Alerts when on Overview) */}
-      {currentTab !== 'OVERVIEW' &&
-        connected &&
-        (needsSignature ||
-          verificationState === 'CONNECTED_UNVERIFIED' ||
-          verificationState === 'VERIFICATION_FAILED') && (
-          <div className="rounded-xl bg-surface border-2 border-brand p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-none">
-            <div className="flex items-start sm:items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-surface-card border border-brand flex items-center justify-center text-brand shrink-0">
-                <KeyRound className="w-5 h-5" />
-              </div>
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-sans text-xs font-black uppercase text-brand tracking-wide">
-                    CRYPTOGRAPHIC VERIFICATION REQUIRED
-                  </span>
-                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-brand/15 text-brand border border-brand/30 font-bold">
-                    {verificationState === 'VERIFICATION_FAILED' ? 'SIGNATURE FAILED' : 'ACTION REQUIRED'}
-                  </span>
-                </div>
-                <p className="font-sans text-xs text-muted leading-relaxed">
-                  Sign a one-time message in your wallet to verify ownership of <strong className="text-white tnum">{shortAddress}</strong> and unlock your membership access &amp; trade calls. No transaction fee.
-                </p>
-                {apiError && verificationState === 'VERIFICATION_FAILED' && (
-                  <p role="alert" className="font-mono text-xs text-danger font-semibold">{apiError}</p>
-                )}
-              </div>
-            </div>
-            <Button
-              type="button"
-              variant="primary"
-              size="lg"
-              onClick={() => requestUnlockSignature()}
-              disabled={apiLoading || verificationState === 'VERIFYING'}
-              loading={apiLoading || verificationState === 'VERIFYING'}
-              className="min-h-[44px] px-6 text-xs font-black uppercase shrink-0"
-            >
-              <KeyRound className="w-4 h-4 mr-2" />
-              <span>VERIFY WALLET</span>
-            </Button>
-          </div>
-        )}
-
       {/* CONSISTENT LAB ANALYSIS DESTINATION HEADER */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border-default">
         <div>
@@ -783,12 +958,20 @@ export const IncubatorHub: React.FC = () => {
           raidsCount={activeRaidsCount}
           isUnlocked={isUnlocked}
           isAdmin={isAdmin}
-          isVerified={isWalletVerified}
-          needsVerification={
-            needsSignature ||
-            verificationState === 'CONNECTED_UNVERIFIED' ||
-            verificationState === 'VERIFICATION_FAILED'
+          isVerified={
+            isLiveSessionMode
+              ? authSession.walletConnected && authSession.cryptoVerified
+              : isWalletVerified
           }
+          needsVerification={
+            isLiveSessionMode
+              ? authSession.walletConnected && !authSession.cryptoVerified
+              : needsSignature ||
+                verificationState === 'CONNECTED_UNVERIFIED' ||
+                verificationState === 'VERIFICATION_FAILED'
+          }
+          isVerifying={apiLoading || verificationState === 'VERIFYING'}
+          verificationError={verificationError}
           favorites={favorites}
           alphas={alphas}
           campaigns={campaigns}
@@ -957,144 +1140,114 @@ export const IncubatorHub: React.FC = () => {
             className="min-h-[480px] focus:outline-none"
           >
             {currentTab === 'STAKE' ? (
-              <div data-testid="stake-workspace" className="space-y-6">
-                {(!isWalletVerified || stakeRequiresAuth) && (
-                  <div className="rounded-xl bg-surface border border-brand/50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <KeyRound className="w-4 h-4 text-brand shrink-0" />
-                        <span className="font-sans text-xs font-black uppercase text-brand tracking-wide">
-                          Verify Wallet to Load &amp; Confirm Stakes
-                        </span>
-                      </div>
-                      <p className="font-sans text-xs text-muted leading-relaxed">
-                        Sign a one-time verification message in <strong className="text-white tnum">{shortAddress}</strong> to load your on-chain stake status and confirm StakePoint transactions. No gas fee.
-                      </p>
+              isLiveSessionMode && connected && (authChecking || !isWalletVerified) ? (
+                <div data-testid="stake-premount-guard" className="py-2">
+                  <StakeFormSkeleton />
+                </div>
+              ) : (
+                <div data-testid="stake-workspace" className="space-y-6">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <div className="lg:col-span-5 space-y-4">
+                      <Suspense fallback={<TrustStripSkeleton />}>
+                        <TrustStrip metrics={trustMetrics} />
+                      </Suspense>
+                      <Suspense fallback={<NextStepCardSkeleton />}>
+                        {(() => {
+                          const resolvedTier =
+                            tier.id === 'PRO' || isAdmin
+                              ? 'pro'
+                              : tier.id === 'LAB_MEMBER'
+                                ? 'member'
+                                : 'free';
+                          const stakeState = resolveUserState({
+                            connected,
+                            needsSignature,
+                            hasActiveSession: isWalletVerified,
+                            tier: resolvedTier,
+                            telegramConnected: resolvedTier === 'pro' || resolvedTier === 'member',
+                            stakeUsd: stakeStatusData?.stake?.amount_usd ?? 0,
+                          });
+                          const meta = stateMeta[stakeState];
+                          if (stakeState === 'pro_active') return null;
+                          return (
+                            <NextStepCard
+                              state={stakeState}
+                              meta={meta}
+                              onAction={(actKey) => {
+                                if (actKey === 'connect') connectWallet();
+                                else if (actKey === 'sign') navigateToTab('OVERVIEW');
+                                else if (actKey === 'retry') void refreshAll();
+                              }}
+                            />
+                          );
+                        })()}
+                      </Suspense>
+                      <ErrorBoundary panelName="StakePoint Pool Card">
+                        <DashboardStakingCard showTelegram={false} />
+                      </ErrorBoundary>
                     </div>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="md"
-                      onClick={() => requestUnlockSignature()}
-                      disabled={apiLoading || verificationState === 'VERIFYING'}
-                      loading={apiLoading || verificationState === 'VERIFYING'}
-                      className="min-h-[44px] px-5 text-xs font-black uppercase shrink-0"
-                    >
-                      <KeyRound className="w-4 h-4 mr-1.5" />
-                      <span>VERIFY WALLET</span>
-                    </Button>
-                  </div>
-                )}
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  <div className="lg:col-span-5 space-y-4">
-                    <Suspense fallback={<TrustStripSkeleton />}>
-                      <TrustStrip metrics={trustMetrics} />
-                    </Suspense>
-                    <Suspense fallback={<NextStepCardSkeleton />}>
-                      {(() => {
-                        const resolvedTier =
-                          tier.id === 'PRO' || isAdmin
-                            ? 'pro'
-                            : tier.id === 'LAB_MEMBER'
-                              ? 'member'
-                              : 'free';
-                        const stakeState = resolveUserState({
-                          connected,
-                          needsSignature,
-                          hasActiveSession: isWalletVerified,
-                          tier: resolvedTier,
-                          telegramConnected: resolvedTier === 'pro' || resolvedTier === 'member',
-                          stakeUsd: stakeStatusData?.stake?.amount_usd ?? 0,
-                        });
-                        const meta = stateMeta[stakeState];
-                        if (stakeState === 'pro_active') return null;
-                        return (
-                          <NextStepCard
-                            state={stakeState}
-                            meta={meta}
-                            onAction={(actKey) => {
-                              if (actKey === 'connect') connectWallet();
-                              else if (actKey === 'sign') void requestUnlockSignature();
-                              else if (actKey === 'retry') void refreshAll();
-                            }}
-                          />
-                        );
-                      })()}
-                    </Suspense>
-                    <ErrorBoundary panelName="StakePoint Pool Card">
-                      <DashboardStakingCard showTelegram={false} />
-                    </ErrorBoundary>
-                  </div>
-
-                  <div className="lg:col-span-7">
-                    {stakeStatusLoading ? (
-                      <StakeFormSkeleton />
-                    ) : stakeStatusError ? (
-                      <div role="alert" className="rounded-xl bg-danger/10 border border-danger/40 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5 text-danger text-xs font-semibold">
-                          <AlertTriangle className="w-4 h-4 shrink-0" />
-                          <span>{stakeStatusError}</span>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={fetchStakeStatus}
-                          className="font-mono text-xs font-bold shrink-0"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-                          Retry
-                        </Button>
-                      </div>
-                    ) : stakeStatusData ? (
-                      <div className="rounded-xl bg-surface border border-border-default p-5 sm:p-6 space-y-4">
-                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-border-default">
-                          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted">
-                            Verify &amp; Confirm StakePoint Transaction
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={fetchStakeStatus}
-                              className="h-8 px-2.5 text-xs font-mono text-muted hover:text-white"
-                            >
-                              <RefreshCw className="w-3.5 h-3.5 mr-1" />
-                              Refresh
-                            </Button>
-                            <Link
-                              href="/dashboard/stake"
-                              className="inline-flex items-center gap-1 text-xs font-mono font-bold text-brand hover:underline rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
-                            >
-                              <span>Full view</span>
-                              <ArrowUpRight className="w-3.5 h-3.5" />
-                            </Link>
+                    <div className="lg:col-span-7">
+                      {stakeStatusLoading ? (
+                        <StakeFormSkeleton />
+                      ) : stakeStatusError ? (
+                        <div role="alert" className="rounded-xl bg-danger/10 border border-danger/40 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5 text-danger text-xs font-semibold">
+                            <AlertTriangle className="w-4 h-4 shrink-0" />
+                            <span>{stakeStatusError}</span>
                           </div>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={fetchStakeStatus}
+                            className="font-mono text-xs font-bold shrink-0"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                            Retry
+                          </Button>
                         </div>
-                        <ErrorBoundary panelName="Stake Verification">
-                          <StakeClientView
-                            key={`${stakeStatusData.wallet}-${stakeStatusData.stake.amount_raw}-${stakeStatusData.stake.status}`}
-                            initialData={stakeStatusData}
-                            embedded
-                          />
-                        </ErrorBoundary>
-                      </div>
-                    ) : (
-                      <div className="rounded-xl bg-surface border border-border-default p-6 space-y-3 text-center">
-                        <Lock className="w-6 h-6 text-brand mx-auto" />
-                        <h3 className="font-sans text-base font-extrabold text-white uppercase tracking-tight">
-                          Wallet Signature Required for Stake Confirmation
-                        </h3>
-                        <p className="font-sans text-xs text-muted max-w-md mx-auto leading-relaxed">
-                          Staking position status and StakePoint transaction verification are tied to your signed wallet session. Verify wallet ownership above to proceed.
-                        </p>
-                      </div>
-                    )}
+                      ) : stakeStatusData ? (
+                        <div className="rounded-xl bg-surface border border-border-default p-5 sm:p-6 space-y-4">
+                          <div className="flex items-center justify-between gap-2 pb-3 border-b border-border-default">
+                            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted">
+                              Verify &amp; Confirm StakePoint Transaction
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={fetchStakeStatus}
+                                className="h-8 px-2.5 text-xs font-mono text-muted hover:text-white"
+                              >
+                                <RefreshCw className="w-3.5 h-3.5 mr-1" />
+                                Refresh
+                              </Button>
+                              <Link
+                                href="/dashboard/stake"
+                                className="inline-flex items-center gap-1 text-xs font-mono font-bold text-brand hover:underline rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                              >
+                                <span>Full view</span>
+                                <ArrowUpRight className="w-3.5 h-3.5" />
+                              </Link>
+                            </div>
+                          </div>
+                          <ErrorBoundary panelName="Stake Verification">
+                            <StakeClientView
+                              key={`${stakeStatusData.wallet}-${stakeStatusData.stake.amount_raw}-${stakeStatusData.stake.status}`}
+                              initialData={stakeStatusData}
+                              embedded
+                            />
+                          </ErrorBoundary>
+                        </div>
+                      ) : stakeRequiresAuth ? (
+                        <StakeFormSkeleton />
+                      ) : null}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )
             ) : currentTab === 'SOCIAL' ? (
               <div className="space-y-4">
                 <ErrorBoundary panelName="Raid Campaigns">
@@ -1113,8 +1266,6 @@ export const IncubatorHub: React.FC = () => {
               <MembershipRestrictionScreen
                 category={currentTab as RestrictedCategory}
                 userTier={currentMembershipTier}
-                needsVerification={needsSignature || verificationState === 'CONNECTED_UNVERIFIED' || verificationState === 'VERIFICATION_FAILED'}
-                onVerifyClick={requestUnlockSignature}
                 onUpgradeClick={() => {
                   if (!connected) {
                     connectWallet();
@@ -1123,6 +1274,18 @@ export const IncubatorHub: React.FC = () => {
                   }
                 }}
               />
+            ) : currentTab === 'SUBMIT_ALPHA' ? (
+              <div
+                data-testid="submit-alpha-workspace"
+                className="rounded-xl bg-surface border border-border-default p-6 space-y-3"
+              >
+                <div className="font-mono text-xs font-bold uppercase tracking-wider text-brand">
+                  PRO Community Alpha Submission
+                </div>
+                <p className="font-sans text-sm text-muted max-w-2xl">
+                  Your verified PRO session is active. Community Alpha call submission controls are available here without leaving your workspace.
+                </p>
+              </div>
             ) : (
               <ErrorBoundary
                 panelName={currentTab === 'MAX_ALPHA' ? 'Max Alpha Feed' : 'Alpha Calls Feed'}

@@ -74,16 +74,24 @@ export function DashboardSidebar({
 
   // Use IncubatorHub-published counts/locks when present; fall back to GenesisContext on /dashboard/stake.
   const derivedFallbackState = useMemo<SidebarItemStateMap>(() => {
+    const auth = genesis?.authSession;
+    const isVerifiedLive = auth ? auth.walletConnected && auth.cryptoVerified : Boolean(genesis?.connected);
     const connected = Boolean(genesis?.connected);
-    const isAdmin = Boolean(genesis?.isAdmin);
+    const isAdmin = Boolean(genesis?.isAdmin) && (auth ? auth.cryptoVerified : true);
     const tierId = genesis?.tier?.id;
-    const isPro = connected && (isAdmin || tierId === 'PRO');
-    const isMember = connected && (isPro || tierId === 'LAB_MEMBER');
+    const isPro =
+      (auth && auth.walletConnected
+        ? isVerifiedLive && (auth.tier === 'admin' || auth.tier === 'pro')
+        : connected && (isAdmin || tierId === 'PRO')) || isAdmin;
+    const isMember =
+      auth && auth.walletConnected
+        ? isVerifiedLive && (isPro || auth.tier === 'member')
+        : connected && (isPro || tierId === 'LAB_MEMBER');
     return {
       ALPHA: { locked: !isMember },
       MAX_ALPHA: { locked: !isPro },
     };
-  }, [genesis?.connected, genesis?.isAdmin, genesis?.tier?.id]);
+  }, [genesis?.authSession, genesis?.connected, genesis?.isAdmin, genesis?.tier?.id]);
 
   const itemState = useMemo<SidebarItemStateMap>(
     () => itemStateProp ?? (navCtx && Object.keys(navCtx.itemState).length > 0 ? navCtx.itemState : derivedFallbackState),

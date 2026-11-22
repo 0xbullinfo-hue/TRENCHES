@@ -8,7 +8,14 @@ import { usePathname, useRouter } from 'next/navigation';
  * Note: 'SOCIAL' maps to the Raid workspace so existing `?tab=SOCIAL` links keep working.
  * 'ADMIN' is restricted exclusively to authorized administrator wallets.
  */
-export type DashboardWorkspace = 'OVERVIEW' | 'ALPHA' | 'MAX_ALPHA' | 'SOCIAL' | 'STAKE' | 'ADMIN';
+export type DashboardWorkspace =
+  | 'OVERVIEW'
+  | 'ALPHA'
+  | 'MAX_ALPHA'
+  | 'SOCIAL'
+  | 'STAKE'
+  | 'SUBMIT_ALPHA'
+  | 'ADMIN';
 
 export interface SidebarItemState {
   count?: number;
@@ -23,13 +30,19 @@ export const DASHBOARD_WORKSPACES: DashboardWorkspace[] = [
   'MAX_ALPHA',
   'SOCIAL',
   'STAKE',
+  'SUBMIT_ALPHA',
   'ADMIN',
 ];
 
 export const readWorkspaceFromSearch = (search: string): DashboardWorkspace => {
-  const tabParam = new URLSearchParams(search).get('tab')?.toUpperCase();
+  const params = new URLSearchParams(search);
+  const tabParam = params.get('tab')?.toUpperCase();
   // Legacy ?tab=WATCHLIST gracefully resolves to Overview where My Pinned Posts lives
   if (tabParam === 'WATCHLIST') return 'OVERVIEW';
+  if (tabParam === 'RAIDS') return 'SOCIAL';
+  if (tabParam === 'ALPHA_FEED') {
+    return params.get('feed')?.toUpperCase() === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA';
+  }
   return DASHBOARD_WORKSPACES.includes(tabParam as DashboardWorkspace)
     ? (tabParam as DashboardWorkspace)
     : 'OVERVIEW';
