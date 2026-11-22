@@ -26,6 +26,9 @@ const {
   makeMockWalletContext,
 } = await import('./helpers/campaign_card_harness.tsx');
 const { GenesisContext } = await import('../../src/context/GenesisContext.tsx');
+const { resolveDemoEnabled, WalletProvider, useWalletState } = await import(
+  '../../src/context/WalletContext.tsx'
+);
 const { VerificationDismissalProvider, useVerificationDismissal } = await import(
   '../../src/context/VerificationDismissalContext.tsx'
 );
@@ -663,4 +666,335 @@ test('Phase 4 [8/8]: Migrated Stake source files exclude legacy surface/brand to
   const hubSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/IncubatorHub.tsx'), 'utf8');
   assert.equal(hubSrc.includes('DashboardStakingCard'), false, 'IncubatorHub must remove DashboardStakingCard per D9');
   assert.equal(hubSrc.includes('<TrustStrip'), false, 'IncubatorHub must remove duplicate TrustStrip from Stake per D9');
+});
+
+test('Phase 4 [9/9]: Demo-fixture isolation — live 401/500 and demoEnabled=false never fall back to demo stake fixture; non-live dev preset uses zeroed unconfigured fixture only when explicitly enabled', async () => {
+  dom.window.history.replaceState({}, '', 'http://localhost:3008/dashboard?tab=STAKE');
+  let stakeStatusCalls = 0;
+  let stakeStatusResponse = {
+    ok: false,
+    status: 401,
+    json: async () => ({ ok: false, error: 'unauthorized', message: 'Authentication required.' }),
+  };
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('/api/stake/status')) {
+      stakeStatusCalls += 1;
+      return stakeStatusResponse;
+    }
+    if (u.includes('/api/campaigns')) {
+      return { ok: true, status: 200, json: async () => ({ ok: true, campaigns: [] }) };
+    }
+    if (u.includes('/api/stakepoint/pools')) {
+      return { ok: true, status: 200, json: async () => ({ configured: false, pools: [] }) };
+    }
+    return { ok: false, status: 401, json: async () => ({ authenticated: false }) };
+  };
+
+  const makeHub = (genesisOverrides) =>
+    React.createElement(
+      SolanaWalletContext.Provider,
+      {
+        value: makeMockWalletContext({
+          connected: Boolean(genesisOverrides.connected),
+          publicKey: genesisOverrides.publicKeyBase58
+            ? makeMockPublicKey(genesisOverrides.publicKeyBase58)
+            : null,
+        }),
+      },
+      React.createElement(
+        VerificationDismissalProvider,
+        null,
+        React.createElement(
+          GenesisContext.Provider,
+          { value: makeMockGenesisContext(genesisOverrides) },
+          React.createElement(IncubatorHub)
+        )
+      )
+    );
+
+  // 1. Live verified session receiving HTTP 401 from /api/stake/status MUST fail closed (never fall back to demo fixture)
+  const view = await mountNode(
+    makeHub({
+      connected: true,
+      publicKeyBase58: WALLET_A,
+      needsSignature: false,
+      verificationState: 'VERIFIED',
+      demoEnabled: true,
+      demoPreset: 'live',
+      authSession: {
+        walletAddress: WALLET_A,
+        walletConnected: true,
+        cryptoVerified: true,
+        tier: 'member',
+        membershipTier: 'member',
+        isAdmin: false,
+        tierExpiresAt: null,
+        telegramConnected: false,
+        onboardingComplete: false,
+        expiresAt: '2030-01-01T00:00:00.000Z',
+      },
+    })
+  );
+
+  try {
+    await view.flush(50);
+    assert.equal(stakeStatusCalls, 1, 'Live verified session must query authoritative /api/stake/status');
+    assert.equal(
+      view.container.querySelector('[data-testid="stake-verified-form"]'),
+      null,
+      'Live 401 response must fail closed and never render StakeForm via demo fixture'
+    );
+    assert.equal(
+      view.container.querySelector('[data-testid="stake-pro-active-summary"]'),
+      null,
+      'Live 401 response must never synthesize PRO active summary'
+    );
+
+    // 2. Live verified session receiving HTTP 500 from /api/stake/status renders error alert, never demo fixture
+    stakeStatusResponse = {
+      ok: false,
+      status: 500,
+      json: async () => ({ ok: false, message: 'Database unavailable' }),
+    };
+    await view.update(
+      makeHub({
+        connected: true,
+        publicKeyBase58: WALLET_B,
+        needsSignature: false,
+        verificationState: 'VERIFIED',
+        demoEnabled: false,
+        demoPreset: 'live',
+        authSession: {
+          walletAddress: WALLET_B,
+          walletConnected: true,
+          cryptoVerified: true,
+          tier: 'member',
+          membershipTier: 'member',
+          isAdmin: false,
+          tierExpiresAt: null,
+          telegramConnected: false,
+          onboardingComplete: false,
+          expiresAt: '2030-01-01T00:00:00.000Z',
+        },
+      })
+    );
+    await view.flush(50);
+    assert.equal(stakeStatusCalls, 2);
+    assert.equal(
+      view.container.querySelector('[data-testid="stake-verified-form"]'),
+      null,
+      'Live 500 failure must never fall back to demo fixture'
+    );
+    assert.ok(
+      view.container.textContent.includes('Database unavailable'),
+      'Live 500 failure must surface explicit error alert'
+    );
+
+    // 3. Production / disabled demo mode (demoEnabled: false) with forged demoPreset='admin' stays in live fail-closed mode
+    await act(async () => {
+      dom.window.history.replaceState({}, '', 'http://localhost:3008/dashboard?tab=STAKE');
+      dom.window.dispatchEvent(new dom.Event('popstate'));
+    });
+    await view.update(
+      makeHub({
+        connected: true,
+        publicKeyBase58: WALLET_A,
+        needsSignature: false,
+        verificationState: 'VERIFIED',
+        demoEnabled: false,
+        demoPreset: 'admin',
+        authSession: {
+          walletAddress: WALLET_A,
+          walletConnected: true,
+          cryptoVerified: false,
+          tier: 'guest',
+          membershipTier: 'free',
+          isAdmin: false,
+          tierExpiresAt: null,
+          telegramConnected: false,
+          onboardingComplete: false,
+          expiresAt: null,
+        },
+      })
+    );
+    await view.flush(50);
+    assert.equal(
+      view.container.querySelector('[data-testid="stake-verified-form"]'),
+      null,
+      'Forged demoPreset when demoEnabled=false must never activate demo stake fixture'
+    );
+
+    // 4. Explicitly enabled non-live dev preset (demoEnabled: true, demoPreset: 'admin') renders zero-stake unconfigured fixture without querying /api/stake/status
+    const callsBeforeDemo = stakeStatusCalls;
+    await view.update(
+      makeHub({
+        connected: true,
+        publicKeyBase58: WALLET_A,
+        needsSignature: false,
+        verificationState: 'VERIFIED',
+        demoEnabled: true,
+        demoPreset: 'admin',
+        tier: { id: 'LAB_MEMBER', name: 'Member' },
+        authSession: {
+          walletAddress: WALLET_A,
+          walletConnected: true,
+          cryptoVerified: true,
+          tier: 'member',
+          membershipTier: 'member',
+          isAdmin: true,
+          tierExpiresAt: null,
+          telegramConnected: false,
+          onboardingComplete: false,
+          expiresAt: null,
+        },
+      })
+    );
+    await act(async () => {
+      dom.window.history.replaceState({}, '', 'http://localhost:3008/dashboard?tab=STAKE');
+      dom.window.dispatchEvent(new dom.Event('popstate'));
+    });
+    await view.flush(50);
+    assert.equal(
+      stakeStatusCalls,
+      callsBeforeDemo,
+      'Non-live dev demo preset must not call protected /api/stake/status endpoint'
+    );
+    const demoForm = view.container.querySelector('[data-testid="stake-verified-form"]');
+    assert.ok(demoForm, 'Explicitly enabled non-live dev preset must render StakeClientView form');
+    assert.ok(
+      view.container.textContent.includes('DEMO / PREVIEW — NOT REAL ACCOUNT DATA'),
+      'Demo sessions must visibly display DEMO / PREVIEW — NOT REAL ACCOUNT DATA'
+    );
+    assert.ok(
+      view.container.querySelector('[data-testid="demo-session-banner"]'),
+      'IncubatorHub must render top-level demo-session-banner in demo sessions'
+    );
+    assert.ok(
+      view.container.querySelector('[data-testid="stake-demo-preview-notice"]'),
+      'StakeForm must render stake-demo-preview-notice in demo sessions'
+    );
+    assert.ok(
+      view.container.textContent.includes('No active stake') &&
+        view.container.textContent.includes('$0.00'),
+      'Demo stake fixture must strictly report $0.00 and No active stake (never fake staked positions)'
+    );
+    assert.ok(
+      view.container.querySelector('[data-testid="stakepoint-not-configured"]'),
+      'Demo stake fixture must mark StakePoint unconfigured so demo mode cannot submit transactions'
+    );
+    assert.equal(
+      view.container.querySelector('#usd-amount')?.disabled,
+      true,
+      'USD amount input must be disabled in demo mode'
+    );
+    assert.equal(
+      view.container.querySelector('#tx-sig')?.disabled,
+      true,
+      'Transaction signature input must be disabled in demo mode'
+    );
+    assert.equal(
+      view.container.querySelector('[data-testid="lock-tokens-btn"]')?.disabled,
+      true,
+      'LOCK TOKENS financial mutation CTA must remain disabled in demo mode'
+    );
+  } finally {
+    await view.cleanup();
+    globalThis.fetch = origFetch;
+  }
+
+  // 5. Production guard combinations: NODE_ENV === 'production' must NEVER enable demo mode
+  assert.equal(
+    resolveDemoEnabled({ nodeEnv: 'production', hostname: 'localhost', allowDemo: 'false' }),
+    false,
+    'Production build on localhost must never enable demo mode'
+  );
+  assert.equal(
+    resolveDemoEnabled({ nodeEnv: 'production', hostname: '127.0.0.1', allowDemo: 'false' }),
+    false,
+    'Production build on 127.0.0.1 must never enable demo mode'
+  );
+  assert.equal(
+    resolveDemoEnabled({ nodeEnv: 'production', hostname: '0.0.0.0', allowDemo: 'false' }),
+    false,
+    'Production build on 0.0.0.0 must never enable demo mode'
+  );
+  assert.equal(
+    resolveDemoEnabled({ nodeEnv: 'production', hostname: 'trenchlabshq.xyz', allowDemo: 'true' }),
+    false,
+    'Production build with NEXT_PUBLIC_ALLOW_DEMO=true must never enable demo mode'
+  );
+  assert.equal(
+    resolveDemoEnabled({ nodeEnv: 'production', hostname: 'localhost', allowDemo: 'true' }),
+    false,
+    'Production build with BOTH localhost and NEXT_PUBLIC_ALLOW_DEMO=true must never enable demo mode'
+  );
+  assert.equal(
+    resolveDemoEnabled({ nodeEnv: 'development', hostname: 'localhost', allowDemo: 'false' }),
+    true,
+    'Development build on localhost enables demo mode'
+  );
+  assert.equal(
+    resolveDemoEnabled({ nodeEnv: 'development', hostname: 'preview.internal', allowDemo: 'true' }),
+    true,
+    'Development build with NEXT_PUBLIC_ALLOW_DEMO=true enables demo mode'
+  );
+  assert.equal(
+    resolveDemoEnabled({ nodeEnv: 'development', hostname: 'preview.internal', allowDemo: 'false' }),
+    false,
+    'Non-localhost development build without NEXT_PUBLIC_ALLOW_DEMO=true disables demo mode'
+  );
+
+  const walletCtxSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/context/WalletContext.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    walletCtxSrc.includes("process.env.NODE_ENV !== 'production' &&"),
+    'WalletContext DEMO_ENABLED must use && conjunction after NODE_ENV !== production guard'
+  );
+
+  // 6. Forged or stale localStorage demo preset cannot activate demo session when demo mode is disabled
+  shims.localStorage.setItem('trenchlabs_demo_preset_v1', 'admin');
+  let capturedWalletState = null;
+  function WalletProbe() {
+    capturedWalletState = useWalletState();
+    return null;
+  }
+
+  const probeView = await mountNode(
+    React.createElement(
+      SolanaWalletContext.Provider,
+      { value: makeMockWalletContext({ connected: false, publicKey: null }) },
+      React.createElement(
+        WalletProvider,
+        { demoEnabledOverride: false },
+        React.createElement(WalletProbe)
+      )
+    )
+  );
+
+  try {
+    await probeView.flush(40);
+    assert.equal(capturedWalletState.demoEnabled, false);
+    assert.equal(capturedWalletState.connected, false, 'Forged localStorage preset must not connect wallet when demoEnabled is false');
+    assert.equal(capturedWalletState.publicKeyBase58, null);
+    assert.equal(capturedWalletState.balance, 0);
+    assert.equal(capturedWalletState.demoPreset, 'disconnected');
+    assert.equal(
+      shims.localStorage.getItem('trenchlabs_demo_preset_v1'),
+      null,
+      'Stale or forged demo preset in localStorage must be cleared when demoEnabled is false'
+    );
+
+    await act(async () => {
+      capturedWalletState.setDemoPreset('admin');
+    });
+    assert.equal(capturedWalletState.connected, false, 'Calling setDemoPreset(admin) when demoEnabled is false must be a no-op');
+    assert.equal(capturedWalletState.demoPreset, 'disconnected');
+  } finally {
+    await probeView.cleanup();
+  }
 });

@@ -207,6 +207,12 @@ export const IncubatorHub: React.FC = () => {
   );
 
   const isLiveSessionMode = !demoEnabled || demoPreset === 'live';
+  const isDemoSession = Boolean(
+    !isLiveSessionMode &&
+      demoEnabled &&
+      connected &&
+      demoPreset !== 'disconnected'
+  );
 
   const isWalletVerified = canFetchSessionEndpoints(
     {
@@ -974,6 +980,18 @@ export const IncubatorHub: React.FC = () => {
       )}
 
       {/* CONSISTENT LAB ANALYSIS DESTINATION HEADER */}
+      {isDemoSession && (
+        <div
+          role="status"
+          data-testid="demo-session-banner"
+          className="rounded-xl bg-ink-850 border border-status-warning/50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-xs font-bold uppercase tracking-wider text-status-warning"
+        >
+          <span>DEMO / PREVIEW — NOT REAL ACCOUNT DATA</span>
+          <span className="text-[11px] text-tl-secondary font-normal">
+            Preset: {demoPreset.toUpperCase()} · Financial mutations disabled
+          </span>
+        </div>
+      )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-ink-700">
         <div>
           <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-tl-tertiary mb-1">

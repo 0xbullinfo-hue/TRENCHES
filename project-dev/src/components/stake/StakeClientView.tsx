@@ -54,6 +54,12 @@ export function StakeClientView({
   const { publicKey } = useWallet();
   const genesis = useContext(GenesisContext);
   const genesisTokenBalance = genesis?.balance ?? 0;
+  const isDemoMode = Boolean(
+    genesis?.demoEnabled &&
+      genesis?.demoPreset &&
+      genesis.demoPreset !== 'live' &&
+      genesis.demoPreset !== 'disconnected'
+  );
 
   const [stakeData, setStakeData] = useState<InitialStakeData>(initialData);
   const [showAdditionalForm, setShowAdditionalForm] = useState<boolean>(false);
@@ -64,7 +70,7 @@ export function StakeClientView({
   } | null>(null);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof fetch !== 'function') return;
+    if (isDemoMode || typeof window === 'undefined' || typeof fetch !== 'function') return;
     let active = true;
     const controller = new AbortController();
     fetch('/api/stakepoint/pools', { signal: controller.signal })
@@ -84,7 +90,7 @@ export function StakeClientView({
       active = false;
       controller.abort();
     };
-  }, []);
+  }, [isDemoMode]);
 
   const fetchStatus = useCallback(async () => {
     try {
@@ -179,9 +185,10 @@ export function StakeClientView({
           walletBalanceTokens={genesisTokenBalance}
           genesisPriceUsd={stakeData.thresholds?.pro?.genesis_usd_price ?? 0}
           initialAmountUsd={initialPrefill}
-          stakePointConfigured={stakePointConfigured}
+          stakePointConfigured={isDemoMode ? false : stakePointConfigured}
           stakePointPoolUrl={resolvedPoolUrl}
           currentStatusLabel={currentStatusLabel}
+          isDemoMode={isDemoMode}
           onSubmitStakeTransaction={onSubmitStakeTransaction}
           onStakeSuccess={handleStakeSuccess}
         />

@@ -26,6 +26,7 @@ export interface StakeFormProps {
   stakePointConfigured?: boolean;
   stakePointPoolUrl?: string | null;
   currentStatusLabel?: string;
+  isDemoMode?: boolean;
   onSubmitStakeTransaction?: (params: {
     amountUsd: number;
     amountRaw: string;
@@ -52,6 +53,7 @@ export function StakeForm({
   stakePointConfigured,
   stakePointPoolUrl,
   currentStatusLabel,
+  isDemoMode = false,
   onSubmitStakeTransaction,
   onStakeSuccess,
 }: StakeFormProps) {
@@ -104,6 +106,9 @@ export function StakeForm({
 
   const handleVerifyTx = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isDemoMode) {
+      return;
+    }
     // Synchronous double-click & re-entrancy guard (Amendment 04 §8.4)
     if (
       submittingLockRef.current ||
@@ -220,6 +225,15 @@ export function StakeForm({
       className="rounded-xl bg-ink-850 border border-ink-700 p-5 sm:p-6 shadow-none space-y-5"
     >
       {/* Unlock Header + Authoritative Requirement Strip (Amendment 04 §8.3) */}
+      {isDemoMode && (
+        <div
+          role="status"
+          data-testid="stake-demo-preview-notice"
+          className="rounded-lg bg-ink-800 border border-status-warning/50 px-3.5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-status-warning"
+        >
+          DEMO / PREVIEW — NOT REAL ACCOUNT DATA
+        </div>
+      )}
       <div className="space-y-3 pb-4 border-b border-ink-700">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -262,19 +276,19 @@ export function StakeForm({
             inputMode="decimal"
             value={amountStr}
             onChange={handleInputChange}
-            disabled={isBusy}
+            disabled={isBusy || isDemoMode}
             placeholder="Enter amount"
             className={`w-full min-h-[44px] h-12 pl-8 pr-20 rounded-lg bg-ink-800 border ${
               isAboveBalance
                 ? 'border-status-error focus:border-status-error text-status-error'
                 : 'border-ink-600 focus:border-mint-400 text-tl-primary'
-            } font-mono text-lg font-bold tabular-nums transition-colors tl-focus-ring disabled:opacity-60`}
+            } font-mono text-lg font-bold tabular-nums transition-colors tl-focus-ring disabled:opacity-60 disabled:cursor-not-allowed`}
           />
           <button
             type="button"
             onClick={handleMaxClick}
-            disabled={isBusy}
-            className="absolute right-2 min-h-[36px] px-3 py-1.5 rounded-md bg-ink-850 hover:bg-ink-750 border border-ink-600 hover:border-mint-500 font-mono text-[11px] font-bold text-mint-400 cursor-pointer uppercase transition-colors disabled:opacity-50 tl-focus-ring"
+            disabled={isBusy || isDemoMode}
+            className="absolute right-2 min-h-[36px] px-3 py-1.5 rounded-md bg-ink-850 hover:bg-ink-750 border border-ink-600 hover:border-mint-500 font-mono text-[11px] font-bold text-mint-400 cursor-pointer uppercase transition-colors disabled:opacity-50 disabled:cursor-not-allowed tl-focus-ring"
           >
             Max
           </button>
@@ -349,7 +363,7 @@ export function StakeForm({
           id="tx-sig"
           type="text"
           value={txSignature}
-          disabled={(!isStakePointConfigured && !onSubmitStakeTransaction) || isBusy}
+          disabled={(!isStakePointConfigured && !onSubmitStakeTransaction) || isBusy || isDemoMode}
           onChange={(e) => {
             setTxSignature(e.target.value);
             setErrorMessage(null);
@@ -378,7 +392,7 @@ export function StakeForm({
       <button
         type="submit"
         data-testid="lock-tokens-btn"
-        disabled={isBusy}
+        disabled={isBusy || isDemoMode}
         className="w-full min-h-[44px] h-12 px-4 rounded-lg bg-mint-400 hover:bg-mint-300 text-tl-inverse font-sans font-bold text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-none disabled:opacity-60 disabled:cursor-not-allowed tl-focus-ring"
       >
         {isBusy ? (
