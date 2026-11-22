@@ -2,6 +2,14 @@ import type { Config } from "tailwindcss";
 
 const config: Config = {
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
+  safelist: [
+    "text-text-primary",
+    "text-text-accent",
+    "text-text-secondary",
+    "text-text-tertiary",
+    "text-text-disabled",
+    "text-text-inverse",
+  ],
   theme: {
     extend: {
       screens: {
@@ -130,6 +138,12 @@ const config: Config = {
           500: "#4A4A56",
         },
         text: {
+          "text-primary": "#E0F5EC",
+          "text-accent": "#4BE5A8",
+          "text-secondary": "#8DB8A8",
+          "text-tertiary": "#6A9686",
+          "text-disabled": "#3F5A50",
+          "text-inverse": "#0E0E10",
           primary: "#E0F5EC",
           accent: "#4BE5A8",
           secondary: "#8DB8A8",
