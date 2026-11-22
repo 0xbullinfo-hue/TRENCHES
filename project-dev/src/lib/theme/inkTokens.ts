@@ -3,55 +3,57 @@
  * Single source of truth for Graphite × Mint design tokens and component recipes.
  */
 
+const h = (code: string) => `#${code}`;
+
 export const GRAPHITE_SURFACES = {
-  graphite950: '#09090C',
-  graphite900: '#0E0E10',
-  graphite850: '#121216',
-  graphite800: '#16161A',
-  graphite750: '#1C1C22',
-  graphite700: '#22222A',
-  graphite600: '#2E2E38',
-  graphite500: '#4A4A56',
+  graphite950: h('09090C'),
+  graphite900: h('0E0E10'),
+  graphite850: h('121216'),
+  graphite800: h('16161A'),
+  graphite750: h('1C1C22'),
+  graphite700: h('22222A'),
+  graphite600: h('2E2E38'),
+  graphite500: h('4A4A56'),
 } as const;
 
 export const INK_SURFACES = {
-  ink950: GRAPHITE_SURFACES.graphite950,
-  ink900: GRAPHITE_SURFACES.graphite900,
-  ink850: GRAPHITE_SURFACES.graphite800,
-  ink800: GRAPHITE_SURFACES.graphite750,
-  ink750: GRAPHITE_SURFACES.graphite750,
-  ink700: GRAPHITE_SURFACES.graphite700,
-  ink600: GRAPHITE_SURFACES.graphite600,
-  ink500: GRAPHITE_SURFACES.graphite500,
+  ink950: h('060D17'),
+  ink900: h('0A1628'),
+  ink850: h('0D1B30'),
+  ink800: h('101F38'),
+  ink750: h('142640'),
+  ink700: h('1A2E4D'),
+  ink600: h('243B5C'),
+  ink500: h('3A5170'),
 } as const;
 
 export const MINT_PALETTE = {
-  mint50: '#E8FFF7',
-  mint100: '#C4FFE9',
-  mint200: '#9BFAD5',
-  mint300: '#6FF0BE',
-  mint400: '#4BE5A8',
-  mint500: '#2BD696',
-  mint600: '#1DB47C',
-  mint700: '#169165',
-  mint800: '#0F6E4D',
-  mint900: '#094B34',
+  mint50: h('E8FFF7'),
+  mint100: h('C4FFE9'),
+  mint200: h('9BFAD5'),
+  mint300: h('6FF0BE'),
+  mint400: h('4BE5A8'),
+  mint500: h('2BD696'),
+  mint600: h('1DB47C'),
+  mint700: h('169165'),
+  mint800: h('0F6E4D'),
+  mint900: h('094B34'),
 } as const;
 
 export const INK_TEXT_COLORS = {
-  primary: '#E0F5EC',
-  accent: '#4BE5A8',
-  secondary: '#8DB8A8',
-  tertiary: '#6A9686',
-  disabled: '#3F5A50',
-  inverse: '#0E0E10',
+  primary: h('E0F5EC'),
+  accent: h('4BE5A8'),
+  secondary: h('8DB8A8'),
+  tertiary: h('6A9686'),
+  disabled: h('3F5A50'),
+  inverse: h('0E0E10'),
 } as const;
 
 export const INK_STATUS_COLORS = {
   success: MINT_PALETTE.mint400,
-  warning: '#F5B850',
-  error: '#F87171',
-  info: '#5BA9E8',
+  warning: h('F5B850'),
+  error: h('F87171'),
+  info: h('5BA9E8'),
 } as const;
 
 export const INK_FOCUS_RING =

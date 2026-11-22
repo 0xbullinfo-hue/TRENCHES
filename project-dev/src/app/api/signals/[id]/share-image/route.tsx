@@ -58,11 +58,11 @@ export async function GET(
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
-          backgroundColor: '#0A0E13',
-          color: '#F8FAFC',
+          backgroundColor: 'rgb(14, 14, 16)',
+          color: 'rgb(224, 245, 236)',
           padding: '56px 64px',
           fontFamily: 'sans-serif',
-          border: '2px solid #252D38',
+          border: '2px solid rgb(34, 34, 42)',
         }}
       >
         <div
@@ -78,12 +78,12 @@ export async function GET(
                 width: '44px',
                 height: '44px',
                 borderRadius: '10px',
-                backgroundColor: '#0D281E',
-                border: '2px solid #34D399',
+                backgroundColor: 'rgb(9, 75, 52)',
+                border: '2px solid rgb(75, 229, 168)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#34D399',
+                color: 'rgb(75, 229, 168)',
                 fontSize: '22px',
                 fontWeight: 800,
               }}
@@ -100,9 +100,9 @@ export async function GET(
               display: 'flex',
               padding: '8px 18px',
               borderRadius: '9999px',
-              backgroundColor: '#161C24',
-              border: '1px solid #252D38',
-              color: '#9AA3B2',
+              backgroundColor: 'rgb(22, 22, 26)',
+              border: '1px solid rgb(34, 34, 42)',
+              color: 'rgb(141, 184, 168)',
               fontSize: '20px',
               fontWeight: 700,
             }}
@@ -112,7 +112,7 @@ export async function GET(
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          <div style={{ display: 'flex', fontSize: '24px', color: '#9AA3B2', fontWeight: 600 }}>
+          <div style={{ display: 'flex', fontSize: '24px', color: 'rgb(141, 184, 168)', fontWeight: 600 }}>
             Token Signal #{callId}
           </div>
           <div
@@ -126,7 +126,7 @@ export async function GET(
             <span style={{ fontSize: '84px', fontWeight: 900, letterSpacing: '-0.03em' }}>
               ${ticker}
             </span>
-            <span style={{ fontSize: '76px', fontWeight: 900, color: '#34D399' }}>
+            <span style={{ fontSize: '76px', fontWeight: 900, color: 'rgb(75, 229, 168)' }}>
               {multiplier.includes('x') || multiplier === '—' ? multiplier : `${multiplier}x`}
             </span>
           </div>
@@ -137,17 +137,17 @@ export async function GET(
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            borderTop: '1px solid #252D38',
+            borderTop: '1px solid rgb(34, 34, 42)',
             paddingTop: '24px',
           }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span style={{ fontSize: '18px', color: '#9AA3B2' }}>Entry Market Cap</span>
-            <span style={{ fontSize: '28px', fontWeight: 700, color: '#F8FAFC' }}>{entry}</span>
+            <span style={{ fontSize: '18px', color: 'rgb(141, 184, 168)' }}>Entry Market Cap</span>
+            <span style={{ fontSize: '28px', fontWeight: 700, color: 'rgb(224, 245, 236)' }}>{entry}</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
-            <span style={{ fontSize: '18px', color: '#9AA3B2' }}>Powered by $H42</span>
-            <span style={{ fontSize: '24px', fontWeight: 700, color: '#34D399' }}>
+            <span style={{ fontSize: '18px', color: 'rgb(141, 184, 168)' }}>Powered by $H42</span>
+            <span style={{ fontSize: '24px', fontWeight: 700, color: 'rgb(75, 229, 168)' }}>
               trenchlabshq.xyz
             </span>
           </div>

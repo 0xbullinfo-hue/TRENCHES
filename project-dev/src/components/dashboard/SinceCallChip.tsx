@@ -13,8 +13,8 @@ export function SinceCallChip({ current, entry }: { current?: number; entry?: nu
   const up = x >= 1;
   return (
     <span
-      className={`inline-flex items-center px-1.5 py-0.5 rounded-sm border font-mono tnum text-[10px] font-bold uppercase ${
-        up ? 'text-brand bg-brand-bg border-brand-border' : 'text-danger bg-surface-card border-line'
+      className={`inline-flex items-center px-2 py-0.5 rounded-badge border font-mono tnum text-[10px] font-semibold uppercase tracking-[0.05em] ${
+        up ? 'text-mint-300 bg-mint-900/40 border-mint-700' : 'text-status-error bg-status-error/10 border-status-error/40'
       }`}
       title="Current market cap divided by market cap at the time of the call"
       aria-label={label}

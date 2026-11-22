@@ -169,14 +169,14 @@ export function TelegramAlerts() {
   return (
     <div className="w-full">
       {status === 'linked' ? (
-        <div className="flex items-center justify-between w-full px-3 py-2 rounded bg-brand-bg border border-brand-border font-mono text-xs">
-          <span className="inline-flex items-center gap-1.5 text-brand font-bold uppercase text-[10px]">
+        <div className="flex items-center justify-between w-full px-3 py-2 rounded-input bg-mint-900/40 border border-mint-700 font-mono text-xs">
+          <span className="inline-flex items-center gap-1.5 text-mint-300 font-bold uppercase text-[10px]">
             <Check className="w-3.5 h-3.5" /> Telegram alerts on
           </span>
           <button
             type="button"
             onClick={stop}
-            className="text-muted hover:text-danger text-[11px] underline cursor-pointer rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+            className="text-text-secondary hover:text-status-error text-[11px] underline cursor-pointer rounded tl-focus-ring"
           >
             Turn off
           </button>
@@ -186,7 +186,7 @@ export function TelegramAlerts() {
           type="button"
           onClick={start}
           disabled={!publicKeyBase58 || status === 'working' || status === 'waiting'}
-          className="w-full h-9 rounded bg-surface-card hover:bg-brand hover:text-canvas border border-line font-sans text-xs font-bold text-brand flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+          className="w-full h-10 rounded-input bg-transparent hover:bg-mint-900/40 border border-accent font-sans text-xs font-medium text-mint-400 flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-default tl-focus-ring"
         >
           <Send className="w-3.5 h-3.5" />
           <span>
@@ -198,7 +198,7 @@ export function TelegramAlerts() {
           </span>
         </button>
       )}
-      {message && <p className="mt-1.5 font-sans text-[11px] text-danger">{message}</p>}
+      {message && <p className="mt-1.5 font-sans text-[11px] text-status-error">{message}</p>}
     </div>
   );
 }

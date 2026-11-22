@@ -60,18 +60,18 @@ async function renderComponent(ui) {
 
 test('UI Primitives: Button handles variants, sizes, and loading state', async () => {
   const primaryClass = getButtonClass({ variant: 'primary', size: 'md' });
-  assert.ok(primaryClass.includes('bg-brand'));
+  assert.ok(primaryClass.includes('bg-mint-400'));
   assert.ok(primaryClass.includes('h-10'));
-  assert.ok(primaryClass.includes('focus-visible:ring-2'));
+  assert.ok(primaryClass.includes('focus:ring-2'));
 
   const dangerClass = getButtonClass({ variant: 'danger', size: 'sm' });
-  assert.ok(dangerClass.includes('bg-danger'));
-  assert.ok(dangerClass.includes('text-ink'));
-  assert.ok(dangerClass.includes('h-8'));
+  assert.ok(dangerClass.includes('text-status-error'));
+  assert.ok(dangerClass.includes('border-status-error/30'));
+  assert.ok(dangerClass.includes('h-10'));
 
   const lgClass = getButtonClass({ variant: 'secondary', size: 'lg' });
   assert.ok(lgClass.includes('h-12'));
-  assert.ok(lgClass.includes('border-border-default'));
+  assert.ok(lgClass.includes('border-accent'));
 
   let clicked = false;
   const view = await renderComponent(
@@ -101,9 +101,9 @@ test('UI Primitives: Card renders correct borders and padding variants', async (
     React.createElement(Card, { padding: 'sm' }, 'Content SM')
   );
   const cardSm = viewSm.container.querySelector('div');
-  assert.ok(cardSm.className.includes('rounded-xl'));
+  assert.ok(cardSm.className.includes('rounded-card'));
   assert.ok(cardSm.className.includes('bg-surface'));
-  assert.ok(cardSm.className.includes('border-border-default'));
+  assert.ok(cardSm.className.includes('border-default'));
   assert.ok(cardSm.className.includes('p-4'));
   await viewSm.unmount();
 

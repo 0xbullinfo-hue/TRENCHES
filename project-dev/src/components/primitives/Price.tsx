@@ -11,7 +11,7 @@ export interface PriceProps {
   raw?: bigint;
   /** Token decimals when formatting `raw` (defaults to `TOKEN_DECIMALS`). */
   decimals?: number;
-  /** Optional percent or value delta for semantic coloring (`text-brand` / `text-danger`). */
+  /** Optional percent or value delta for semantic coloring (`text-price-up` / `text-price-down`). */
   delta?: number | null;
   /** Prefix symbol such as `$` or `+`. */
   prefix?: string;
@@ -65,7 +65,7 @@ export function Price({
     rendered = `${prefix}${formatFloatPrice(value, maxFractionDigits)}${suffix ? ` ${suffix}` : ''}`;
   }
 
-  const toneClass = delta !== undefined ? semantic.pnlClass(delta) : 'text-ink';
+  const toneClass = delta !== undefined ? semantic.pnlClass(delta) : 'text-text-primary';
 
   return (
     <span

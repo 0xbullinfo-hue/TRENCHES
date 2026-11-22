@@ -113,7 +113,7 @@ export const LockedTerminal: React.FC = () => {
               variant="primary"
               size="lg"
               onClick={connectWallet}
-              className="w-full h-10 min-h-[44px] px-6 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans text-sm font-black uppercase inline-flex items-center justify-center gap-2"
+              className="w-full h-10 min-h-[44px] px-6 font-sans text-sm font-black uppercase inline-flex items-center justify-center gap-2"
             >
               <Wallet className="w-4 h-4 stroke-[2.5]" />
               <span>Connect Solana Wallet</span>
@@ -167,7 +167,7 @@ export const LockedTerminal: React.FC = () => {
               onClick={requestUnlockSignature}
               disabled={apiLoading}
               loading={apiLoading}
-              className="h-10 min-h-[44px] px-6 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans text-sm font-black uppercase inline-flex items-center gap-2"
+              className="h-10 min-h-[44px] px-6 font-sans text-sm font-black uppercase inline-flex items-center gap-2"
             >
               <KeyRound className="w-4 h-4 stroke-[2.5] mr-1.5" />
               <span>{apiLoading ? 'Verifying...' : 'Sign to Unlock Alpha Calls'}</span>

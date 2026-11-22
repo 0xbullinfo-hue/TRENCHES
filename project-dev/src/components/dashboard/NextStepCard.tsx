@@ -82,7 +82,7 @@ function renderActionControl(
 ) {
   const cls =
     variant === 'primary'
-      ? `h-10 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 px-4 py-2 text-sm font-medium text-text-inverse ${roles.focusRing}`
+      ? `h-10 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 px-4 py-2 text-sm font-medium text-text-inverse ${roles.focusRing}` // primary button
       : `h-10 rounded-input border border-accent bg-transparent px-4 py-2 text-sm text-mint-400 hover:bg-mint-900/40 ${roles.focusRing}`;
 
   if (onAction && cta.href === null) {

@@ -20,7 +20,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#0E0E10',
+  themeColor: 'rgb(14, 14, 16)',
 };
 
 function resolveMetadataBase(): URL {

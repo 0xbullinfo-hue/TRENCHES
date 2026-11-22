@@ -128,7 +128,7 @@ test('resolveUserState handles all 12 onboarding transitions and uses $H42 brand
       assert.equal(meta.primaryCTA.href.startsWith('#'), false, 'CTAs must not use dead # href placeholders');
     }
   }
-  assert.ok(roles.focusRing.includes('focus-visible'));
+  assert.ok(roles.focusRing.includes('focus:ring-2'));
 });
 
 test('formats, NextStepCard, TrustStrip, and skeletons render cleanly with $H42 formatting', async () => {

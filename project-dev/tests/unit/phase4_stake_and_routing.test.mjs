@@ -159,7 +159,7 @@ test('Phase 4 [1/8]: Disconnected direct STAKE renders single CONNECT TO STAKE C
   try {
     const disCard = view.container.querySelector('[data-testid="stake-disconnected-card"]');
     assert.ok(disCard, 'Disconnected STAKE must render stake-disconnected-card');
-    assert.ok(disCard.className.includes('bg-ink-850'));
+    assert.ok(disCard.className.includes('bg-surface'));
 
     const ctaBtns = view.container.querySelectorAll('[data-testid="connect-to-stake-btn"]');
     assert.equal(ctaBtns.length, 1, 'Disconnected STAKE must expose exactly one CONNECT TO STAKE CTA');
@@ -653,7 +653,7 @@ test('Phase 4 [8/8]: Migrated Stake source files exclude legacy surface/brand to
     'src/components/dashboard/MarketDataBadge.tsx',
   ];
 
-  const legacyPattern = /\b(bg-surface|bg-surface-card|border-line|border-border-default|text-brand|text-muted|text-danger|text-white)\b|bg-(raid|alpha)-|backdrop-blur/;
+  const legacyPattern = /\b(bg-surface-card|border-line|border-border-default|text-brand|text-muted|text-danger|text-white|bg-ink-\d+|text-tl-\w+)\b|bg-(raid|alpha)-|backdrop-blur/;
   for (const rel of checked) {
     const src = fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
     assert.equal(

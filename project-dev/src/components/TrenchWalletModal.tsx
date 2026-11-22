@@ -111,7 +111,7 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       titleId="trench-wallet-modal-title"
-      containerClassName="bg-canvas/80 backdrop-blur-sm"
+      containerClassName="bg-canvas/80"
       className="w-full max-w-md p-0 overflow-hidden animate-in zoom-in-95 duration-150"
     >
       <div ref={modalRef}>

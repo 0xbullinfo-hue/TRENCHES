@@ -90,11 +90,11 @@ test('semantic theme maps direction tokens using repo palette classes', () => {
   assert.equal(directionOf(null), 'flat');
   assert.equal(directionOf(Number.NaN), 'flat');
 
-  assert.equal(semantic.pnlClass(10), 'text-brand');
-  assert.equal(semantic.pnlClass(-10), 'text-danger');
-  assert.equal(semantic.pnlClass(0), 'text-muted');
-  assert.match(semantic.deltaBadgeClass(4), /text-brand/);
-  assert.match(semantic.deltaBadgeClass(-4), /text-danger/);
+  assert.equal(semantic.pnlClass(10), 'text-price-up');
+  assert.equal(semantic.pnlClass(-10), 'text-price-down');
+  assert.equal(semantic.pnlClass(0), 'text-price-flat');
+  assert.match(semantic.deltaBadgeClass(4), /text-price-up/);
+  assert.match(semantic.deltaBadgeClass(-4), /text-price-down/);
 });
 
 test('Price, TabularValue, and TradeWorkspaceSkeleton render cleanly', async () => {
@@ -108,7 +108,7 @@ test('Price, TabularValue, and TradeWorkspaceSkeleton render cleanly', async () 
   );
   const posSpan = priceView.container.querySelector('span[data-num="true"]');
   assert.equal(priceView.container.textContent, '$12.5');
-  assert.ok(posSpan?.className.includes('text-brand'));
+  assert.ok(posSpan?.className.includes('text-price-up'));
   assert.ok(posSpan?.className.includes('tabular'));
   await priceView.cleanup();
 
@@ -121,7 +121,7 @@ test('Price, TabularValue, and TradeWorkspaceSkeleton render cleanly', async () 
   );
   const negSpan = negPriceView.container.querySelector('span[data-num="true"]');
   assert.equal(negPriceView.container.textContent, '$0.045');
-  assert.ok(negSpan?.className.includes('text-danger'));
+  assert.ok(negSpan?.className.includes('text-price-down'));
   await negPriceView.cleanup();
 
   const tvView = await renderComponent(

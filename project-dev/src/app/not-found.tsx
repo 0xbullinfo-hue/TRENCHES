@@ -25,7 +25,7 @@ export default function NotFound() {
 
         <Link
           href="/"
-          className="w-full h-10 px-5 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2"
+          role="button" className="w-full h-10 px-5 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2"
         >
           <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
           <span>RETURN TO BASE</span>

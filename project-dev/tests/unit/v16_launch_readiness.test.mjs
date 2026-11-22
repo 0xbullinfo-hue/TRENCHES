@@ -970,7 +970,7 @@ test('Branding [1/18]: The hero contains the exact approved paragraph', () => {
     'Hero paragraph must contain updated approved intro'
   );
   assert.ok(
-    content.includes('TrenchLabs HQ is the lab — the platform. The GENESIS (<span className="text-brand-bright font-bold">$H42</span>) is your access key.'),
+    content.includes('TrenchLabs HQ is the lab — the platform. The GENESIS (<span className="text-mint-400 font-bold">$H42</span>) is your access key.'),
     'Hero paragraph must contain exact approved copy'
   );
   assert.ok(

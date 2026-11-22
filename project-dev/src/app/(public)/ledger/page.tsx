@@ -40,21 +40,21 @@ export default async function PublicLedgerPage(props: {
     <div className="py-12 sm:py-16 bg-canvas text-text-primary min-h-[calc(100vh-140px)]">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Page Header */}
-        <div className="pb-6 border-b border-brand-border/20 max-w-3xl space-y-2">
+        <div className="pb-6 border-b border-default max-w-3xl space-y-2">
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-sans uppercase">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge text-[10px] font-semibold bg-mint-900/40 text-mint-300 border border-mint-700 font-sans uppercase tracking-[0.05em]">
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Verified Call History</span>
             </span>
-            <span className="font-mono text-xs text-muted">
+            <span className="font-mono text-xs text-text-secondary">
               {total} Total Results
             </span>
           </div>
 
-          <h1 className="font-sans text-3xl sm:text-4xl font-extrabold uppercase text-white tracking-tight">
+          <h1 className="font-sans text-3xl sm:text-4xl font-extrabold uppercase text-text-primary tracking-tight">
             Official Performance Ledger
           </h1>
-          <p className="font-sans text-sm sm:text-base text-muted leading-relaxed">
+          <p className="font-sans text-sm sm:text-base text-text-secondary leading-relaxed">
             Every closed early-access call recorded by the TrenchLabs team. All results display
             verified multipliers, timestamps, and contract addresses.
           </p>

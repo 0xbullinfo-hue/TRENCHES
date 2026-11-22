@@ -437,7 +437,7 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
       });
 
       await injectPhantomWallet(page1, freeAdminKp);
-      await page1.goto(`${BASE_URL}/dashboard`, { waitUntil: 'networkidle' });
+      await page1.goto(`${BASE_URL}/dashboard`, { waitUntil: 'domcontentloaded' });
       await connectInjectedPhantom(page1);
 
       await expect(page1.getByTestId('tab-review-queue')).toBeVisible({ timeout: 15000 });
@@ -453,9 +453,9 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
       await expect(page1.getByTestId('review-queue-workspace')).toBeVisible();
 
       // Direct URL to ALPHA_FEED & SUBMIT_ALPHA remain membership-gated even for Admin
-      await page1.goto(`${BASE_URL}/dashboard?tab=ALPHA_FEED`, { waitUntil: 'networkidle' });
+      await page1.goto(`${BASE_URL}/dashboard?tab=ALPHA_FEED&feed=ALPHA`, { waitUntil: 'domcontentloaded' });
       await expect(page1.locator('body')).toContainText(/MEMBER TIER REQUIRED/i);
-      await page1.goto(`${BASE_URL}/dashboard?tab=SUBMIT_ALPHA`, { waitUntil: 'networkidle' });
+      await page1.goto(`${BASE_URL}/dashboard?tab=SUBMIT_ALPHA`, { waitUntil: 'domcontentloaded' });
       await expect(page1.locator('body')).toContainText(/PRO EXCLUSIVE/i);
     } finally {
       await ctx1.close();
@@ -498,7 +498,7 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
       });
 
       await injectPhantomWallet(page2, proAdminKp);
-      await page2.goto(`${BASE_URL}/dashboard`, { waitUntil: 'networkidle' });
+      await page2.goto(`${BASE_URL}/dashboard`, { waitUntil: 'domcontentloaded' });
       await connectInjectedPhantom(page2);
 
       for (const id of [

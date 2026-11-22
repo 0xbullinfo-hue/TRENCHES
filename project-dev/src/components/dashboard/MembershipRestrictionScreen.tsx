@@ -193,19 +193,14 @@ export const MembershipRestrictionScreen: React.FC<MembershipRestrictionScreenPr
       {/* Action CTA Button (Overview holds the sole verification UI per Amendment 04 §6.3) */}
       <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
         {onUpgradeClick ? (
-          <button
-            type="button"
-            onClick={onUpgradeClick}
-            className="w-full sm:w-auto h-10 px-8 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans text-xs sm:text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
-          >
+          <button type="button" onClick={onUpgradeClick} className="w-full sm:w-auto h-10 px-8 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans text-xs sm:text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2">
             <span>{content.ctaLabel}</span>
             <ArrowRight className="w-4 h-4 stroke-[2.5]" />
           </button>
         ) : (
           <Link
             href={content.ctaHref}
-            role="button"
-            className="w-full sm:w-auto h-10 px-8 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans text-xs sm:text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
+            role="button" className="w-full sm:w-auto h-10 px-8 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans text-xs sm:text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
           >
             <span>{content.ctaLabel}</span>
             <ArrowRight className="w-4 h-4 stroke-[2.5]" />

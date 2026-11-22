@@ -17,24 +17,6 @@ export default function GlobalError({
 
   return (
     <html lang="en" className="dark">
-      <head>
-        <style>{`
-          :root {
-            --ge-canvas: #0E0E10;
-            --ge-surface: #16161A;
-            --ge-border: #22222A;
-            --ge-text: #E0F5EC;
-            --ge-muted: #8DB8A8;
-            --ge-brand: #4BE5A8;
-            --ge-brand-hover: #2BD696;
-            --ge-danger: #F87171;
-          }
-          body {
-            background-color: var(--ge-canvas);
-            color: var(--ge-text);
-          }
-        `}</style>
-      </head>
       <body className="font-mono min-h-screen bg-canvas text-text-primary flex flex-col items-center justify-center p-6 text-center antialiased">
         <div className="max-w-md w-full rounded-card border border-default bg-surface p-6 space-y-5">
           <div className="flex justify-center">
@@ -54,11 +36,7 @@ export default function GlobalError({
             The application encountered an unexpected error. Your data is safe — retry or reload the page.
           </p>
 
-          <button
-            type="button"
-            onClick={() => reset()}
-            className="w-full h-10 px-5 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans font-black text-xs inline-flex items-center justify-center gap-2 cursor-pointer transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2"
-          >
+          <button type="button" onClick={() => reset()} className="w-full h-10 px-5 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans font-black text-xs inline-flex items-center justify-center gap-2 cursor-pointer transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2">
             <RefreshCw className="w-4 h-4 stroke-[2.5]" />
             <span>Reset lab environment</span>
           </button>

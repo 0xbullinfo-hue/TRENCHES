@@ -430,7 +430,7 @@ export function buildCallers(registry: AlphaRecord[]): SyndicateCaller[] {
       return {
         rank: i + 1,
         handle,
-        avatarBg: '#0D281E',
+        avatarBg: 'var(--mint-900)',
         avatarText: handle.replace('@', '').slice(0, 2).toUpperCase(),
         winRate: winRateLabel(recs),
         pnl24h: '—',

@@ -13,6 +13,7 @@ const { act } = React;
 
 const tailwindConfig = (await import('../../tailwind.config.ts')).default;
 const {
+  GRAPHITE_SURFACES,
   INK_SURFACES,
   MINT_PALETTE,
   INK_TEXT_COLORS,
@@ -28,7 +29,17 @@ const { Card } = await import('../../src/components/ui/Card.tsx');
 const { Input } = await import('../../src/components/ui/Input.tsx');
 const { Badge } = await import('../../src/components/ui/Badge.tsx');
 
-test('Phase 1 [1/4]: Part 3.2 Ink Navy x Mint Green exact hex tokens are defined additively alongside legacy tokens', () => {
+test('Phase 1 [1/4]: Graphite × Mint Color System v1.0 exact hex tokens are defined additively alongside legacy tokens', () => {
+  const expectedGraphite = {
+    graphite950: '#09090C',
+    graphite900: '#0E0E10',
+    graphite850: '#121216',
+    graphite800: '#16161A',
+    graphite750: '#1C1C22',
+    graphite700: '#22222A',
+    graphite600: '#2E2E38',
+    graphite500: '#4A4A56',
+  };
   const expectedInk = {
     ink950: '#060D17',
     ink900: '#0A1628',
@@ -51,6 +62,7 @@ test('Phase 1 [1/4]: Part 3.2 Ink Navy x Mint Green exact hex tokens are defined
     mint800: '#0F6E4D',
     mint900: '#094B34',
   };
+  assert.deepEqual(GRAPHITE_SURFACES, expectedGraphite);
   assert.deepEqual(INK_SURFACES, expectedInk);
   assert.deepEqual(MINT_PALETTE, expectedMint);
   assert.deepEqual(INK_TEXT_COLORS, {
@@ -59,7 +71,7 @@ test('Phase 1 [1/4]: Part 3.2 Ink Navy x Mint Green exact hex tokens are defined
     secondary: '#8DB8A8',
     tertiary: '#6A9686',
     disabled: '#3F5A50',
-    inverse: '#0A1628',
+    inverse: '#0E0E10',
   });
   assert.deepEqual(INK_STATUS_COLORS, {
     success: '#4BE5A8',
@@ -69,47 +81,49 @@ test('Phase 1 [1/4]: Part 3.2 Ink Navy x Mint Green exact hex tokens are defined
   });
 
   const globalsCss = fs.readFileSync(path.join(process.cwd(), 'src/app/globals.css'), 'utf8');
-  for (const hex of Object.values(expectedInk).concat(Object.values(expectedMint))) {
+  for (const hex of Object.values(expectedGraphite).concat(Object.values(expectedMint))) {
     assert.ok(globalsCss.includes(hex), `globals.css must declare ${hex}`);
   }
-  assert.ok(globalsCss.includes('--brand-primary: #34D399'), 'Legacy CSS variables must be preserved in Phase 1');
-  assert.ok(globalsCss.includes('--ink-950: #060D17'));
+  assert.ok(globalsCss.includes('--brand-primary: #34D399'), 'Legacy CSS variables must be preserved before Phase H');
+  assert.ok(globalsCss.includes('--graphite-900: #0E0E10'));
   assert.ok(globalsCss.includes('--mint-400: #4BE5A8'));
   assert.ok(globalsCss.includes('.tl-focus-ring'));
 });
 
-test('Phase 1 [2/4]: tailwind.config.ts extends ink, mint, tl, and status tokens while preserving legacy palette', () => {
+test('Phase 1 [2/4]: tailwind.config.ts extends graphite, mint, text-*, and status tokens while preserving legacy palette', () => {
   const colors = tailwindConfig.theme.extend.colors;
-  assert.equal(colors.canvas, '#0A0E13');
-  assert.equal(colors.brand.DEFAULT, '#34D399');
-  assert.equal(colors.ink.DEFAULT, '#F8FAFC');
-  assert.equal(colors.ink[950], '#060D17');
-  assert.equal(colors.ink[900], '#0A1628');
-  assert.equal(colors.ink[500], '#3A5170');
+  const bgColors = tailwindConfig.theme.extend.backgroundColor;
+  assert.equal(bgColors.canvas, '#0E0E10');
+  assert.equal(bgColors.surface, '#16161A');
+  assert.equal(bgColors.elevated, '#1C1C22');
+  assert.equal(bgColors.input, '#09090C');
+  assert.equal(colors.graphite[950], '#09090C');
+  assert.equal(colors.graphite[900], '#0E0E10');
+  assert.equal(colors.graphite[500], '#4A4A56');
   assert.equal(colors.mint[50], '#E8FFF7');
   assert.equal(colors.mint[400], '#4BE5A8');
   assert.equal(colors.mint[900], '#094B34');
-  assert.equal(colors.tl.primary, '#E0F5EC');
-  assert.equal(colors.tl.inverse, '#0A1628');
+  assert.equal(colors['text-primary'], '#E0F5EC');
+  assert.equal(colors['text-inverse'], '#0E0E10');
   assert.equal(colors.status.warning, '#F5B850');
   assert.equal(colors.status.error, '#F87171');
   assert.equal(colors.status.info, '#5BA9E8');
 });
 
-test('Phase 1 [3/4]: Component recipes obey Part 3.5 & 3.7 (zero neon glow, zero mint card background, focus-visible ring)', () => {
-  assert.ok(INK_FOCUS_RING.includes('focus-visible:ring-2'));
-  assert.ok(INK_FOCUS_RING.includes('focus-visible:ring-mint-400'));
+test('Phase 1 [3/4]: Component recipes obey Graphite × Mint Color System v1.0 (zero neon glow, zero mint card background, focus ring)', () => {
+  assert.ok(INK_FOCUS_RING.includes('focus:ring-2'));
+  assert.ok(INK_FOCUS_RING.includes('focus:ring-focus'));
   assert.ok(!INK_LAYOUT.card.includes('bg-mint'));
   assert.ok(!INK_LAYOUT.card.includes('backdrop-blur'));
   assert.ok(!INK_BUTTON_RECIPES.variants.primary.includes('border-mint'));
-  assert.ok(INK_BUTTON_RECIPES.variants.primary.includes('text-tl-inverse'));
+  assert.ok(INK_BUTTON_RECIPES.variants.primary.includes('text-text-inverse'));
   assert.ok(INK_BUTTON_RECIPES.sizes.sm.includes('h-10'));
-  assert.ok(INK_BUTTON_RECIPES.sizes.hero.includes('sm:h-14'));
-  assert.ok(INK_INPUT_RECIPES.base.includes('bg-ink-850'));
-  assert.ok(INK_BADGE_RECIPES.variants.success.includes('text-mint-400'));
+  assert.ok(INK_BUTTON_RECIPES.sizes.hero.includes('h-12'));
+  assert.ok(INK_INPUT_RECIPES.base.includes('bg-input'));
+  assert.ok(INK_BADGE_RECIPES.variants.success.includes('text-mint-300'));
 });
 
-test('Phase 1 [4/4]: Extended Button, Card, Input, and Badge primitives render cleanly for Ink Navy theme', async () => {
+test('Phase 1 [4/4]: Extended Button, Card, Input, and Badge primitives render cleanly for Graphite × Mint theme', async () => {
   const container = dom.document.createElement('div');
   dom.document.body.appendChild(container);
   let root;
@@ -133,13 +147,13 @@ test('Phase 1 [4/4]: Extended Button, Card, Input, and Badge primitives render c
     const input = container.querySelector('[data-testid="ink-input"]');
     const badge = container.querySelector('[data-testid="ink-badge"]');
 
-    assert.ok(card.className.includes('bg-ink-850'));
+    assert.ok(card.className.includes('bg-surface'));
     assert.ok(!card.className.includes('bg-mint'));
     assert.ok(btn.className.includes('bg-mint-400'));
-    assert.ok(btn.className.includes('text-tl-inverse'));
+    assert.ok(btn.className.includes('text-text-inverse'));
     assert.equal(input.getAttribute('aria-invalid'), 'true');
     assert.ok(input.className.includes('border-status-error'));
-    assert.ok(badge.className.includes('text-mint-400'));
+    assert.ok(badge.className.includes('text-mint-300'));
   } finally {
     await act(async () => {
       root.unmount();
