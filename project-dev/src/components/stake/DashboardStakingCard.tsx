@@ -65,7 +65,7 @@ function StakePointActionButton({
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className={`h-10 sm:h-11 px-6 rounded-lg bg-brand hover:bg-brand-bright text-canvas font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 ${className}`}
+        className={`h-10 px-6 rounded-input bg-transparent hover:bg-mint-900/40 text-mint-400 border border-accent hover:border-mint-500 font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer tl-focus-ring ${className}`}
       >
         <span>{label}</span>
         <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
@@ -79,7 +79,7 @@ function StakePointActionButton({
       disabled
       aria-disabled="true"
       title="StakePoint pool and program will be configured after token launch"
-      className={`h-10 sm:h-11 px-6 rounded-lg bg-surface-card border border-line text-muted font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 opacity-60 cursor-not-allowed shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 ${className}`}
+      className={`h-10 px-6 rounded-input bg-elevated border border-default text-text-disabled font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 opacity-60 cursor-not-allowed tl-focus-ring ${className}`}
     >
       <Lock className="w-3.5 h-3.5" />
       <span>{label}</span>
@@ -100,7 +100,7 @@ function StakePointLiveSection({
 }) {
   if (loading) {
     return (
-      <div className="rounded-lg bg-surface-card border border-border-default p-3.5 space-y-2">
+      <div className="rounded-input bg-graphite-850 p-3.5 space-y-2">
         <Skeleton className="h-3 w-28" />
         <Skeleton className="h-7 w-24" />
       </div>
@@ -109,13 +109,13 @@ function StakePointLiveSection({
 
   if (error) {
     return (
-      <div className="rounded-lg bg-surface-card border border-danger/30 p-3 flex items-center justify-between text-xs">
-        <span className="text-muted">Couldn&apos;t load staking data.</span>
+      <div className="rounded-input bg-status-error/10 border border-status-error/40 p-3 flex items-center justify-between text-xs">
+        <span className="text-text-secondary">Couldn&apos;t load staking data.</span>
         <Button
           variant="ghost"
           size="sm"
           onClick={onRetry}
-          className="h-auto p-0 text-brand hover:text-brand-bright underline font-bold gap-1"
+          className="h-auto p-0 text-mint-400 hover:text-mint-300 underline font-bold gap-1"
         >
           <RefreshCw className="w-3 h-3" />
           <span>[Retry]</span>
@@ -126,11 +126,11 @@ function StakePointLiveSection({
 
   if (!pools || pools.length === 0) {
     return (
-      <div className="rounded-lg bg-surface-card border border-border-default p-3.5 space-y-1">
-        <div className="font-sans text-xs font-bold text-white">
+      <div className="rounded-input bg-graphite-850 p-3.5 space-y-1">
+        <div className="font-sans text-xs font-bold text-text-primary">
           No staking pool is currently active for $H42.
         </div>
-        <div className="font-sans text-2xs text-muted">
+        <div className="font-sans text-2xs text-text-secondary">
           Check back soon or follow us for updates.
         </div>
       </div>
@@ -144,43 +144,43 @@ function StakePointLiveSection({
   const lock = formatLockPeriodDisplay(pool.lockPeriod);
 
   return (
-    <div className="rounded-lg bg-surface-card border border-border-default p-3.5 space-y-2">
+    <div className="rounded-input bg-graphite-850 p-3.5 space-y-2">
       <div className="flex items-center justify-between">
-        <span className="font-sans text-xs font-bold text-muted uppercase tracking-wider">
+        <span className="font-sans text-xs font-bold text-text-secondary uppercase tracking-wider">
           LIVE STAKEPOINT APR
         </span>
         {pool.status && (
-          <span className="font-sans text-xs font-bold text-brand uppercase">
+          <span className="font-sans text-xs font-bold text-mint-400 uppercase">
             ● {pool.status}
           </span>
         )}
       </div>
 
       <div
-        className={`font-mono text-2xl sm:text-3xl font-extrabold leading-tight tnum ${aprIsPositive ? 'text-brand' : 'text-muted'
+        className={`font-mono text-2xl sm:text-3xl font-extrabold leading-tight tnum ${aprIsPositive ? 'text-mint-400' : 'text-text-secondary'
           }`}
       >
         {aprValue !== null ? `${aprValue.toFixed(1)}%` : '0.0%'}
       </div>
 
       {(tvl || lock) && (
-        <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border-default/60">
+        <div className="grid grid-cols-2 gap-3 pt-2 border-t border-default">
           {tvl && (
             <div>
-              <span className="block font-sans text-2xs uppercase text-muted font-bold tracking-wider">
+              <span className="block font-sans text-2xs uppercase text-text-secondary font-bold tracking-wider">
                 TVL
               </span>
-              <span className="font-sans text-xs sm:text-sm font-semibold text-white tnum">
+              <span className="font-sans text-xs sm:text-sm font-semibold text-text-primary tnum">
                 {tvl}
               </span>
             </div>
           )}
           {lock && (
             <div>
-              <span className="block font-sans text-2xs uppercase text-muted font-bold tracking-wider">
+              <span className="block font-sans text-2xs uppercase text-text-secondary font-bold tracking-wider">
                 Lock Period
               </span>
-              <span className="font-sans text-xs sm:text-sm font-semibold text-white">
+              <span className="font-sans text-xs sm:text-sm font-semibold text-text-primary">
                 {lock}
               </span>
             </div>
@@ -335,14 +335,14 @@ export function DashboardStakingCard({
   // 1. Free Tier / Not Connected: Combined Staking & Requirement Card
   if (!connected || (isFreeTier && !hasActiveStake)) {
     const freeCard = (
-      <div className="rounded-xl bg-surface border border-border-default p-5 sm:p-6 transition-all flex flex-col justify-between h-full">
+      <div className="rounded-card bg-surface border border-default p-5 transition-all flex flex-col justify-between h-full">
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-sans text-base sm:text-lg font-extrabold text-white uppercase tracking-tight">
+            <h3 className="font-sans text-base sm:text-lg font-extrabold text-text-primary uppercase tracking-tight">
               Staking — $H42
             </h3>
             <div className="flex items-center gap-2">
-              <span className="text-2xs font-mono text-muted uppercase">
+              <span className="text-2xs font-mono text-text-secondary uppercase">
                 $20 $H42
               </span>
               {stakePointReady && (
@@ -350,7 +350,7 @@ export function DashboardStakingCard({
                   href={stakePointPoolUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-muted hover:text-brand transition-colors rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                  className="text-text-secondary hover:text-mint-400 transition-colors rounded tl-focus-ring"
                   title="Open Pool on StakePoint"
                 >
                   <ArrowUpRight className="w-4 h-4" />
@@ -372,19 +372,19 @@ export function DashboardStakingCard({
           {/* Access Tier Requirements */}
           <div className="space-y-3">
             <div className="space-y-1">
-              <span className="font-sans text-xs font-black text-brand uppercase tracking-wider block">
+              <span className="font-sans text-xs font-black text-mint-400 uppercase tracking-wider block">
                 MEMBER ACCESS
               </span>
-              <p className="font-sans text-xs text-muted leading-relaxed">
+              <p className="font-sans text-xs text-text-secondary leading-relaxed">
                 Hold at least $20 worth of $H42 in your connected wallet to unlock Member access.
               </p>
             </div>
 
             <div className="space-y-1">
-              <span className="font-sans text-xs font-black text-white uppercase tracking-wider block">
+              <span className="font-sans text-xs font-black text-text-primary uppercase tracking-wider block">
                 PRO ACCESS
               </span>
-              <p className="font-sans text-xs text-muted leading-relaxed">
+              <p className="font-sans text-xs text-text-secondary leading-relaxed">
                 Stake at least $250 worth of $H42 through StakePoint to unlock Pro access. Qualifying stakes are verified independently of your liquid wallet balance.
               </p>
             </div>
@@ -400,7 +400,7 @@ export function DashboardStakingCard({
               />
               <Link
                 href="/#choose-your-access"
-                className="w-full sm:w-auto h-10 sm:h-11 px-5 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default text-white font-sans text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                className="w-full sm:w-auto h-10 px-5 rounded-input bg-transparent hover:bg-elevated border border-default text-text-primary font-sans text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center transition-colors cursor-pointer tl-focus-ring"
               >
                 <span>VIEW TIERS</span>
               </Link>
@@ -408,13 +408,13 @@ export function DashboardStakingCard({
           )}
 
           {!stakePointReady && (
-            <p className="font-sans text-2xs text-muted leading-relaxed">
+            <p className="font-sans text-2xs text-text-secondary leading-relaxed">
               Official $H42 StakePoint pool and verification program will be configured after token launch and pool creation.
             </p>
           )}
 
           {/* Powered by StakePoint. */}
-          <p className="font-sans text-2xs text-dim pt-2.5 border-t border-border-default/40">
+          <p className="font-sans text-2xs text-text-tertiary pt-2.5 border-t border-default">
             Your $H42 is locked for 90 days and cannot be withdrawn until unlock. • Powered by StakePoint
           </p>
         </div>
@@ -438,14 +438,14 @@ export function DashboardStakingCard({
     const daysLeft = statusData?.stake?.days_remaining ?? 90;
 
     const proCard = (
-      <div className="rounded-xl bg-surface border border-brand/40 hover:border-brand p-5 sm:p-6 transition-colors flex flex-col justify-between h-full">
+      <div className="rounded-card bg-surface border border-accent hover:border-mint-500 p-5 transition-colors flex flex-col justify-between h-full">
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-sans text-base sm:text-lg font-extrabold text-white uppercase tracking-tight">
+            <h3 className="font-sans text-base sm:text-lg font-extrabold text-text-primary uppercase tracking-tight">
               Staking — $H42
             </h3>
             <div className="flex items-center gap-2">
-              <span className="text-muted text-xs font-mono">
+              <span className="text-text-secondary text-xs font-mono">
                 ({daysLeft} days remaining)
               </span>
               {stakePointReady && (
@@ -453,7 +453,7 @@ export function DashboardStakingCard({
                   href={stakePointPoolUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-muted hover:text-brand transition-colors rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                  className="text-text-secondary hover:text-mint-400 transition-colors rounded tl-focus-ring"
                   title="Open Pool on StakePoint"
                 >
                   <ArrowUpRight className="w-4 h-4" />
@@ -474,11 +474,11 @@ export function DashboardStakingCard({
         <div className="pt-5 mt-auto space-y-3">
           {/* On top of buttons */}
           <div className="space-y-1.5">
-            <h4 className="font-sans text-base font-extrabold text-white uppercase tracking-tight">
+            <h4 className="font-sans text-base font-extrabold text-text-primary uppercase tracking-tight">
               PRO STAKE LOCK ACTIVE
             </h4>
 
-            <p className="font-sans text-xs sm:text-muted leading-relaxed flex items-center gap-2 flex-wrap">
+            <p className="font-sans text-xs text-text-secondary leading-relaxed flex items-center gap-2 flex-wrap">
               <span>
                 {formatUsd(Number(statusData?.stake?.amount_usd || 250))} staked ({formatTokenDisplay(statusData?.stake?.amount_genesis || 0)} $H42)
               </span>
@@ -500,7 +500,7 @@ export function DashboardStakingCard({
               variant="secondary"
               size="md"
               onClick={() => setExpanded(!expanded)}
-              className="h-10 sm:h-11 px-4 text-white text-xs font-bold gap-1.5"
+              className="h-10 px-4 text-text-primary text-xs font-bold gap-1.5"
             >
               <span>Details</span>
               {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -509,14 +509,14 @@ export function DashboardStakingCard({
 
           {/* Expanded Progress / Details */}
           {expanded && (
-            <div className="pt-3 border-t border-border-default space-y-2 font-sans text-xs">
-              <div className="flex justify-between text-2xs font-mono text-muted">
+            <div className="pt-3 border-t border-default space-y-2 font-sans text-xs">
+              <div className="flex justify-between text-2xs font-mono text-text-secondary">
                 <span>Lock Duration</span>
                 <span>{progressPct}% elapsed</span>
               </div>
-              <div className="w-full h-2 bg-canvas rounded-full overflow-hidden border border-border-default">
+              <div className="w-full h-2 bg-canvas rounded-full overflow-hidden border border-default">
                 <div
-                  className="h-full bg-brand rounded-full transition-all duration-300"
+                  className="h-full bg-status-success rounded-full transition-all duration-300"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
@@ -524,7 +524,7 @@ export function DashboardStakingCard({
           )}
 
           {/* Powered by StakePoint. */}
-          <p className="font-sans text-2xs text-dim pt-2.5 border-t border-border-default/40">
+          <p className="font-sans text-2xs text-text-tertiary pt-2.5 border-t border-default">
             Your $H42 is locked for 90 days and cannot be withdrawn until unlock. • Powered by StakePoint
           </p>
         </div>
@@ -552,14 +552,14 @@ export function DashboardStakingCard({
     : 'Buy $250 worth of $H42 and Stake for 90 days to unlock real-time signals, push alerts, and full terminal access.';
 
   const memberCard = (
-    <div className="rounded-xl bg-surface border border-brand/40 hover:border-brand p-5 sm:p-6 transition-all duration-150 flex flex-col justify-between h-full">
+    <div className="rounded-card bg-surface border border-accent hover:border-mint-500 p-5 transition-all duration-150 flex flex-col justify-between h-full">
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="font-sans text-base sm:text-lg font-extrabold text-white uppercase tracking-tight">
+          <h3 className="font-sans text-base sm:text-lg font-extrabold text-text-primary uppercase tracking-tight">
             Staking — $H42
           </h3>
           <div className="flex items-center gap-2">
-            <span className="text-2xs font-mono text-muted uppercase">
+            <span className="text-2xs font-mono text-text-secondary uppercase">
               90-DAY LOCK
             </span>
             {stakePointReady && (
@@ -567,7 +567,7 @@ export function DashboardStakingCard({
                 href={stakePointPoolUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-muted hover:text-brand transition-colors rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                className="text-text-secondary hover:text-mint-400 transition-colors rounded tl-focus-ring"
                 title="Open Pool on StakePoint"
               >
                 <ArrowUpRight className="w-4 h-4" />
@@ -589,13 +589,13 @@ export function DashboardStakingCard({
         {/* On top of the buttons */}
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 flex-wrap">
-            <h4 className="font-sans text-base sm:text-lg font-extrabold text-white uppercase tracking-tight">
+            <h4 className="font-sans text-base sm:text-lg font-extrabold text-text-primary uppercase tracking-tight">
               {title}
             </h4>
             <MarketDataBadge item={toGenesisProvenanceItem(statusData?.thresholds)} />
           </div>
 
-          <p className="font-sans text-xs sm:text-sm text-muted leading-relaxed">
+          <p className="font-sans text-xs sm:text-sm text-text-secondary leading-relaxed">
             {subtitle}
           </p>
         </div>
@@ -612,18 +612,18 @@ export function DashboardStakingCard({
         )}
 
         {!stakePointReady && (
-          <p className="font-sans text-2xs text-muted leading-relaxed">
+          <p className="font-sans text-2xs text-text-secondary leading-relaxed">
             Official $H42 StakePoint pool and verification program will be configured after token launch and pool creation.
           </p>
         )}
 
         {pools && pools.length > 1 && (
-          <div className="pt-1.5 border-t border-border-default/40">
+          <div className="pt-1.5 border-t border-default">
             <a
               href="https://stakepoint.app/pools"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs font-bold text-brand hover:text-brand-bright inline-flex items-center gap-1 transition-colors rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+              className="text-xs font-bold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 transition-colors rounded tl-focus-ring"
             >
               <span>View all pools →</span>
             </a>
@@ -631,7 +631,7 @@ export function DashboardStakingCard({
         )}
 
         {/* Powered by StakePoint. */}
-        <p className="font-sans text-2xs text-dim pt-2.5 border-t border-border-default/40">
+        <p className="font-sans text-2xs text-text-tertiary pt-2.5 border-t border-default">
           Your $H42 is locked for 90 days and cannot be withdrawn until unlock. • Powered by StakePoint
         </p>
       </div>

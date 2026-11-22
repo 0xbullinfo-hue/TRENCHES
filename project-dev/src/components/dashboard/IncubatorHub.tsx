@@ -967,13 +967,13 @@ export const IncubatorHub: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg bg-surface border font-sans text-xs font-semibold flex items-center gap-2.5 shadow-none ${toastType === 'error' ? 'border-danger text-danger' : 'border-brand text-white'
+          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-card bg-surface border font-sans text-xs font-semibold flex items-center gap-2.5 ${toastType === 'error' ? 'border-status-error/30 text-status-error' : 'border-accent text-text-primary'
             }`}
         >
           {toastType === 'error' ? (
-            <AlertTriangle className="w-4 h-4 text-danger shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-status-error shrink-0" />
           ) : (
-            <Check className="w-4 h-4 text-brand shrink-0" />
+            <Check className="w-4 h-4 text-mint-400 shrink-0" />
           )}
           <span className="truncate max-w-md">{toastMessage}</span>
         </div>
@@ -984,30 +984,30 @@ export const IncubatorHub: React.FC = () => {
         <div
           role="status"
           data-testid="demo-session-banner"
-          className="rounded-xl bg-ink-850 border border-status-warning/50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-xs font-bold uppercase tracking-wider text-status-warning"
+          className="bg-surface border border-default rounded-card p-5 flex flex-wrap items-center justify-between gap-2 font-mono text-xs font-bold uppercase tracking-wider text-status-warning"
         >
           <span>DEMO / PREVIEW — NOT REAL ACCOUNT DATA</span>
-          <span className="text-[11px] text-tl-secondary font-normal">
+          <span className="text-[11px] text-text-secondary font-normal">
             Preset: {demoPreset.toUpperCase()} · Financial mutations disabled
           </span>
         </div>
       )}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-ink-700">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-default">
         <div>
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-tl-tertiary mb-1">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-text-tertiary mb-1">
             Lab Analysis / {WORKSPACE_TITLES[currentTab].title}
           </div>
-          <h2 className="font-sans text-workspace-title text-tl-primary tracking-tight">
+          <h2 className="font-sans text-workspace-title text-text-primary tracking-tight">
             {WORKSPACE_TITLES[currentTab].title}
           </h2>
-          <p className="font-sans text-xs text-tl-secondary mt-0.5">
+          <p className="font-sans text-xs text-text-secondary mt-0.5">
             {WORKSPACE_TITLES[currentTab].subtitle}
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           {currentTab === 'ALPHA_FEED' && isCurrentTabAuthorized && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-ink-850 border border-ink-700 font-mono text-[11px] text-tl-secondary">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-tertiary">
               <AlertTriangle className="w-3.5 h-3.5 text-mint-400 shrink-0" />
               <span>Research only (DYOR)</span>
             </span>
@@ -1076,21 +1076,21 @@ export const IncubatorHub: React.FC = () => {
           id="tabpanel-review-queue"
           aria-labelledby="tab-review-queue"
           tabIndex={0}
-          className="focus:outline-none"
+          className="focus:ring-2 focus:ring-focus focus:ring-offset-2 rounded-card"
         >
           {!isVerifiedAdmin ? (
             <div
               data-testid="admin-unauthorized-panel"
-              className="rounded-xl bg-surface border border-danger/50 p-8 text-center space-y-4 max-w-xl mx-auto"
+              className="bg-surface border border-default rounded-card p-6 text-center space-y-4 max-w-xl mx-auto"
             >
-              <div className="w-12 h-12 rounded-xl bg-danger/10 border border-danger/40 text-danger flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-card bg-status-error/10 border border-status-error/30 text-status-error flex items-center justify-center mx-auto">
                 <ShieldAlert className="w-6 h-6" />
               </div>
               <div className="space-y-1.5">
-                <h3 className="font-sans text-lg font-black text-white uppercase tracking-tight">
+                <h3 className="font-sans text-lg font-black text-text-primary uppercase tracking-tight">
                   Administrator Access Required
                 </h3>
-                <p className="font-sans text-xs text-muted leading-relaxed">
+                <p className="font-sans text-xs text-text-secondary leading-relaxed">
                   Only the authorized Master Admin wallet can access the Review Queue, publishing controls, drafts, and Raid campaign approvals.
                 </p>
               </div>
@@ -1134,30 +1134,30 @@ export const IncubatorHub: React.FC = () => {
             id={`tabpanel-${currentTab.toLowerCase()}`}
             aria-labelledby={`tab-${currentTab.toLowerCase()}`}
             tabIndex={0}
-            className="min-h-[480px] focus:outline-none"
+            className="min-h-[480px] focus:ring-2 focus:ring-focus focus:ring-offset-2 rounded-card"
           >
             {currentTab === 'STAKE' ? (
               !connected ? (
                 <div
                   data-testid="stake-disconnected-card"
-                  className="rounded-xl bg-ink-850 border border-ink-700 p-6 sm:p-8 max-w-xl mx-auto space-y-5 shadow-none"
+                  className="bg-surface border border-default rounded-card p-6 max-w-xl mx-auto space-y-5"
                 >
                   <div className="space-y-1">
                     <div className="font-mono text-xs font-bold uppercase tracking-wider text-mint-400">
                       UNLOCK PRO ACCESS
                     </div>
-                    <h3 className="font-sans text-xl font-extrabold text-tl-primary uppercase tracking-tight">
+                    <h3 className="font-sans text-xl font-extrabold text-text-primary uppercase tracking-tight">
                       Stake $H42 for PRO Access
                     </h3>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
-                    <div className="p-3.5 rounded-lg bg-ink-800 border border-ink-600 space-y-1">
-                      <div className="text-[10px] font-bold uppercase text-tl-secondary">CURRENT STATUS</div>
-                      <div className="font-bold text-tl-primary uppercase">CONNECT WALLET</div>
+                    <div className="p-3.5 rounded-input bg-graphite-850 space-y-1">
+                      <div className="text-[10px] font-bold uppercase text-text-secondary">CURRENT STATUS</div>
+                      <div className="font-bold text-text-primary uppercase">CONNECT WALLET</div>
                     </div>
-                    <div className="p-3.5 rounded-lg bg-ink-800 border border-ink-600 space-y-1">
-                      <div className="text-[10px] font-bold uppercase text-tl-secondary">PRO REQUIREMENT</div>
+                    <div className="p-3.5 rounded-input bg-graphite-850 space-y-1">
+                      <div className="text-[10px] font-bold uppercase text-text-secondary">PRO REQUIREMENT</div>
                       <div className="font-bold text-mint-400 uppercase">
                         250 USD EQUIVALENT STAKED · 90-DAY LOCK
                       </div>
@@ -1168,10 +1168,10 @@ export const IncubatorHub: React.FC = () => {
                     type="button"
                     theme="ink"
                     variant="primary"
-                    size="lg"
+                    size="md"
                     data-testid="connect-to-stake-btn"
                     onClick={connectWallet}
-                    className="w-full min-h-[44px] font-sans text-xs font-bold uppercase tracking-wider"
+                    className="w-full h-10 font-sans text-xs font-bold uppercase tracking-wider"
                   >
                     CONNECT TO STAKE
                   </Button>
@@ -1187,7 +1187,7 @@ export const IncubatorHub: React.FC = () => {
                   ) : stakeStatusError ? (
                     <div
                       role="alert"
-                      className="rounded-xl bg-ink-850 border border-status-error/50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-none"
+                      className="bg-surface border border-default rounded-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-2.5 text-status-error text-xs font-semibold">
                         <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -1207,8 +1207,8 @@ export const IncubatorHub: React.FC = () => {
                     </div>
                   ) : stakeStatusData ? (
                     <div className="space-y-4">
-                      <div className="rounded-xl bg-ink-850 border border-ink-700 px-4 py-3 flex items-center justify-between gap-2 shadow-none">
-                        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-tl-secondary">
+                      <div className="bg-surface border border-default rounded-card p-5 flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
                           Verify &amp; Confirm StakePoint Transaction
                         </span>
                         <div className="flex items-center gap-2 shrink-0">
@@ -1218,14 +1218,14 @@ export const IncubatorHub: React.FC = () => {
                             variant="ghost"
                             size="sm"
                             onClick={fetchStakeStatus}
-                            className="h-8 px-2.5 text-xs font-mono text-tl-secondary hover:text-tl-primary"
+                            className="h-10 px-2.5 text-xs font-mono text-text-secondary hover:text-text-primary"
                           >
                             <RefreshCw className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
                             Refresh
                           </Button>
                           <Link
                             href="/dashboard/stake"
-                            className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-mint-400 hover:text-mint-300 hover:underline rounded px-1 tl-focus-ring"
+                            className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-mint-400 hover:text-mint-300 hover:underline rounded px-1 focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
                           >
                             <span>Full view</span>
                             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1269,7 +1269,7 @@ export const IncubatorHub: React.FC = () => {
                     role="tablist"
                     aria-label="Alpha Feed categories"
                     data-testid="alpha-feed-tabs"
-                    className="inline-flex items-center gap-1 p-1 rounded-lg bg-ink-900 border border-ink-700"
+                    className="inline-flex items-center gap-1 p-1 rounded-input bg-surface border border-default"
                   >
                     <button
                       type="button"
@@ -1277,10 +1277,10 @@ export const IncubatorHub: React.FC = () => {
                       data-testid="alpha-feed-tab-alpha"
                       aria-selected={activeFeedTab === 'ALPHA'}
                       onClick={() => handleSelectTab('ALPHA_FEED', 'ALPHA')}
-                      className={`h-9 px-4 rounded-md font-mono text-xs font-bold transition-colors tl-focus-ring cursor-pointer ${
+                      className={`h-10 px-4 rounded-badge font-mono text-xs font-bold transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring cursor-pointer ${
                         activeFeedTab === 'ALPHA'
-                          ? 'bg-ink-800 text-tl-primary border border-ink-600'
-                          : 'text-tl-secondary hover:text-tl-primary border border-transparent'
+                          ? 'bg-elevated text-mint-400 border border-accent'
+                          : 'text-text-secondary hover:text-text-primary border border-transparent'
                       }`}
                     >
                       Alpha Calls
@@ -1291,10 +1291,10 @@ export const IncubatorHub: React.FC = () => {
                       data-testid="alpha-feed-tab-max-alpha"
                       aria-selected={activeFeedTab === 'MAX_ALPHA'}
                       onClick={() => handleSelectTab('ALPHA_FEED', 'MAX_ALPHA')}
-                      className={`h-9 px-4 rounded-md font-mono text-xs font-bold transition-colors tl-focus-ring cursor-pointer ${
+                      className={`h-10 px-4 rounded-badge font-mono text-xs font-bold transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring cursor-pointer ${
                         activeFeedTab === 'MAX_ALPHA'
-                          ? 'bg-ink-800 text-tl-primary border border-ink-600'
-                          : 'text-tl-secondary hover:text-tl-primary border border-transparent'
+                          ? 'bg-elevated text-mint-400 border border-accent'
+                          : 'text-text-secondary hover:text-text-primary border border-transparent'
                       }`}
                     >
                       Max Alpha
@@ -1320,8 +1320,8 @@ export const IncubatorHub: React.FC = () => {
                   >
                     <div className="space-y-5">
                       {apiError && (
-                        <div role="alert" className="rounded-xl bg-danger/10 border border-danger/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 font-sans text-xs">
-                          <div className="flex items-center gap-2.5 text-danger font-semibold">
+                        <div role="alert" className="bg-surface border border-default rounded-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 font-sans text-xs">
+                          <div className="flex items-center gap-2.5 text-status-error font-semibold">
                             <AlertTriangle className="w-4 h-4 shrink-0" />
                             <span>RPC / Telemetry Notice: {apiError}</span>
                           </div>
@@ -1330,7 +1330,7 @@ export const IncubatorHub: React.FC = () => {
                             variant="secondary"
                             size="sm"
                             onClick={() => refreshAll()}
-                            className="font-mono text-xs font-bold border-border-default hover:border-danger text-white shrink-0"
+                            className="font-mono text-xs font-bold shrink-0"
                           >
                             Retry Connection ⟳
                           </Button>
@@ -1341,11 +1341,11 @@ export const IncubatorHub: React.FC = () => {
                       {pinnedCalls.length > 0 && (
                         <div className="space-y-3">
                           <div className="flex items-center gap-2">
-                            <span className="px-3 py-1 rounded-md bg-surface border border-border-default text-white font-mono text-xs font-black uppercase inline-flex items-center gap-1.5">
-                              <Pin className="w-3.5 h-3.5 text-brand" />
+                            <span className="px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 text-mint-300 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] inline-flex items-center gap-1.5">
+                              <Pin className="w-3.5 h-3.5 text-mint-400" />
                               <span>PINNED PRIORITY ({pinnedCalls.length})</span>
                             </span>
-                            <span className="font-sans text-xs text-muted">
+                            <span className="font-sans text-xs text-text-secondary">
                               High-priority setups highlighted for this workspace
                             </span>
                           </div>
@@ -1391,10 +1391,10 @@ export const IncubatorHub: React.FC = () => {
                       ) : apiLoading && alphas.length === 0 ? (
                         <TradeWorkspaceSkeleton rows={6} />
                       ) : (
-                        <div className="rounded-xl bg-surface border border-border-default overflow-x-auto">
+                        <div className="rounded-card bg-surface border border-default overflow-x-auto">
                           <table className="w-full text-left border-collapse min-w-[740px]">
                             <thead>
-                              <tr className="border-b border-border-default bg-surface-card font-mono text-[11px] text-muted uppercase tracking-wider">
+                              <tr className="border-b border-default bg-surface font-mono text-[11px] text-text-secondary uppercase tracking-wider">
                                 <th className="py-3.5 px-4 font-bold">Token &amp; Chain</th>
                                 <th className="py-3.5 px-4 font-bold">Contract Address (CA)</th>
                                 <th className="py-3.5 px-4 text-right font-bold">Entry MC</th>
@@ -1404,11 +1404,11 @@ export const IncubatorHub: React.FC = () => {
                                 <th className="py-3.5 px-4 text-right font-bold">Actions</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-border-default font-sans text-xs">
+                            <tbody className="divide-y divide-default font-sans text-xs">
                               {filteredTokens.length === 0 ? (
                                 <tr>
                                   <td colSpan={7} className="py-10 text-center space-y-3">
-                                    <p className="text-muted font-mono text-xs">
+                                    <p className="text-text-secondary font-mono text-xs">
                                       No calls match active filters in this workspace.
                                     </p>
                                     {activeFilterableWorkspace && (
@@ -1440,7 +1440,7 @@ export const IncubatorHub: React.FC = () => {
                                           setInspectedToken(token);
                                         }
                                       }}
-                                      className="hover:bg-surface-card/70 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                                      className="hover:bg-elevated transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
                                     >
                                       <td className="py-3.5 px-4">
                                         <div className="flex items-center gap-3">
@@ -1454,23 +1454,23 @@ export const IncubatorHub: React.FC = () => {
                                           />
                                           <div>
                                             <div className="flex items-center gap-1.5 flex-wrap">
-                                              <span className="font-bold text-white">{token.name}</span>
-                                              <span className="font-mono text-xs text-brand font-bold">
+                                              <span className="font-bold text-text-primary">{token.name}</span>
+                                              <span className="font-mono text-xs text-mint-400 font-bold">
                                                 {token.ticker}
                                               </span>
                                               {token.outcome === 'PROFIT' && (
-                                                <span className="px-1.5 py-0.2 rounded bg-brand text-canvas font-mono text-[10px] font-black uppercase">
+                                                <span className="px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 text-mint-300 font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
                                                   PROFIT ✓
                                                 </span>
                                               )}
                                               {token.outcome === 'LOSS' && (
-                                                <span className="px-1.5 py-0.2 rounded bg-danger text-white font-mono text-[10px] font-black uppercase">
+                                                <span className="px-2 py-0.5 rounded-badge border border-status-error/40 bg-status-error/10 text-status-error font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
                                                   LOSS ✕
                                                 </span>
                                               )}
                                             </div>
-                                            <div className="font-mono text-[11px] text-muted flex items-center gap-2 mt-0.5">
-                                              <span className="px-1.5 py-0.2 rounded bg-surface-card border border-border-default text-white font-bold">
+                                            <div className="font-mono text-[11px] text-text-secondary flex items-center gap-2 mt-0.5">
+                                              <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-tertiary text-[10px] font-semibold uppercase tracking-[0.05em]">
                                                 {token.chain}
                                               </span>
                                               <span>&bull;</span>
@@ -1489,37 +1489,37 @@ export const IncubatorHub: React.FC = () => {
                                             onClick={(e) =>
                                               handleCopyText(token.ca!, `tbl-${token.id}`, token.ticker, e)
                                             }
-                                            className="h-7 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-card hover:bg-surface-3 border border-border-default text-white font-semibold tnum text-xs"
+                                            className="h-8 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-input bg-graphite-850 hover:bg-elevated border border-default text-text-primary font-semibold tnum text-xs"
                                           >
                                             <span>
                                               {token.ca.slice(0, 6)}...{token.ca.slice(-4)}
                                             </span>
                                             {copiedId === `tbl-${token.id}` ? (
-                                              <Check className="w-3.5 h-3.5 text-brand shrink-0" />
+                                              <Check className="w-3.5 h-3.5 text-mint-400 shrink-0" />
                                             ) : (
-                                              <Copy className="w-3.5 h-3.5 text-brand shrink-0" />
+                                              <Copy className="w-3.5 h-3.5 text-mint-400 shrink-0" />
                                             )}
                                           </Button>
                                         )}
                                       </td>
 
                                       <td className="py-3.5 px-4 text-right font-mono tnum">
-                                        <div className="font-bold text-white text-sm">
+                                        <div className="font-bold text-text-primary text-sm">
                                           <MetricText value={token.entryMarketCap || null} />
                                         </div>
                                       </td>
 
                                       <td className="py-3.5 px-4 text-right font-mono tnum">
-                                        <div className="font-black text-brand-bright text-sm">
+                                        <div className="font-black text-mint-400 text-sm">
                                           <MetricText value={token.marketCap || null} />
                                         </div>
                                       </td>
 
                                       <td className="py-3.5 px-4 text-center font-mono text-xs">
-                                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-card border border-border-default">
-                                          <span className="text-white font-bold">Lvl {token.risk}/5</span>
-                                          <span className="text-dim">&bull;</span>
-                                          <span className="text-alpha-primary font-bold">
+                                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-badge bg-graphite-750 border border-graphite-600">
+                                          <span className="text-text-primary font-bold">Lvl {token.risk}/5</span>
+                                          <span className="text-text-tertiary">&bull;</span>
+                                          <span className="text-mint-400 font-bold">
                                             {token.riskRewardRatio || '2.5:1'}
                                           </span>
                                         </div>
@@ -1530,9 +1530,9 @@ export const IncubatorHub: React.FC = () => {
                                           {token.takeProfits.map((tp) => (
                                             <span
                                               key={tp.label}
-                                              className={`px-1.5 py-0.5 rounded text-[11px] font-extrabold border ${tp.hit
-                                                ? 'bg-brand text-canvas border-brand'
-                                                : 'bg-surface-card text-white border-border-default'
+                                              className={`px-2 py-0.5 rounded-badge text-[10px] font-semibold uppercase tracking-[0.05em] border ${tp.hit
+                                                ? 'border-mint-700 bg-mint-900/40 text-mint-300'
+                                                : 'border-graphite-600 bg-graphite-750 text-text-tertiary'
                                                 }`}
                                             >
                                               {tp.label}
@@ -1551,11 +1551,11 @@ export const IncubatorHub: React.FC = () => {
                                               e.stopPropagation();
                                               toggleWatchlist(token.id);
                                             }}
-                                            className="h-8 w-8 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default inline-flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                                            className="h-8 w-8 rounded-input bg-graphite-850 hover:bg-elevated border border-default inline-flex items-center justify-center cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
                                             title="Toggle Watchlist"
                                           >
                                             <Star
-                                              className={`w-3.5 h-3.5 ${starred ? 'text-amber fill-amber' : 'text-muted'
+                                              className={`w-3.5 h-3.5 ${starred ? 'text-status-warning fill-status-warning' : 'text-text-tertiary'
                                                 }`}
                                             />
                                           </button>
@@ -1564,10 +1564,10 @@ export const IncubatorHub: React.FC = () => {
                                             target="_blank"
                                             rel="noreferrer"
                                             onClick={(e) => e.stopPropagation()}
-                                            className="h-8 inline-flex items-center gap-1 px-3 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default hover:border-brand text-white font-extrabold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                                            className="h-8 inline-flex items-center gap-1 px-3 rounded-input bg-graphite-850 hover:bg-elevated border border-default hover:border-accent text-text-primary font-extrabold focus:ring-2 focus:ring-focus focus:ring-offset-2"
                                           >
                                             <span>Market</span>
-                                            <ExternalLink className="w-3.5 h-3.5 text-brand" />
+                                            <ExternalLink className="w-3.5 h-3.5 text-mint-400" />
                                           </a>
                                         </div>
                                       </td>
@@ -1582,17 +1582,17 @@ export const IncubatorHub: React.FC = () => {
 
                       {/* Top Performing Alpha Calls (exclusive to Alpha inner feed — avoids duplication) */}
                       {activeFeedTab === 'ALPHA' && topAlphaMovers.length > 0 && (
-                        <div className="rounded-xl bg-surface border border-border-default p-5 space-y-4">
-                          <div className="pb-3 border-b border-border-default">
-                            <h3 className="font-sans text-base font-extrabold text-white">
+                        <div className="bg-surface border border-default rounded-card p-5 space-y-4">
+                          <div className="pb-3 border-b border-default">
+                            <h3 className="font-sans text-base font-extrabold text-text-primary">
                               Top Performing Alpha Calls
                             </h3>
-                            <p className="font-sans text-xs text-muted">
+                            <p className="font-sans text-xs text-text-secondary">
                               Click any call to inspect setup telemetry or open external market links
                             </p>
                           </div>
 
-                          <div className="divide-y divide-border-default">
+                          <div className="divide-y divide-default">
                             {topAlphaMovers.map((coin, idx) => {
                               const marketUrl = getPrimaryMarketUrl(coin);
                               return (
@@ -1608,10 +1608,10 @@ export const IncubatorHub: React.FC = () => {
                                       setInspectedToken(coin);
                                     }
                                   }}
-                                  className="py-3 flex items-center justify-between gap-3 hover:bg-surface-card/60 px-2 rounded-lg cursor-pointer transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-brand"
+                                  className="py-3 flex items-center justify-between gap-3 hover:bg-elevated px-2 rounded-input cursor-pointer transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2"
                                 >
                                   <div className="flex items-center gap-3 min-w-0">
-                                    <span className="font-mono text-xs text-muted w-4 tnum">
+                                    <span className="font-mono text-xs text-text-tertiary w-4 tnum">
                                       {idx + 1}
                                     </span>
                                     <TokenArtwork
@@ -1624,18 +1624,18 @@ export const IncubatorHub: React.FC = () => {
                                     />
                                     <div className="min-w-0">
                                       <div className="flex items-center gap-1.5">
-                                        <span className="font-sans font-bold text-sm text-white truncate">
+                                        <span className="font-sans font-bold text-sm text-text-primary truncate">
                                           {coin.name}
                                         </span>
-                                        <span className="font-mono text-xs text-brand font-bold">
+                                        <span className="font-mono text-xs text-mint-400 font-bold">
                                           {coin.ticker}
                                         </span>
-                                        <span className="px-1.5 py-0.5 rounded bg-surface-card border border-border-default font-mono text-xs text-white">
+                                        <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-tertiary">
                                           {coin.chain}
                                         </span>
                                       </div>
 
-                                      <div className="flex flex-wrap items-center gap-2 mt-1 font-mono text-xs text-muted">
+                                      <div className="flex flex-wrap items-center gap-2 mt-1 font-mono text-xs text-text-secondary">
                                         <span className="tnum">
                                           MC {coin.marketCap} &bull; {coin.riskRewardRatio} &bull; TP{' '}
                                           {coin.takeProfits.map((t) => t.label).join('/')}
@@ -1647,7 +1647,7 @@ export const IncubatorHub: React.FC = () => {
 
                                   <div className="text-right font-mono tnum shrink-0">
                                     <div
-                                      className={`text-sm font-bold ${coin.change24hPct !== null && coin.change24hPct < 0 ? 'text-danger' : 'text-brand'
+                                      className={`text-sm font-bold ${coin.change24hPct !== null && coin.change24hPct < 0 ? 'text-price-down' : 'text-price-up'
                                         }`}
                                     >
                                       <MetricText value={formatChangePct(coin.change24hPct)} />
@@ -1657,7 +1657,7 @@ export const IncubatorHub: React.FC = () => {
                                       target="_blank"
                                       rel="noreferrer"
                                       onClick={(e) => e.stopPropagation()}
-                                      className="inline-flex items-center gap-1 text-xs text-brand hover:underline mt-1 font-bold rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                                      className="inline-flex items-center gap-1 text-xs text-mint-400 hover:underline mt-1 font-bold rounded focus:ring-2 focus:ring-focus focus:ring-offset-2"
                                     >
                                       <span>Open Market</span>
                                       <ExternalLink className="w-3 h-3" />
@@ -1688,12 +1688,12 @@ export const IncubatorHub: React.FC = () => {
             ) : (
               <div
                 data-testid="submit-alpha-workspace"
-                className="rounded-xl bg-surface border border-border-default p-6 space-y-3"
+                className="bg-surface border border-default rounded-card p-5 space-y-3"
               >
-                <div className="font-mono text-xs font-bold uppercase tracking-wider text-brand">
+                <div className="font-mono text-xs font-bold uppercase tracking-wider text-mint-400">
                   PRO Community Alpha Submission
                 </div>
-                <p className="font-sans text-sm text-muted max-w-2xl">
+                <p className="font-sans text-sm text-text-secondary max-w-2xl">
                   Your verified PRO session is active. Community Alpha call submission controls are available here without leaving your workspace.
                 </p>
               </div>

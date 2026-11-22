@@ -153,14 +153,14 @@ export function StakeClientView({
     >
       {/* Page Header */}
       <div className={embedded ? 'space-y-1.5' : 'space-y-2 text-center'}>
-        <h1 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-tl-primary">
+        <h1 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary">
           Stake $H42 to unlock Pro
         </h1>
         <p
           className={
             embedded
-              ? 'font-sans text-sm text-tl-secondary leading-relaxed max-w-xl'
-              : 'font-sans text-sm text-tl-secondary leading-relaxed max-w-md mx-auto'
+              ? 'font-sans text-sm text-text-secondary leading-relaxed max-w-xl'
+              : 'font-sans text-sm text-text-secondary leading-relaxed max-w-md mx-auto'
           }
         >
           Real-time signals, push alerts, and full terminal access. Stake for 90 days to qualify.
@@ -195,25 +195,25 @@ export function StakeClientView({
       ) : (
         <div
           data-testid="stake-pro-active-summary"
-          className="rounded-xl bg-ink-850 border border-mint-600/60 p-6 sm:p-8 shadow-none space-y-5"
+          className="rounded-card bg-surface border border-accent p-6 space-y-5"
         >
           <div className="space-y-2 text-center">
-            <span className="inline-flex items-center px-3 py-1 rounded-full font-mono text-xs font-bold bg-mint-900/50 text-mint-400 border border-mint-700/60">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-badge font-mono text-[10px] font-semibold uppercase tracking-[0.05em] bg-mint-900/40 text-mint-300 border border-mint-700">
               PRO MEMBERSHIP ACTIVE
             </span>
-            <h2 className="font-sans text-xl font-bold text-tl-primary">
+            <h2 className="font-sans text-xl font-bold text-text-primary">
               Full Terminal Access Unlocked
             </h2>
-            <p className="font-sans text-sm text-tl-secondary">
+            <p className="font-sans text-sm text-text-secondary">
               Manage Telegram notifications in the Account Drawer → Notifications tab.
             </p>
           </div>
 
-          <div className="pt-3 border-t border-ink-700 space-y-2">
+          <div className="pt-3 border-t border-default space-y-2">
             <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-mint-400">
               PRO BENEFITS
             </div>
-            <ul className="space-y-1.5 font-sans text-xs text-tl-secondary">
+            <ul className="space-y-1.5 font-sans text-xs text-text-secondary">
               {[
                 'Alpha Calls access',
                 'Max Alpha access',
@@ -242,7 +242,7 @@ export function StakeClientView({
                 <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               </a>
             )}
-            <p className="font-mono text-[11px] text-tl-tertiary">
+            <p className="font-mono text-[11px] text-text-tertiary">
               Unstake · subject to 90-day cooldown • Powered by StakePoint
             </p>
           </div>

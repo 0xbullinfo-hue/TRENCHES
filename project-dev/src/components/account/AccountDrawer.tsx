@@ -327,7 +327,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
       <div
         data-testid="account-drawer-backdrop"
         onClick={drawer.closeDrawer}
-        className="fixed inset-0 bg-ink-950/80"
+        className="fixed inset-0 bg-canvas/80"
         aria-hidden="true"
       />
 
@@ -338,22 +338,22 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
         aria-label="Account Drawer"
         tabIndex={-1}
         data-testid="account-drawer"
-        className="relative z-10 w-full sm:max-w-xl h-full bg-ink-900 border-l border-ink-700 flex flex-col overflow-hidden focus:outline-none"
+        className="relative z-10 w-full sm:max-w-xl h-full bg-surface border-l border-default flex flex-col overflow-hidden focus:outline-none"
       >
         {/* Header */}
-        <div className="px-4 sm:px-5 py-4 border-b border-ink-700 bg-ink-850 flex items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-4 border-b border-default bg-canvas flex items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-mint-400">
               Account Drawer
             </div>
-            <div className="font-mono text-xs font-bold text-tl-primary truncate tabular-nums">
+            <div className="font-mono text-xs font-bold text-text-primary truncate tabular-nums">
               {authSession.walletConnected && shortAddress
                 ? shortAddress
                 : 'Guest Session'}
             </div>
             <div
               data-testid="drawer-membership-strip"
-              className="font-mono text-[11px] font-semibold text-tl-secondary uppercase truncate tabular-nums"
+              className="font-mono text-[11px] font-semibold text-text-secondary uppercase truncate tabular-nums"
             >
               {membershipLabel}
             </div>
@@ -365,7 +365,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
             data-testid="close-account-drawer"
             aria-label="Close Account Drawer"
             onClick={drawer.closeDrawer}
-            className="h-10 w-10 rounded-lg border border-ink-600 bg-ink-800 hover:bg-ink-750 hover:border-mint-500 text-tl-secondary hover:text-tl-primary inline-flex items-center justify-center transition-colors shrink-0 tl-focus-ring"
+            className="h-10 w-10 rounded-input border border-default bg-elevated hover:border-strong text-text-secondary hover:text-text-primary inline-flex items-center justify-center transition-colors shrink-0 tl-focus-ring"
           >
             <X className="w-4 h-4" />
           </button>
@@ -375,9 +375,9 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
         {drawer.showFirstOpenHelper && (
           <div
             data-testid="drawer-first-open-helper"
-            className="mx-4 sm:mx-5 mt-3 px-3.5 py-2.5 rounded-lg bg-ink-850 border border-mint-600/40 flex items-center justify-between gap-2"
+            className="mx-4 sm:mx-5 mt-3 px-3.5 py-2.5 rounded-input bg-elevated border border-accent flex items-center justify-between gap-2"
           >
-            <span className="font-sans text-xs text-tl-primary">
+            <span className="font-sans text-xs text-text-primary">
               Your account settings, wallet, and Telegram are here.
             </span>
             <button
@@ -385,7 +385,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
               data-testid="dismiss-first-open-helper"
               aria-label="Dismiss helper"
               onClick={drawer.dismissFirstOpenHelper}
-              className="text-tl-secondary hover:text-tl-primary p-1.5 rounded-md tl-focus-ring"
+              className="text-text-secondary hover:text-text-primary p-1.5 rounded-md tl-focus-ring"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -396,7 +396,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
         <div
           role="tablist"
           aria-label="Account drawer sections"
-          className="px-4 sm:px-5 pt-3 pb-2.5 border-b border-ink-700 flex items-center gap-1.5 overflow-x-auto bg-ink-850/70"
+          className="px-4 sm:px-5 pt-3 pb-2.5 border-b border-default flex items-center gap-1.5 overflow-x-auto bg-canvas/70"
         >
           {tabs.map((tab, idx) => {
             const Icon = tab.icon;
@@ -416,15 +416,15 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                 tabIndex={selected ? 0 : -1}
                 onClick={() => drawer.setActiveTab(tab.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                className={`h-9 px-3 rounded-lg border font-mono text-[11px] font-semibold uppercase inline-flex items-center gap-1.5 whitespace-nowrap transition-colors shrink-0 tl-focus-ring ${selected
-                  ? 'bg-ink-800 border-mint-500/60 text-mint-400'
-                  : 'bg-ink-900 border-ink-700 text-tl-secondary hover:text-tl-primary hover:border-ink-500'
+                className={`h-9 px-3 rounded-input border font-mono text-[11px] font-semibold uppercase inline-flex items-center gap-1.5 whitespace-nowrap transition-colors shrink-0 tl-focus-ring ${selected
+                  ? 'bg-elevated border-accent text-mint-400'
+                  : 'bg-surface border-default text-text-secondary hover:text-text-primary hover:border-strong'
                   }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{tab.label}</span>
                 {typeof tab.badge === 'number' && tab.badge > 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-mint-400 text-tl-inverse text-[10px] font-bold leading-none tabular-nums">
+                  <span className="px-1.5 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 text-mint-300 text-[10px] font-bold leading-none tabular-nums">
                     {tab.badge}
                   </span>
                 )}
@@ -480,7 +480,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
               {drawer.actionableNotifications.length > 0 && (
                 <section
                   data-testid="drawer-submission-notifications"
-                  className="rounded-xl bg-ink-850 border border-mint-600/45 p-4 space-y-3 shadow-none"
+                  className="rounded-card bg-surface border border-accent p-5 space-y-3"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="font-mono text-xs font-semibold uppercase text-mint-400">
@@ -504,13 +504,13 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                     {drawer.actionableNotifications.map((notif) => (
                       <div
                         key={notif.id}
-                        className="p-2.5 rounded-lg bg-ink-800 border border-ink-600 flex items-center justify-between gap-2 text-xs font-mono"
+                        className="p-2.5 rounded-input bg-graphite-850 flex items-center justify-between gap-2 text-xs font-mono"
                       >
                         <div className="min-w-0">
-                          <div className="font-sans font-semibold text-tl-primary truncate">
+                          <div className="font-sans font-semibold text-text-primary truncate">
                             {notif.campaignTitle}
                           </div>
-                          <div className="text-[11px] text-tl-secondary">
+                          <div className="text-[11px] text-text-secondary">
                             Status: <strong className="text-mint-400">{notif.status}</strong>
                           </div>
                         </div>
@@ -550,8 +550,8 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
               className="space-y-4 tl-focus-ring rounded-lg"
             >
               {needsVerification && (
-                <div className="rounded-xl bg-ink-850 border border-ink-700 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="font-sans text-xs text-tl-secondary">
+                <div className="rounded-card bg-surface border border-default p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="font-sans text-xs text-text-secondary">
                     Verify your wallet on Overview first to connect or manage Telegram alerts.
                   </div>
                   <button
@@ -586,9 +586,9 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
               data-testid="drawer-panel-wallet"
               className="space-y-4 tl-focus-ring rounded-lg"
             >
-              <section className="rounded-xl bg-ink-850 border border-ink-700 p-4 space-y-3 shadow-none">
+              <section className="rounded-card bg-surface border border-default p-5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="font-mono text-xs font-semibold uppercase text-tl-primary">
+                  <div className="font-mono text-xs font-semibold uppercase text-text-primary">
                     Wallet &amp; Session Status
                   </div>
                   <span className="font-mono text-[11px] font-semibold uppercase text-mint-400">
@@ -596,14 +596,14 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                   </span>
                 </div>
 
-                <div className="font-mono text-xs text-tl-secondary break-all tabular-nums">
+                <div className="font-mono text-xs text-text-secondary break-all tabular-nums">
                   {authSession.walletConnected && publicKeyBase58
                     ? publicKeyBase58
                     : 'No Solana wallet connected.'}
                 </div>
 
                 {authSession.expiresAt && (
-                  <div className="font-mono text-[11px] text-tl-tertiary tabular-nums">
+                  <div className="font-mono text-[11px] text-text-tertiary tabular-nums">
                     Session expires: {new Date(authSession.expiresAt).toLocaleString()}
                   </div>
                 )}
@@ -640,7 +640,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                         variant="ghost"
                         size="sm"
                         onClick={() => void disconnectDemoOrWallet()}
-                        className="text-tl-secondary hover:text-status-error"
+                        className="text-text-secondary hover:text-status-error"
                       >
                         <LogOut className="w-3.5 h-3.5" />
                         <span>Disconnect</span>
@@ -652,17 +652,17 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
 
               <section
                 data-testid="drawer-evm-binding"
-                className="rounded-xl bg-ink-850 border border-ink-700 p-4 space-y-3 shadow-none"
+                className="rounded-card bg-surface border border-default p-5 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-sans text-section-title text-tl-primary">
+                  <h3 className="font-sans text-section-title text-text-primary">
                     Multi-Chain EVM Binding
                   </h3>
-                  <span className="font-mono text-[11px] text-tl-tertiary uppercase">
+                  <span className="font-mono text-[11px] text-text-tertiary uppercase">
                     {boundEvmAddress ? 'EVM MAPPED' : 'OPTIONAL'}
                   </span>
                 </div>
-                <p className="font-sans text-xs text-tl-secondary leading-relaxed">
+                <p className="font-sans text-xs text-text-secondary leading-relaxed">
                   Optionally bind a 0x EVM address for ETH, Base, BSC, and AVAX call notifications.
                 </p>
 
@@ -693,22 +693,22 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                     </Button>
                   </form>
                 ) : (
-                  <div className="flex items-center justify-between w-full px-3 py-2 rounded-lg bg-ink-800 border border-mint-700/60 font-mono text-xs">
-                    <span className="text-tl-primary truncate">{boundEvmAddress}</span>
+                  <div className="flex items-center justify-between w-full px-3 py-2 rounded-input bg-graphite-850 font-mono text-xs">
+                    <span className="text-text-primary truncate">{boundEvmAddress}</span>
                     <button
                       type="button"
                       onClick={() => {
                         setBoundEvmAddress('');
                         setEvmState({ wallet: publicKeyBase58, draft: null, message: null });
                       }}
-                      className="text-tl-secondary hover:text-status-error ml-2 text-xs underline shrink-0 tl-focus-ring rounded px-1"
+                      className="text-text-secondary hover:text-status-error ml-2 text-xs underline shrink-0 tl-focus-ring rounded px-1"
                     >
                       Change
                     </button>
                   </div>
                 )}
                 {evmMessage && (
-                  <p className="font-mono text-[11px] text-tl-secondary">{evmMessage}</p>
+                  <p className="font-mono text-[11px] text-text-secondary">{evmMessage}</p>
                 )}
               </section>
 
@@ -725,25 +725,25 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
               data-testid="drawer-panel-getting-started"
               className="space-y-4 tl-focus-ring rounded-lg"
             >
-              <section className="rounded-xl bg-ink-850 border border-ink-700 p-4 space-y-2.5 shadow-none">
-                <div className="font-mono text-xs font-semibold uppercase text-tl-primary flex items-center gap-1.5">
+              <section className="rounded-card bg-surface border border-default p-5 space-y-2.5">
+                <div className="font-mono text-xs font-semibold uppercase text-text-primary flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-mint-400" aria-hidden="true" />
                   <span>Setup Requirements</span>
                 </div>
                 <ul className="space-y-2 font-mono text-xs">
-                  <li className="flex items-center gap-2 text-tl-secondary">
+                  <li className="flex items-center gap-2 text-text-secondary">
                     {authSession.walletConnected ? (
                       <CheckCircle2 className="w-3.5 h-3.5 text-mint-400 shrink-0" aria-hidden="true" />
                     ) : (
-                      <Circle className="w-3.5 h-3.5 text-tl-tertiary shrink-0" aria-hidden="true" />
+                      <Circle className="w-3.5 h-3.5 text-text-tertiary shrink-0" aria-hidden="true" />
                     )}
                     <span>1. Solana wallet connected</span>
                   </li>
-                  <li className="flex items-center gap-2 text-tl-secondary">
+                  <li className="flex items-center gap-2 text-text-secondary">
                     {authSession.cryptoVerified ? (
                       <CheckCircle2 className="w-3.5 h-3.5 text-mint-400 shrink-0" aria-hidden="true" />
                     ) : (
-                      <Circle className="w-3.5 h-3.5 text-tl-tertiary shrink-0" aria-hidden="true" />
+                      <Circle className="w-3.5 h-3.5 text-text-tertiary shrink-0" aria-hidden="true" />
                     )}
                     <span>
                       2. Wallet verified via Overview{' '}
@@ -758,11 +758,11 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                       )}
                     </span>
                   </li>
-                  <li className="flex items-center gap-2 text-tl-secondary">
+                  <li className="flex items-center gap-2 text-text-secondary">
                     {drawer.telegramConnected ? (
                       <CheckCircle2 className="w-3.5 h-3.5 text-mint-400 shrink-0" aria-hidden="true" />
                     ) : (
-                      <Circle className="w-3.5 h-3.5 text-tl-tertiary shrink-0" aria-hidden="true" />
+                      <Circle className="w-3.5 h-3.5 text-text-tertiary shrink-0" aria-hidden="true" />
                     )}
                     <span>
                       3. Telegram connected{' '}
@@ -777,11 +777,11 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                       )}
                     </span>
                   </li>
-                  <li className="flex items-center gap-2 text-tl-secondary">
+                  <li className="flex items-center gap-2 text-text-secondary">
                     {onboardingComplete ? (
                       <CheckCircle2 className="w-3.5 h-3.5 text-mint-400 shrink-0" aria-hidden="true" />
                     ) : (
-                      <Circle className="w-3.5 h-3.5 text-tl-tertiary shrink-0" aria-hidden="true" />
+                      <Circle className="w-3.5 h-3.5 text-text-tertiary shrink-0" aria-hidden="true" />
                     )}
                     <span>4. Onboarding completed or dismissed</span>
                   </li>

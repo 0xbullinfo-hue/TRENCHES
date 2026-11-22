@@ -91,25 +91,25 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
     <div
       data-testid="onboarding-checklist"
       className={cn(
-        'p-5 sm:p-6 rounded-xl bg-ink-850 border border-ink-700 space-y-4 transition-colors shadow-none',
+        'p-5 rounded-card bg-surface border border-default space-y-4 transition-colors',
         className
       )}
     >
-      <div className="flex items-start justify-between gap-3 pb-3 border-b border-ink-700">
+      <div className="flex items-start justify-between gap-3 pb-3 border-b border-default">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-ink-800 border border-ink-600 flex items-center justify-center text-mint-400 shrink-0">
+          <div className="w-8 h-8 rounded-input bg-graphite-850 flex items-center justify-center text-mint-400 shrink-0">
             <Sparkles className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="font-sans text-section-title uppercase tracking-wide text-tl-primary">
+              <h2 className="font-sans text-section-title uppercase tracking-wide text-text-primary">
                 Getting Started in TrenchLabs HQ
               </h2>
-              <span className="font-mono text-xs px-2 py-0.5 rounded bg-ink-800 border border-ink-600 text-mint-400 font-semibold tabular-nums">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.05em] px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 tabular-nums">
                 {completedCount} of 4 Complete
               </span>
             </div>
-            <p className="font-sans text-xs text-tl-secondary">
+            <p className="font-sans text-xs text-text-secondary">
               Complete these 4 steps to get the full research, signal alert, and incubator experience.
             </p>
           </div>
@@ -121,7 +121,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
           variant="ghost"
           size="sm"
           onClick={handleDismiss}
-          className="w-8 h-8 p-0 text-tl-secondary hover:text-tl-primary"
+          className="w-8 h-8 p-0 text-text-secondary hover:text-text-primary"
           title="Dismiss onboarding checklist"
           aria-label="Dismiss onboarding checklist"
         >
@@ -132,17 +132,17 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
       {/* 4 Steps Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
         {/* Step 1 */}
-        <div className="p-3.5 rounded-lg bg-ink-800 border border-ink-600 space-y-2">
+        <div className="p-3.5 rounded-input bg-graphite-850 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-tl-secondary font-semibold">STEP 1</span>
+            <span className="text-text-secondary font-semibold">STEP 1</span>
             {step1Done ? (
               <CheckCircle2 className="w-4 h-4 text-mint-400" aria-hidden="true" />
             ) : (
-              <Circle className="w-4 h-4 text-tl-tertiary" aria-hidden="true" />
+              <Circle className="w-4 h-4 text-text-tertiary" aria-hidden="true" />
             )}
           </div>
-          <div className="font-semibold text-tl-primary font-sans text-xs">Connect Solana Wallet</div>
-          <p className="font-sans text-xs text-tl-secondary">
+          <div className="font-semibold text-text-primary font-sans text-xs">Connect Solana Wallet</div>
+          <p className="font-sans text-xs text-text-secondary">
             {step1Done
               ? 'Wallet connected and server-verified.'
               : 'Wallet connected — sign once in Overview to verify.'}
@@ -150,17 +150,17 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
         </div>
 
         {/* Step 2 */}
-        <div className="p-3.5 rounded-lg bg-ink-800 border border-ink-600 space-y-2">
+        <div className="p-3.5 rounded-input bg-graphite-850 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-tl-secondary font-semibold">STEP 2</span>
+            <span className="text-text-secondary font-semibold">STEP 2</span>
             {step2Done ? (
               <CheckCircle2 className="w-4 h-4 text-mint-400" aria-hidden="true" />
             ) : (
-              <Circle className="w-4 h-4 text-tl-tertiary" aria-hidden="true" />
+              <Circle className="w-4 h-4 text-text-tertiary" aria-hidden="true" />
             )}
           </div>
-          <div className="font-semibold text-tl-primary font-sans text-xs">Hold ~$20 in $H42</div>
-          <p className="font-sans text-xs text-tl-secondary">
+          <div className="font-semibold text-text-primary font-sans text-xs">Hold ~$20 in $H42</div>
+          <p className="font-sans text-xs text-text-secondary">
             {step2Done ? 'Member tier holding verified.' : 'Required for standard alpha access.'}
           </p>
           {!step2Done && (
@@ -168,7 +168,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
               href={BUY_LINKS.pump}
               target="_blank"
               rel="noreferrer"
-              className="font-semibold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 mt-1 text-xs rounded tl-focus-ring"
+              className="font-semibold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 mt-1 text-xs rounded focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
             >
               <span>Get $H42</span>
               <ExternalLink className="w-3 h-3" />
@@ -177,24 +177,24 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
         </div>
 
         {/* Step 3 */}
-        <div className="p-3.5 rounded-lg bg-ink-800 border border-ink-600 space-y-2">
+        <div className="p-3.5 rounded-input bg-graphite-850 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-tl-secondary font-semibold">STEP 3</span>
+            <span className="text-text-secondary font-semibold">STEP 3</span>
             {step3Done ? (
               <CheckCircle2 className="w-4 h-4 text-mint-400" aria-hidden="true" />
             ) : (
-              <Circle className="w-4 h-4 text-tl-tertiary" aria-hidden="true" />
+              <Circle className="w-4 h-4 text-text-tertiary" aria-hidden="true" />
             )}
           </div>
-          <div className="font-semibold text-tl-primary font-sans text-xs">Stake for Pro ($250)</div>
-          <p className="font-sans text-xs text-tl-secondary">
+          <div className="font-semibold text-text-primary font-sans text-xs">Stake for Pro ($250)</div>
+          <p className="font-sans text-xs text-text-secondary">
             {step3Done ? 'Pro tier unlocked (instant calls).' : 'Stake $H42 on StakePoint.'}
           </p>
           {!step3Done && (
             <Link
               href="/dashboard/stake"
               onClick={() => drawer?.closeDrawer()}
-              className="font-semibold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 mt-1 text-xs rounded tl-focus-ring"
+              className="font-semibold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 mt-1 text-xs rounded focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
             >
               <span>Stake on StakePoint</span>
               <ArrowRight className="w-3 h-3" />
@@ -203,17 +203,17 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
         </div>
 
         {/* Step 4 */}
-        <div className="p-3.5 rounded-lg bg-ink-800 border border-ink-600 space-y-2">
+        <div className="p-3.5 rounded-input bg-graphite-850 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-tl-secondary font-semibold">STEP 4</span>
+            <span className="text-text-secondary font-semibold">STEP 4</span>
             {step4Done ? (
               <CheckCircle2 className="w-4 h-4 text-mint-400" aria-hidden="true" />
             ) : (
-              <Circle className="w-4 h-4 text-tl-tertiary" aria-hidden="true" />
+              <Circle className="w-4 h-4 text-text-tertiary" aria-hidden="true" />
             )}
           </div>
-          <div className="font-semibold text-tl-primary font-sans text-xs">Explore Curated Alpha</div>
-          <p className="font-sans text-xs text-tl-secondary">Review trade milestones, CAs &amp; TP/SL.</p>
+          <div className="font-semibold text-text-primary font-sans text-xs">Explore Curated Alpha</div>
+          <p className="font-sans text-xs text-text-secondary">Review trade milestones, CAs &amp; TP/SL.</p>
           <Button
             type="button"
             theme="ink"

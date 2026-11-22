@@ -22,11 +22,11 @@ export function TradeWorkspaceSkeleton({
       aria-busy="true"
       aria-label="Loading incubator workspace"
       className={cn(
-        'w-full rounded-xl border border-border-default bg-surface p-4 space-y-3',
+        'w-full rounded-card border border-default bg-surface p-5 space-y-3',
         className
       )}
     >
-      <div className="flex items-center justify-between gap-4 pb-2 border-b border-border-default/60">
+      <div className="flex items-center justify-between gap-4 pb-2 border-b border-default">
         <Skeleton className="h-4 w-36" />
         <div className="flex items-center gap-3">
           <Skeleton className="h-4 w-20" />
@@ -38,7 +38,7 @@ export function TradeWorkspaceSkeleton({
       {Array.from({ length: rowCount }).map((_, idx) => (
         <div
           key={idx}
-          className="grid grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))] items-center gap-3 py-2 border-b border-border-default/40 last:border-b-0"
+          className="grid grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))] items-center gap-3 py-2 border-b border-subtle last:border-b-0"
         >
           <div className="flex items-center gap-3 min-w-0">
             <Skeleton className="h-8 w-8 rounded-full shrink-0" />

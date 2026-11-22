@@ -52,12 +52,12 @@ export function TelegramCountdown({
       <button
         type="button"
         onClick={onRegenerate}
-        className={`mt-2 text-xs text-danger underline ${roles.focusRing} ${className}`}
+        className={`mt-2 text-xs text-status-error underline ${roles.focusRing} ${className}`}
       >
         Invite expired — click to regenerate
       </button>
     ) : (
-      <p className={`mt-2 text-xs font-mono text-danger ${className}`}>
+      <p className={`mt-2 text-xs font-mono text-status-error ${className}`}>
         Verification link expired — request a new link.
       </p>
     );
@@ -67,7 +67,7 @@ export function TelegramCountdown({
     <p
       data-testid="telegram-expiry-countdown"
       className={`mt-2 text-xs font-mono tabular-nums ${
-        urgent ? 'text-danger' : 'text-muted'
+        urgent ? 'text-status-error' : 'text-text-secondary'
       } ${className}`}
     >
       ⏱ Invite expires in {mins}:{secs.toString().padStart(2, '0')}
@@ -82,8 +82,8 @@ function renderActionControl(
 ) {
   const cls =
     variant === 'primary'
-      ? `rounded-md bg-brand px-4 py-2 text-sm font-medium text-canvas hover:bg-brand/90 ${roles.focusRing}`
-      : `rounded-md border border-line px-4 py-2 text-sm text-ink hover:bg-surface-card ${roles.focusRing}`;
+      ? `h-10 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 px-4 py-2 text-sm font-medium text-text-inverse ${roles.focusRing}`
+      : `h-10 rounded-input border border-accent bg-transparent px-4 py-2 text-sm text-mint-400 hover:bg-mint-900/40 ${roles.focusRing}`;
 
   if (onAction && cta.href === null) {
     return (
@@ -95,7 +95,7 @@ function renderActionControl(
 
   if (cta.href && cta.external) {
     return (
-      <a href={cta.href} target="_blank" rel="noopener noreferrer" className={cls}>
+      <a href={cta.href} target="_blank" rel="noopener noreferrer" role="button" className={cls}>
         {cta.label}
       </a>
     );
@@ -105,6 +105,7 @@ function renderActionControl(
     return (
       <Link
         href={cta.href}
+        role="button"
         onClick={onAction ? () => onAction(cta.action) : undefined}
         className={cls}
       >
@@ -126,8 +127,8 @@ export function NextStepCard({
 }: Props) {
   if (state === 'pro_active') {
     return (
-      <div className="rounded-lg border border-line bg-surface-card px-4 py-3">
-        <p className="text-sm text-ink">
+      <div className="rounded-card border border-default bg-surface p-5">
+        <p className="text-sm text-text-primary">
           {signalCount !== undefined && signalCount > 0
             ? `You're receiving Pro signals in Telegram. ${signalCount} delivered this month.`
             : "You're receiving Pro signals in Telegram."}
@@ -137,18 +138,18 @@ export function NextStepCard({
   }
 
   return (
-    <div className="rounded-lg border border-line bg-surface-card p-4">
-      <h2 className="text-base font-semibold text-ink">{meta.title}</h2>
-      {meta.subtitle && <p className="mt-1 text-sm text-muted">{meta.subtitle}</p>}
+    <div className="rounded-card border border-default bg-surface p-5">
+      <h2 className="text-base font-semibold text-text-primary">{meta.title}</h2>
+      {meta.subtitle && <p className="mt-1 text-sm text-text-secondary">{meta.subtitle}</p>}
 
       {meta.checklist.length > 0 && (
         <ul className="mt-3 space-y-1.5">
           {meta.checklist.map((item, i) => (
             <li key={i} className="flex items-center gap-2 text-sm">
-              <span className={item.done ? 'text-brand' : 'text-dim'} aria-hidden>
+              <span className={item.done ? 'text-mint-400' : 'text-text-tertiary'} aria-hidden>
                 {item.done ? '✓' : '○'}
               </span>
-              <span className={item.done ? 'text-muted' : 'text-ink'}>{item.label}</span>
+              <span className={item.done ? 'text-text-secondary' : 'text-text-primary'}>{item.label}</span>
             </li>
           ))}
         </ul>

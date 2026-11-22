@@ -29,25 +29,25 @@ export function DashboardLedgerEmbed() {
   }, []);
 
   return (
-    <section id="ledger-embed" className="pt-8 border-t border-brand-border/30">
+    <section id="ledger-embed" className="pt-8 border-t border-default">
       {/* Closed State: Sleek banner with View Full Ledger button */}
       {!isOpen ? (
-        <div className="rounded-xl bg-surface-card border border-border-default hover:border-brand p-6 sm:p-7 transition-all duration-150 shadow-none">
+        <div className="rounded-card bg-surface border border-default hover:bg-elevated hover:border-strong p-6 transition-colors duration-150">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2">
-                <span className="text-2xs font-mono px-2 py-0.5 rounded-md bg-brand/15 text-brand border border-brand/30 uppercase font-bold flex items-center gap-1">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-badge bg-mint-900/40 text-mint-300 border border-mint-700 uppercase font-semibold tracking-[0.05em] flex items-center gap-1">
                   <ShieldCheck className="w-3 h-3" />
                   <span>Closed Calls Showcase</span>
                 </span>
-                <span className="text-2xs font-mono text-muted uppercase">
+                <span className="text-2xs font-mono text-text-secondary uppercase">
                   Verified Multipliers
                 </span>
               </div>
-              <h2 className="font-sans text-xl sm:text-2xl font-black uppercase tracking-tight text-white">
+              <h2 className="font-sans text-xl sm:text-2xl font-black uppercase tracking-tight text-text-primary">
                 Recent Call Performance Ledger
               </h2>
-              <p className="font-sans text-xs sm:text-sm text-muted max-w-2xl">
+              <p className="font-sans text-xs sm:text-sm text-text-secondary max-w-2xl">
                 Verified trade outcomes, multipliers achieved, and contract addresses recorded by the TrenchLabs team.
               </p>
             </div>
@@ -56,13 +56,13 @@ export function DashboardLedgerEmbed() {
               <button
                 type="button"
                 onClick={() => setIsOpen(true)}
-                className="w-full sm:w-auto h-11 px-5 rounded-lg bg-surface hover:bg-surface-elevated border border-border-default hover:border-brand text-white font-sans font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="w-full sm:w-auto h-10 px-5 rounded-input bg-transparent hover:bg-elevated border border-default hover:border-strong text-text-primary font-sans font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tl-focus-ring"
               >
                 <span>Preview Inline</span>
               </button>
               <Link
                 href="/ledger"
-                className="w-full sm:w-auto h-11 px-6 rounded-lg bg-brand hover:bg-brand-bright text-canvas font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface-card"
+                className="w-full sm:w-auto h-10 px-6 rounded-input bg-transparent hover:bg-mint-900/40 text-mint-400 border border-accent hover:border-mint-500 font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer tl-focus-ring"
               >
                 <span>View full ledger</span>
                 <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
@@ -73,19 +73,19 @@ export function DashboardLedgerEmbed() {
       ) : (
         /* Open / Expanded State: Revealing the full max-4 cards grid */
         <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-brand-border/30">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-default">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="text-2xs font-mono px-2 py-0.5 rounded bg-brand/15 text-brand border border-brand/30 uppercase font-bold flex items-center gap-1">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-badge bg-mint-900/40 text-mint-300 border border-mint-700 uppercase font-semibold tracking-[0.05em] flex items-center gap-1">
                   <ShieldCheck className="w-3 h-3" />
                   <span>Closed Calls Showcase</span>
                 </span>
               </div>
-              <h2 className="font-sans text-xl sm:text-2xl font-black uppercase tracking-tight text-white flex items-center gap-2">
-                <BarChart3 className="w-5 h-5 text-brand" />
+              <h2 className="font-sans text-xl sm:text-2xl font-black uppercase tracking-tight text-text-primary flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-mint-400" />
                 <span>Recent Call Performance Ledger</span>
               </h2>
-              <p className="font-sans text-xs sm:text-sm text-muted">
+              <p className="font-sans text-xs sm:text-sm text-text-secondary">
                 Latest verified trade outcomes recorded by the TrenchLabs team.
               </p>
             </div>
@@ -93,7 +93,7 @@ export function DashboardLedgerEmbed() {
             <div className="flex items-center gap-3">
               <Link
                 href="/ledger"
-                className="h-10 px-4 rounded-lg bg-surface hover:bg-surface-elevated border border-brand text-white hover:text-brand font-sans text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-10 px-4 rounded-input bg-transparent hover:bg-mint-900/40 border border-accent text-mint-400 font-sans text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer tl-focus-ring"
               >
                 <span>Full Ledger Page</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -101,7 +101,7 @@ export function DashboardLedgerEmbed() {
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="h-10 px-4 rounded-lg bg-surface hover:bg-surface-elevated border border-brand-border/40 hover:border-brand text-muted hover:text-white font-sans text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-10 px-4 rounded-input bg-transparent hover:bg-elevated border border-default text-text-secondary hover:text-text-primary font-sans text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer tl-focus-ring"
               >
                 <ChevronUp className="w-4 h-4" />
                 <span>Hide Ledger</span>

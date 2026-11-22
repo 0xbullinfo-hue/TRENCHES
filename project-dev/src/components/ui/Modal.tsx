@@ -107,7 +107,7 @@ export const Modal: React.FC<ModalProps> = ({
         aria-label={ariaLabel}
         tabIndex={-1}
         className={cn(
-          'relative w-full max-w-lg rounded-xl border border-border-default bg-surface p-6 shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+          'relative w-full max-w-lg rounded-card border border-default bg-surface p-6 focus:outline-none focus:ring-2 focus:ring-focus',
           className
         )}
       >

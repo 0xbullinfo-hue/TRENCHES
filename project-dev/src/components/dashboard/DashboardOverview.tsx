@@ -254,25 +254,27 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         >
           <div
             data-testid="overview-alert-verify-wallet"
-            className={`rounded-xl bg-ink-850 border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-none ${
-              verificationError ? 'border-status-error/60' : 'border-mint-500/45'
+            className={`bg-surface border rounded-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              verificationError
+                ? 'border-status-error/30 border-l-[3px]'
+                : 'border-accent border-l-[3px]'
             }`}
           >
             <div className="flex items-start sm:items-center gap-3 min-w-0">
               <div
-                className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
+                className={`w-9 h-9 rounded-input flex items-center justify-center shrink-0 ${
                   verificationError
-                    ? 'bg-status-error/10 border-status-error/40 text-status-error'
-                    : 'bg-ink-800 border-ink-600 text-mint-400'
+                    ? 'bg-status-error/10 text-status-error'
+                    : 'bg-graphite-850 text-mint-400'
                 }`}
               >
                 <KeyRound className="w-4 h-4" aria-hidden="true" />
               </div>
               <div className="min-w-0 space-y-0.5">
-                <div className="font-sans text-xs font-semibold uppercase tracking-wide text-tl-primary">
+                <div className="font-sans text-xs font-semibold uppercase tracking-wide text-text-primary">
                   {verificationError ? 'Verification Incomplete' : 'Wallet Signature Required'}
                 </div>
-                <p className="font-sans text-xs text-tl-secondary leading-snug">
+                <p className="font-sans text-xs text-text-secondary leading-snug">
                   Sign a one-time verification message in {shortAddress} to load gated Alpha calls and confirm stakes.
                 </p>
                 {verificationError && (
@@ -306,7 +308,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                 data-testid="dismiss-verification-banner"
                 aria-label="Dismiss verification banner"
                 onClick={handleDismissVerify}
-                className="h-10 w-10 rounded-lg border border-ink-600 bg-ink-800 hover:bg-ink-750 hover:border-mint-500 text-tl-secondary hover:text-tl-primary inline-flex items-center justify-center transition-colors tl-focus-ring"
+                className="h-10 w-10 rounded-input bg-transparent hover:bg-elevated text-text-secondary hover:text-text-primary inline-flex items-center justify-center transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -325,16 +327,16 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         <section
           data-testid="overview-block-membership"
           aria-label="Membership status"
-          className="rounded-xl bg-ink-850 border border-ink-700 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-none"
+          className="bg-surface border border-default rounded-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
         >
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-tl-secondary">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
                 <ShieldCheck className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
                 <span>Membership Status</span>
               </span>
               {effectiveAuthSession.walletConnected && shortAddress && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-ink-800 border border-ink-600 font-mono text-[11px] text-tl-primary tabular-nums">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-mint-300 tabular-nums">
                   <Wallet className="w-3 h-3 text-mint-400" aria-hidden="true" />
                   <span>{shortAddress}</span>
                 </span>
@@ -342,7 +344,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             </div>
             <h1
               data-testid="overview-membership-status"
-              className="font-mono text-sm sm:text-base font-bold text-tl-primary tracking-wide uppercase tabular-nums"
+              className="font-mono text-sm sm:text-base font-bold text-text-primary tracking-wide uppercase tabular-nums"
             >
               {model.membershipLabel}
             </h1>
@@ -384,7 +386,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             {BUY_LOCK ? (
               <LaunchLockedButton
                 theme="ink"
-                className="h-10 px-3.5 rounded-lg font-sans text-xs font-semibold uppercase tracking-wide inline-flex items-center gap-1.5"
+                className="h-10 px-3.5 rounded-input font-sans text-xs font-semibold uppercase tracking-wide inline-flex items-center gap-1.5"
               >
                 <span>Buy $H42</span>
               </LaunchLockedButton>
@@ -412,32 +414,32 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           <section
             data-testid="overview-block-latest-alpha"
             aria-label="Latest Alpha teaser"
-            className="rounded-xl bg-ink-850 border border-ink-700 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-none"
+            className="bg-surface border border-default rounded-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           >
             {model.latestAlpha ? (
               <>
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-ink-800 border border-ink-600 font-mono text-[11px] font-semibold uppercase tracking-wide text-tl-primary">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-mint-300">
                       {featuredIsMax ? (
-                        <Zap className="w-3 h-3 text-tl-secondary" aria-hidden="true" />
+                        <Zap className="w-3 h-3 text-mint-300" aria-hidden="true" />
                       ) : (
-                        <Target className="w-3 h-3 text-tl-secondary" aria-hidden="true" />
+                        <Target className="w-3 h-3 text-mint-300" aria-hidden="true" />
                       )}
                       <span>{featuredIsMax ? 'Latest Max Alpha' : 'Latest Alpha'}</span>
                     </span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-ink-800 border border-ink-600 font-mono text-[11px] font-semibold uppercase text-tl-secondary">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-tertiary">
                       {model.latestAlpha.chain}
                     </span>
-                    <span className="inline-flex items-center gap-1 font-mono text-xs text-tl-tertiary tabular-nums">
+                    <span className="inline-flex items-center gap-1 font-mono text-xs text-text-tertiary tabular-nums">
                       <Clock className="w-3 h-3" aria-hidden="true" />
                       <span>{formatAlphaPublishedTime(model.latestAlpha)}</span>
                     </span>
                   </div>
-                  <div className="font-sans text-section-title text-tl-primary truncate">
+                  <div className="font-sans text-section-title text-text-primary truncate">
                     {model.latestAlpha.ticker} — {model.latestAlpha.name}
                   </div>
-                  <p className="font-sans text-research-body text-tl-secondary line-clamp-1">
+                  <p className="font-sans text-research-body text-text-secondary line-clamp-1">
                     {model.latestAlpha.summary}
                   </p>
                 </div>
@@ -469,11 +471,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full"
               >
                 <div className="space-y-1">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-ink-800 border border-ink-600 font-mono text-[11px] font-semibold uppercase tracking-wide text-tl-primary">
-                    <Target className="w-3 h-3 text-tl-secondary" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-mint-300">
+                    <Target className="w-3 h-3 text-mint-300" aria-hidden="true" />
                     <span>Latest Alpha</span>
                   </span>
-                  <p className="font-sans text-research-body text-tl-primary">
+                  <p className="font-sans text-research-body text-text-primary">
                     New research has been published.
                   </p>
                 </div>
@@ -482,34 +484,34 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           </section>
         )}
 
-        {/* Block 3: Raids Available Teaser (derived from live active eligible campaigns; neutral Ink D6 styling) */}
+        {/* Block 3: Raids Available Teaser (derived from live active eligible campaigns; neutral Graphite × Mint styling) */}
         {model.raidsTeaser && (
           <section
             data-testid="overview-block-raids-available"
             aria-label="Raids available teaser"
-            className="rounded-xl bg-ink-850 border border-ink-700 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-none"
+            className="bg-surface border border-default rounded-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           >
             <div className="space-y-1.5 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-ink-800 border border-ink-600 font-mono text-[11px] font-semibold uppercase tracking-wide text-tl-primary">
-                  <Gift className="w-3 h-3 text-tl-secondary" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-tertiary">
+                  <Gift className="w-3 h-3 text-text-secondary" aria-hidden="true" />
                   <span>Raids Available ({model.raidsTeaser.activeCount})</span>
                 </span>
-                <span className="font-mono text-xs font-semibold text-tl-primary tabular-nums">
+                <span className="font-mono text-xs font-semibold text-text-primary tabular-nums">
                   Reward {formatTokenTicker(model.raidsTeaser.featuredRaid.rewardAmount)}
                 </span>
                 <span
                   data-testid="overview-raid-timing"
-                  className="inline-flex items-center gap-1 font-mono text-xs text-tl-tertiary tabular-nums"
+                  className="inline-flex items-center gap-1 font-mono text-xs text-text-tertiary tabular-nums"
                 >
                   <Clock className="w-3 h-3" aria-hidden="true" />
                   <span>{formatRaidTiming(model.raidsTeaser.featuredRaid)}</span>
                 </span>
               </div>
-              <div className="font-sans text-section-title text-tl-primary truncate">
+              <div className="font-sans text-section-title text-text-primary truncate">
                 {model.raidsTeaser.featuredRaid.title}
               </div>
-              <p className="font-sans text-research-body text-tl-secondary line-clamp-1">
+              <p className="font-sans text-research-body text-text-secondary line-clamp-1">
                 {model.raidsTeaser.featuredRaid.description}
               </p>
             </div>
@@ -542,16 +544,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           data-testid="overview-block-contextual-notice"
           data-event-id={model.contextualNotice.id}
           aria-label="Contextual notice"
-          className={`rounded-xl bg-ink-850 border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-none ${
-            model.contextualNotice.tone === 'amber'
-              ? 'border-status-warning/50'
-              : model.contextualNotice.tone === 'brand'
-              ? 'border-mint-600/50'
-              : 'border-ink-600'
-          }`}
+          className="bg-surface border border-default rounded-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-ink-800 border border-ink-600 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-input bg-graphite-850 flex items-center justify-center shrink-0">
               {model.contextualNotice.tone === 'amber' ? (
                 <AlertTriangle className="w-4 h-4 text-status-warning" aria-hidden="true" />
               ) : model.contextualNotice.tone === 'brand' ? (
@@ -561,10 +557,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               )}
             </div>
             <div className="min-w-0 space-y-0.5">
-              <div className="font-sans text-xs font-semibold uppercase tracking-wide text-tl-primary">
+              <div className="font-sans text-xs font-semibold uppercase tracking-wide text-text-primary">
                 {model.contextualNotice.title}
               </div>
-              <p className="font-sans text-xs text-tl-secondary leading-snug">
+              <p className="font-sans text-xs text-text-secondary leading-snug">
                 {model.contextualNotice.message}
               </p>
             </div>
@@ -593,7 +589,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               data-testid="dismiss-contextual-notice"
               aria-label="Dismiss contextual notice"
               onClick={() => handleDismissContextualNotice(model.contextualNotice!.id)}
-              className="h-10 w-10 rounded-lg border border-ink-600 bg-ink-800 hover:bg-ink-750 hover:border-mint-500 text-tl-secondary hover:text-tl-primary inline-flex items-center justify-center transition-colors tl-focus-ring shrink-0"
+              className="h-10 w-10 rounded-input bg-transparent hover:bg-elevated text-text-secondary hover:text-text-primary inline-flex items-center justify-center transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring shrink-0"
             >
               <X className="w-4 h-4" />
             </button>

@@ -38,15 +38,15 @@ export function CurrentStakeCard({
   return (
     <div
       data-testid="current-stake-card"
-      className="rounded-xl bg-ink-850 border border-ink-700 p-5 sm:p-6 shadow-none space-y-2"
+      className="rounded-card bg-surface border border-default p-5 space-y-2"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="font-mono text-xs font-bold uppercase tracking-wider text-tl-secondary">
+        <div className="font-mono text-xs font-bold uppercase tracking-wider text-text-secondary">
           CURRENT STAKE
         </div>
         <MarketDataBadge item={toGenesisProvenanceItem(provenance)} />
       </div>
-      <div className="font-mono text-2xl sm:text-3xl font-extrabold text-tl-primary tracking-tight tabular-nums">
+      <div className="font-mono text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight tabular-nums">
         {formatUsd(amountUsd)}
       </div>
 
@@ -59,14 +59,14 @@ export function CurrentStakeCard({
             <button
               onClick={onStakeAdditional}
               type="button"
-              className="font-mono text-xs text-tl-secondary hover:text-mint-400 underline underline-offset-4 transition-colors rounded tl-focus-ring"
+              className="font-mono text-xs text-text-secondary hover:text-mint-400 underline underline-offset-4 transition-colors rounded tl-focus-ring"
             >
               Stake additional $H42 →
             </button>
           )}
         </div>
       ) : (
-        <p className="font-sans text-sm text-tl-secondary">No active stake</p>
+        <p className="font-sans text-sm text-text-secondary">No active stake</p>
       )}
     </div>
   );

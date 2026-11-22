@@ -167,7 +167,7 @@ function entitlementDisplayLabel(tier: UserTier, isAdmin = false): { text: strin
     case 'unknown':
       return { text: `${adminPrefix}Temporarily Unavailable`, toneClass: 'text-status-warning' };
     default:
-      return { text: `${adminPrefix}FREE — Not Qualified`, toneClass: 'text-tl-secondary' };
+      return { text: `${adminPrefix}FREE — Not Qualified`, toneClass: 'text-text-secondary' };
   }
 }
 
@@ -177,9 +177,9 @@ function identityDisplayLabel(
 ): { text: string; toneClass: string } {
   if (status === 'connected') return { text: 'Connected', toneClass: 'text-mint-400' };
   if (status === 'blocked') return { text: 'Blocked (Unblock Bot)', toneClass: 'text-status-error' };
-  if (status === 'disconnected') return { text: 'Disconnected', toneClass: 'text-tl-secondary' };
+  if (status === 'disconnected') return { text: 'Disconnected', toneClass: 'text-text-secondary' };
   if (status === 'pending' || hasLocalPending) return { text: 'Pending Confirmation', toneClass: 'text-status-warning' };
-  return { text: 'Not Connected', toneClass: 'text-tl-secondary' };
+  return { text: 'Not Connected', toneClass: 'text-text-secondary' };
 }
 
 function communityDisplayLabel(
@@ -203,7 +203,7 @@ function communityDisplayLabel(
     case 'revoked':
       return { text: 'Access Revoked', toneClass: 'text-status-error' };
     default:
-      return { text: 'Not Joined', toneClass: 'text-tl-secondary' };
+      return { text: 'Not Joined', toneClass: 'text-text-secondary' };
   }
 }
 
@@ -214,7 +214,7 @@ function notificationDisplayLabel(
   if (entitlementUnknown) {
     return {
       text: status === 'enabled' ? 'Enabled (Current State)' : 'Disabled (Current State)',
-      toneClass: 'text-tl-secondary',
+      toneClass: 'text-text-secondary',
     };
   }
   switch (status) {
@@ -225,7 +225,7 @@ function notificationDisplayLabel(
     case 'blocked':
       return { text: 'Blocked', toneClass: 'text-status-error' };
     default:
-      return { text: 'Disabled', toneClass: 'text-tl-secondary' };
+      return { text: 'Disabled', toneClass: 'text-text-secondary' };
   }
 }
 
@@ -647,13 +647,13 @@ export function TelegramVerificationCard({
   let statusBadgeClass = 'bg-status-warning/10 text-status-warning border-status-warning/40';
   if (!connected) {
     statusBadgeText = 'DISCONNECTED';
-    statusBadgeClass = 'bg-ink-800 text-tl-secondary border-ink-600';
+    statusBadgeClass = 'bg-graphite-750 text-text-tertiary border-graphite-600';
   } else if (isUnauthenticated) {
     statusBadgeText = 'SIGNATURE REQUIRED';
     statusBadgeClass = 'bg-status-warning/10 text-status-warning border-status-warning/40';
   } else if (loading && !vm) {
     statusBadgeText = 'CHECKING STATUS';
-    statusBadgeClass = 'bg-ink-800 text-tl-secondary border-ink-600';
+    statusBadgeClass = 'bg-graphite-750 text-text-tertiary border-graphite-600';
   } else if (fetchError) {
     statusBadgeText = 'STATUS UNAVAILABLE';
     statusBadgeClass = 'bg-status-error/10 text-status-error border-status-error/40';
@@ -662,13 +662,13 @@ export function TelegramVerificationCard({
     statusBadgeClass = 'bg-status-warning/10 text-status-warning border-status-warning/40';
   } else if (isConfirmedJoined) {
     statusBadgeText = 'VERIFIED';
-    statusBadgeClass = 'bg-mint-900/45 text-mint-400 border-mint-700/60';
+    statusBadgeClass = 'bg-mint-900/40 text-mint-300 border-mint-700';
   } else if (isPending) {
     statusBadgeText = 'VERIFICATION PENDING';
-    statusBadgeClass = 'bg-status-info/15 text-status-info border-status-info/40';
+    statusBadgeClass = 'bg-status-info/10 text-status-info border-status-info/40';
   } else if (isIneligibleFree) {
     statusBadgeText = 'MEMBERSHIP REQUIRED';
-    statusBadgeClass = 'bg-ink-800 text-tl-secondary border-ink-600';
+    statusBadgeClass = 'bg-graphite-750 text-text-tertiary border-graphite-600';
   }
 
   const entitlementDisplay = vm
@@ -685,18 +685,18 @@ export function TelegramVerificationCard({
   return (
     <div
       data-testid="telegram-verification-card"
-      className="rounded-xl bg-ink-850 border border-ink-700 hover:border-mint-600/50 p-4 sm:p-5 transition-colors flex flex-col justify-between h-full shadow-none"
+      className="rounded-card bg-surface border border-default p-5 transition-colors flex flex-col justify-between h-full"
     >
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-ink-800 text-tl-primary border border-ink-600 font-mono text-[11px] font-semibold uppercase">
-            <Send className="w-3 h-3 text-tl-secondary" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge bg-graphite-750 text-text-tertiary border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
+            <Send className="w-3 h-3 text-text-secondary" aria-hidden="true" />
             <span>Telegram Verification</span>
           </span>
 
           <span
             data-testid="telegram-verification-status-badge"
-            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border font-mono text-[11px] font-semibold uppercase ${statusBadgeClass}`}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-badge border font-mono text-[10px] font-semibold uppercase tracking-[0.05em] ${statusBadgeClass}`}
           >
             {isConfirmedJoined && <CheckCircle2 className="w-3 h-3" aria-hidden="true" />}
             <span>{statusBadgeText}</span>
@@ -704,13 +704,13 @@ export function TelegramVerificationCard({
         </div>
 
         <div>
-          <h3 className="font-sans text-section-title text-tl-primary tracking-tight">
+          <h3 className="font-sans text-section-title text-text-primary tracking-tight">
             {isConfirmedJoined
               ? 'Telegram Verification Active'
               : 'Connect & Verify Telegram'}
           </h3>
           {(!connected || isUnauthenticated || isIneligibleFree) && (
-            <p className="font-sans text-xs text-tl-secondary leading-relaxed mt-1">
+            <p className="font-sans text-xs text-text-secondary leading-relaxed mt-1">
               {!connected
                 ? 'Connect your Solana wallet to check entitlement, connect Telegram, and unlock community access.'
                 : isUnauthenticated
@@ -728,9 +728,9 @@ export function TelegramVerificationCard({
           >
             <div
               data-testid="tg-row-entitlement"
-              className="rounded-lg bg-ink-800 border border-ink-600 px-3 py-2 space-y-0.5"
+              className="rounded-input bg-graphite-850 px-3 py-2 space-y-0.5"
             >
-              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-tl-secondary">
+              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-text-secondary">
                 <ShieldCheck className="w-3 h-3 text-mint-400 shrink-0" aria-hidden="true" />
                 <span>Wallet Entitlement</span>
               </dt>
@@ -741,9 +741,9 @@ export function TelegramVerificationCard({
 
             <div
               data-testid="tg-row-identity"
-              className="rounded-lg bg-ink-800 border border-ink-600 px-3 py-2 space-y-0.5"
+              className="rounded-input bg-graphite-850 px-3 py-2 space-y-0.5"
             >
-              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-tl-secondary">
+              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-text-secondary">
                 <Send className="w-3 h-3 text-mint-400 shrink-0" aria-hidden="true" />
                 <span>Telegram Identity</span>
               </dt>
@@ -754,9 +754,9 @@ export function TelegramVerificationCard({
 
             <div
               data-testid="tg-row-community"
-              className="rounded-lg bg-ink-800 border border-ink-600 px-3 py-2 space-y-0.5"
+              className="rounded-input bg-graphite-850 px-3 py-2 space-y-0.5"
             >
-              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-tl-secondary">
+              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-text-secondary">
                 <Users className="w-3 h-3 text-mint-400 shrink-0" aria-hidden="true" />
                 <span>Community Access</span>
               </dt>
@@ -767,9 +767,9 @@ export function TelegramVerificationCard({
 
             <div
               data-testid="tg-row-notifications"
-              className="rounded-lg bg-ink-800 border border-ink-600 px-3 py-2 space-y-0.5"
+              className="rounded-input bg-graphite-850 px-3 py-2 space-y-0.5"
             >
-              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-tl-secondary">
+              <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-text-secondary">
                 <Bell className="w-3 h-3 text-mint-400 shrink-0" aria-hidden="true" />
                 <span>Private Notifications</span>
               </dt>
@@ -781,7 +781,7 @@ export function TelegramVerificationCard({
         )}
       </div>
 
-      <div className="pt-4 mt-4 border-t border-ink-700 space-y-2.5">
+      <div className="pt-4 mt-4 border-t border-default space-y-2.5">
         {/* Disconnected Wallet */}
         {!connected && (
           <div data-testid="telegram-disconnected-state" className="flex flex-wrap items-center gap-2">
@@ -798,7 +798,7 @@ export function TelegramVerificationCard({
                 <span>Connect Wallet</span>
               </Button>
             ) : (
-              <span className="font-mono text-xs text-tl-secondary">
+              <span className="font-mono text-xs text-text-secondary">
                 Wallet connection required before verifying Telegram.
               </span>
             )}
@@ -902,7 +902,7 @@ export function TelegramVerificationCard({
             <Link
               href="/dashboard?tab=STAKE"
               onClick={() => drawer?.closeDrawer()}
-              className="w-full sm:w-auto h-10 px-4 rounded-lg bg-ink-800 hover:bg-ink-750 border border-ink-600 hover:border-mint-500 font-mono text-xs font-semibold text-mint-400 inline-flex items-center justify-center gap-1.5 transition-colors tl-focus-ring"
+              className="w-full sm:w-auto h-10 px-4 rounded-input bg-transparent hover:bg-mint-900/40 border border-accent hover:border-mint-500 font-mono text-xs font-semibold text-mint-400 inline-flex items-center justify-center gap-1.5 transition-colors tl-focus-ring"
             >
               <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
               <span>View Staking &amp; Access Tiers</span>
@@ -915,7 +915,7 @@ export function TelegramVerificationCard({
         {connected && !isUnauthenticated && !isUnknownEntitlement && isConfirmedJoined && vm && (
           <div
             data-testid="telegram-verified-state"
-            className="rounded-lg bg-ink-800 border border-mint-700/60 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+            className="rounded-input bg-graphite-850 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
           >
             <div className="space-y-0.5 min-w-0">
               <div className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-mint-400 uppercase">
@@ -925,7 +925,7 @@ export function TelegramVerificationCard({
                 </span>
               </div>
               {vm.joinedAt && (
-                <div className="font-mono text-[11px] text-tl-secondary tabular-nums">
+                <div className="font-mono text-[11px] text-text-secondary tabular-nums">
                   Joined {new Date(vm.joinedAt).toLocaleDateString()}
                 </div>
               )}
@@ -941,11 +941,11 @@ export function TelegramVerificationCard({
                   data-testid="tg-toggle-notifications-btn"
                   disabled={togglingNotif}
                   onClick={() => void handleToggleNotifications(vm.notificationStatus !== 'enabled')}
-                  className="h-9 px-3 border border-ink-600 text-xs font-mono gap-1.5"
+                  className="h-9 px-3 border border-default text-xs font-mono gap-1.5"
                 >
                   {vm.notificationStatus === 'enabled' ? (
                     <>
-                      <BellOff className="w-3.5 h-3.5 text-tl-secondary" aria-hidden="true" />
+                      <BellOff className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />
                       <span>Disable Alerts</span>
                     </>
                   ) : (
@@ -960,7 +960,7 @@ export function TelegramVerificationCard({
                 href={BOT_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="h-9 px-3 rounded-lg bg-ink-900 border border-ink-600 hover:border-mint-500 font-mono text-xs font-semibold text-tl-primary inline-flex items-center gap-1 transition-colors tl-focus-ring"
+                className="h-9 px-3 rounded-input bg-surface border border-default hover:border-strong font-mono text-xs font-semibold text-text-primary inline-flex items-center gap-1 transition-colors tl-focus-ring"
               >
                 <span>Open Bot</span>
                 <ArrowUpRight className="w-3 h-3 text-mint-400" aria-hidden="true" />
@@ -972,7 +972,7 @@ export function TelegramVerificationCard({
                 size="sm"
                 onClick={() => void fetchVerificationStatus(false)}
                 aria-label="Refresh Telegram verification status"
-                className="h-9 w-9 p-0 border border-ink-600 text-tl-secondary hover:text-tl-primary"
+                className="h-9 w-9 p-0 border border-default text-text-secondary hover:text-text-primary"
                 title="Refresh status"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -984,7 +984,7 @@ export function TelegramVerificationCard({
         {/* Pending Verification / Pending Group Invite State */}
         {connected && !isUnauthenticated && !isConfirmedJoined && isPending && vm && (
           <div data-testid="telegram-pending-state" className="space-y-2.5">
-            <div className="rounded-lg bg-ink-800 border border-status-info/40 p-3 space-y-2.5">
+            <div className="rounded-input bg-graphite-850 p-3 space-y-2.5">
               <div className="flex items-center gap-2 font-mono text-xs font-semibold text-mint-400">
                 <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
                 <span>
@@ -1004,22 +1004,22 @@ export function TelegramVerificationCard({
               {pendingDeepLink && (
                 <div
                   data-testid="telegram-qr-panel"
-                  className="hidden md:flex items-center gap-3 rounded-lg bg-ink-900 border border-ink-600 p-2.5"
+                  className="hidden md:flex items-center gap-3 rounded-input bg-surface border border-default p-2.5"
                 >
-                  <div className="rounded bg-white p-1.5 shrink-0">
+                  <div className="rounded bg-mint-50 p-1.5 shrink-0">
                     <QRCodeSVG
                       value={pendingDeepLink}
                       size={96}
-                      bgColor="#ffffff"
-                      fgColor="#0A1628"
+                      bgColor="var(--mint-50)"
+                      fgColor="var(--graphite-900)"
                       level="M"
                     />
                   </div>
                   <div className="min-w-0 space-y-1">
-                    <div className="font-mono text-[11px] font-semibold text-tl-primary">
+                    <div className="font-mono text-[11px] font-semibold text-text-primary">
                       Scan with phone Telegram
                     </div>
-                    <code className="block font-mono text-[10px] text-tl-secondary break-all">
+                    <code className="block font-mono text-[10px] text-text-secondary break-all">
                       {pendingDeepLink}
                     </code>
                   </div>
@@ -1032,7 +1032,7 @@ export function TelegramVerificationCard({
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="telegram-deeplink-anchor"
-                  className="h-9 px-3 rounded-lg bg-mint-400 hover:bg-mint-300 text-tl-inverse font-sans text-xs font-semibold uppercase inline-flex items-center gap-1 transition-colors tl-focus-ring"
+                  className="h-9 px-3 rounded-input bg-transparent hover:bg-mint-900/40 text-mint-400 border border-accent hover:border-mint-500 font-sans text-xs font-semibold uppercase inline-flex items-center gap-1 transition-colors tl-focus-ring"
                 >
                   <span>{pendingDeepLink ? 'Open Telegram' : 'Open @Trenchlabs_bot'}</span>
                   <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1062,7 +1062,7 @@ export function TelegramVerificationCard({
                     onClick={() =>
                       void handleToggleNotifications(vm.notificationStatus !== 'enabled')
                     }
-                    className="h-9 px-3 border border-ink-600 text-xs font-mono gap-1"
+                    className="h-9 px-3 border border-default text-xs font-mono gap-1"
                   >
                     {vm.notificationStatus === 'enabled' ? (
                       <>
@@ -1124,7 +1124,7 @@ export function TelegramVerificationCard({
               <Button
                 type="button"
                 theme="ink"
-                variant="primary"
+                variant="secondary"
                 size="sm"
                 data-testid="telegram-connect-btn"
                 onClick={handleStartVerification}
@@ -1198,13 +1198,13 @@ export function TelegramVerificationCard({
           vm.canEnableNotifications && (
             <div
               data-testid="tg-notification-prefs"
-              className="rounded-lg bg-ink-800 border border-ink-600 p-3 space-y-2.5"
+              className="rounded-input bg-graphite-850 p-3 space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-tl-secondary">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-text-secondary">
                   Alert Preferences
                 </span>
-                <span className="font-mono text-[10px] text-tl-tertiary">
+                <span className="font-mono text-[10px] text-text-tertiary">
                   {savingPrefs
                     ? 'Saving...'
                     : vm.notificationPreferences.chains.length === 0
@@ -1230,10 +1230,10 @@ export function TelegramVerificationCard({
                       aria-pressed={active}
                       disabled={savingPrefs}
                       onClick={() => void handleUpdatePreferences({ [key]: !active })}
-                      className={`px-2.5 py-1 rounded border font-mono text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60 tl-focus-ring ${
+                      className={`px-2.5 py-1 rounded-input border font-mono text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60 tl-focus-ring ${
                         active
-                          ? 'bg-mint-900/45 border-mint-600/60 text-mint-400'
-                          : 'bg-ink-900 border-ink-600 text-tl-secondary hover:text-tl-primary'
+                          ? 'bg-mint-900/40 border-mint-700 text-mint-300'
+                          : 'bg-surface border-default text-text-secondary hover:text-text-primary'
                       }`}
                     >
                       {active ? '✓ ' : ''}
@@ -1243,17 +1243,17 @@ export function TelegramVerificationCard({
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-ink-700">
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-default">
                 <button
                   type="button"
                   data-testid="tg-pref-chain-all"
                   aria-pressed={vm.notificationPreferences.chains.length === 0}
                   disabled={savingPrefs}
                   onClick={() => void handleUpdatePreferences({ chains: [] })}
-                  className={`px-2 py-0.5 rounded border font-mono text-[10px] font-semibold uppercase transition-colors cursor-pointer disabled:opacity-60 tl-focus-ring ${
+                  className={`px-2 py-0.5 rounded-badge border font-mono text-[10px] font-semibold uppercase transition-colors cursor-pointer disabled:opacity-60 tl-focus-ring ${
                     vm.notificationPreferences.chains.length === 0
-                      ? 'bg-mint-400 text-tl-inverse border-mint-400'
-                      : 'bg-ink-900 border-ink-600 text-tl-secondary hover:text-tl-primary'
+                      ? 'bg-mint-900/40 text-mint-300 border-mint-700'
+                      : 'bg-surface border-default text-text-secondary hover:text-text-primary'
                   }`}
                 >
                   All Chains
@@ -1274,10 +1274,10 @@ export function TelegramVerificationCard({
                           : [...cur, chain];
                         void handleUpdatePreferences({ chains: next });
                       }}
-                      className={`px-2 py-0.5 rounded border font-mono text-[10px] font-semibold uppercase transition-colors cursor-pointer disabled:opacity-60 tl-focus-ring ${
+                      className={`px-2 py-0.5 rounded-badge border font-mono text-[10px] font-semibold uppercase transition-colors cursor-pointer disabled:opacity-60 tl-focus-ring ${
                         selected
-                          ? 'bg-mint-900/45 border-mint-600/60 text-mint-400'
-                          : 'bg-ink-900 border-ink-600 text-tl-secondary hover:text-tl-primary'
+                          ? 'bg-mint-900/40 border-mint-700 text-mint-300'
+                          : 'bg-surface border-default text-text-secondary hover:text-text-primary'
                       }`}
                     >
                       {chain}
@@ -1293,14 +1293,14 @@ export function TelegramVerificationCard({
           <div
             data-testid="telegram-verify-error"
             role="alert"
-            className="rounded-lg bg-status-error/10 border border-status-error/40 p-2.5 flex items-start gap-2 text-xs text-status-error font-medium"
+            className="rounded-input bg-status-error/10 border border-status-error/40 p-2.5 flex items-start gap-2 text-xs text-status-error font-medium"
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{actionError}</span>
           </div>
         )}
 
-        <p className="font-mono text-[11px] text-tl-tertiary pt-1">
+        <p className="font-mono text-[11px] text-text-tertiary pt-1">
           Direct bot verification via @Trenchlabs_bot • Member &amp; Pro channels
         </p>
       </div>

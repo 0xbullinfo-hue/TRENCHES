@@ -10,7 +10,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({ className, ...props }) => {
     <div
       aria-hidden="true"
       className={cn(
-        'animate-pulse rounded-md bg-surface-3/70',
+        'animate-pulse rounded-input bg-elevated',
         className
       )}
       {...props}

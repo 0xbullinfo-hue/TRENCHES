@@ -35,16 +35,16 @@ export function LedgerTableRow({ entry }: { entry: LedgerCardData }) {
   return (
     <tr
       key={entry.id}
-      className="border-b border-border-default/30 hover:bg-surface-3/40 transition-colors"
+      className="border-b border-subtle hover:bg-elevated transition-colors"
     >
       {/* Column 1 — Ticker */}
       <td className="px-4 py-3.5 text-left whitespace-nowrap">
         <div className="flex items-center gap-2">
-          <span className="font-sans text-sm font-bold text-white tracking-tight">
+          <span className="font-sans text-sm font-bold text-text-primary tracking-tight">
             {tickerFormatted}
           </span>
           {entry.chain && (
-            <span className="font-sans text-[10px] font-bold text-muted bg-surface px-1.5 py-0.5 rounded border border-brand-border/40 uppercase tracking-wider">
+            <span className="font-sans text-[10px] font-semibold text-text-tertiary bg-graphite-750 px-2 py-0.5 rounded-badge border border-graphite-600 uppercase tracking-[0.05em]">
               {formatChainLabel(entry.chain)}
             </span>
           )}
@@ -52,22 +52,22 @@ export function LedgerTableRow({ entry }: { entry: LedgerCardData }) {
       </td>
 
       {/* Column 2 — Entry MCAP */}
-      <td className="px-4 py-3.5 text-right font-mono text-xs sm:text-sm text-ink/90 font-medium tnum whitespace-nowrap">
+      <td className="px-4 py-3.5 text-right font-mono text-xs sm:text-sm text-text-primary font-medium tnum whitespace-nowrap">
         {formatMarketCap(entry.entry_price)}
       </td>
 
       {/* Column 3 — Exit MCAP */}
       <td className="px-4 py-3.5 text-right font-mono text-xs sm:text-sm font-medium tnum whitespace-nowrap">
         {exitMc !== '—' ? (
-          <span className="text-brand font-bold">{exitMc}</span>
+          <span className="text-mint-400 font-bold">{exitMc}</span>
         ) : (
-          <span className="text-muted">—</span>
+          <span className="text-text-secondary">—</span>
         )}
       </td>
 
       {/* Column 4 — Multiplier */}
       <td className="px-4 py-3.5 text-right font-mono text-xs sm:text-sm tnum whitespace-nowrap">
-        <span className="inline-block px-2 py-0.5 rounded bg-brand/10 border border-brand/30 text-brand font-bold font-mono">
+        <span className="inline-block px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 font-semibold font-mono">
           {formatMultiplier(entry.multiplier)}
         </span>
       </td>
@@ -75,16 +75,16 @@ export function LedgerTableRow({ entry }: { entry: LedgerCardData }) {
       {/* Column 5 — PnL */}
       <td className="px-4 py-3.5 text-right font-mono text-xs sm:text-sm tnum whitespace-nowrap">
         {pnl.sign === 'positive' && (
-          <span className="text-brand font-bold">{pnl.formatted}</span>
+          <span className="text-mint-400 font-bold">{pnl.formatted}</span>
         )}
         {pnl.sign === 'negative' && (
-          <span className="text-danger font-bold">{pnl.formatted}</span>
+          <span className="text-status-error font-bold">{pnl.formatted}</span>
         )}
         {pnl.sign === 'zero' && (
-          <span className="text-muted font-medium">{pnl.formatted}</span>
+          <span className="text-text-secondary font-medium">{pnl.formatted}</span>
         )}
         {pnl.sign === 'invalid' && (
-          <span className="text-muted">{pnl.formatted}</span>
+          <span className="text-text-secondary">{pnl.formatted}</span>
         )}
       </td>
 
@@ -96,13 +96,13 @@ export function LedgerTableRow({ entry }: { entry: LedgerCardData }) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`View ${tickerFormatted} on DexScreener`}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-surface hover:bg-surface-3 border border-border-default hover:border-brand text-xs font-sans font-bold text-ink/90 hover:text-brand transition-colors cursor-pointer group focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-input bg-surface hover:bg-elevated border border-default hover:border-strong text-xs font-sans font-bold text-text-primary hover:text-mint-400 transition-colors cursor-pointer group tl-focus-ring"
           >
             <span>View</span>
-            <ExternalLink className="w-3 h-3 text-muted group-hover:text-brand transition-colors" />
+            <ExternalLink className="w-3 h-3 text-text-secondary group-hover:text-mint-400 transition-colors" />
           </a>
         ) : (
-          <span className="text-muted font-mono text-xs">—</span>
+          <span className="text-text-secondary font-mono text-xs">—</span>
         )}
       </td>
     </tr>

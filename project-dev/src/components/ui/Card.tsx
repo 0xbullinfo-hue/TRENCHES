@@ -18,7 +18,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
     const surfaceClass =
       theme === 'ink'
         ? INK_LAYOUT.card
-        : 'bg-surface border border-border-default rounded-xl shadow-none';
+        : 'bg-surface border border-default rounded-card';
 
     return (
       <div
@@ -54,7 +54,7 @@ CardBody.displayName = 'CardBody';
 
 export const CardFooter = forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, children, ...props }, ref) => (
-    <div ref={ref} className={cn('flex items-center pt-4 border-t border-border-default', className)} {...props}>
+    <div ref={ref} className={cn('flex items-center pt-4 border-t border-default', className)} {...props}>
       {children}
     </div>
   )

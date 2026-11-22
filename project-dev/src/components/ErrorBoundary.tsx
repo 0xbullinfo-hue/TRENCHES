@@ -34,17 +34,17 @@ export class ErrorBoundary extends React.Component<Props, State> {
     if (!this.state.hasError) return this.props.children;
 
     return (
-      <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-line bg-surface-card p-6 text-center">
-        <p className="text-sm text-muted">
+      <div className="flex flex-col items-center justify-center gap-3 rounded-card border border-default bg-surface p-6 text-center">
+        <p className="text-sm text-text-secondary">
           {this.props.panelName} failed to load
         </p>
-        <p className="text-xs text-dim">
+        <p className="text-xs text-text-tertiary">
           {this.state.error?.message ?? 'Unknown error'}
         </p>
         <button
           type="button"
           onClick={this.handleRetry}
-          className="rounded-md border border-line bg-canvas px-4 py-2 text-sm text-ink hover:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="rounded-input border border-accent bg-transparent px-4 py-2 text-sm text-mint-400 hover:bg-mint-900/40 focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2"
         >
           Retry
         </button>

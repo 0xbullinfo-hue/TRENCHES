@@ -88,13 +88,13 @@ export const StakeStatusTimeline: React.FC<StakeStatusTimelineProps> = ({
       aria-live="polite"
       aria-label="Stake transaction verification timeline"
       className={cn(
-        'rounded-lg bg-ink-800 border border-ink-600 p-3.5 sm:p-4 space-y-3',
+        'rounded-input bg-graphite-850 p-3.5 sm:p-4 space-y-3',
         className
       )}
     >
       <div className="flex items-center justify-between gap-2 font-mono text-xs">
-        <span className="font-bold text-tl-primary">Transaction status</span>
-        <span className={step === 'error' ? 'text-status-error font-semibold' : 'text-tl-secondary'}>
+        <span className="font-bold text-text-primary">Transaction status</span>
+        <span className={step === 'error' ? 'text-status-error font-semibold' : 'text-text-secondary'}>
           {step === 'idle'
             ? 'Awaiting signature'
             : step === 'active'
@@ -114,12 +114,12 @@ export const StakeStatusTimeline: React.FC<StakeStatusTimelineProps> = ({
               data-testid={`stake-step-${item.id}`}
               data-state={state}
               className={cn(
-                'p-2.5 rounded-lg border font-mono text-xs space-y-1 transition-colors',
+                'p-2.5 rounded-input border font-mono text-xs space-y-1 transition-colors',
                 state === 'completed'
-                  ? 'bg-mint-900/45 border-mint-700/60 text-mint-400'
+                  ? 'bg-mint-900/40 border-mint-700 text-mint-300'
                   : state === 'current'
-                  ? 'bg-ink-850 border-mint-400 text-tl-primary'
-                  : 'bg-ink-850 border-ink-700 text-tl-secondary'
+                  ? 'bg-surface border-accent text-text-primary'
+                  : 'bg-surface border-default text-text-secondary'
               )}
             >
               <div className="flex items-center justify-between gap-1.5">
@@ -131,10 +131,10 @@ export const StakeStatusTimeline: React.FC<StakeStatusTimelineProps> = ({
                 ) : state === 'current' ? (
                   <Loader2 className="w-3.5 h-3.5 text-mint-400 animate-spin shrink-0" aria-hidden="true" />
                 ) : (
-                  <Circle className="w-3.5 h-3.5 text-tl-tertiary shrink-0" aria-hidden="true" />
+                  <Circle className="w-3.5 h-3.5 text-text-tertiary shrink-0" aria-hidden="true" />
                 )}
               </div>
-              <div className="font-sans text-[11px] text-tl-secondary truncate">
+              <div className="font-sans text-[11px] text-text-secondary truncate">
                 {item.description}
               </div>
             </li>

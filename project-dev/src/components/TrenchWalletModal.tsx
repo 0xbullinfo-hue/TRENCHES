@@ -111,14 +111,14 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       titleId="trench-wallet-modal-title"
-      containerClassName="bg-black/80 backdrop-blur-sm"
-      className="w-full max-w-md p-0 overflow-hidden shadow-none animate-in zoom-in-95 duration-150"
+      containerClassName="bg-canvas/80 backdrop-blur-sm"
+      className="w-full max-w-md p-0 overflow-hidden animate-in zoom-in-95 duration-150"
     >
       <div ref={modalRef}>
         {/* Header */}
-        <div className="px-5 py-4 bg-surface-card border-b border-brand-border flex items-center justify-between">
-          <div className="flex items-center gap-2 text-white font-mono text-sm font-bold tracking-wide">
-            <div className="w-7 h-7 rounded-lg bg-brand/10 border border-brand/30 flex items-center justify-center text-brand">
+        <div className="px-5 py-4 bg-canvas border-b border-default flex items-center justify-between">
+          <div className="flex items-center gap-2 text-text-primary font-mono text-sm font-bold tracking-wide">
+            <div className="w-7 h-7 rounded-input bg-mint-900/40 border border-mint-700 flex items-center justify-center text-mint-400">
               <WalletIcon className="w-4 h-4" />
             </div>
             <span id="trench-wallet-modal-title">CONNECT SOLANA WALLET</span>
@@ -131,7 +131,7 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
             size="sm"
             onClick={onClose}
             aria-label="Close modal dialog"
-            className="w-7 h-7 p-0 rounded-lg bg-surface hover:bg-surface-card border border-brand-border text-muted hover:text-white flex items-center justify-center transition-colors"
+            className="w-7 h-7 p-0 rounded-input bg-surface hover:bg-elevated border border-default text-text-secondary hover:text-text-primary flex items-center justify-center transition-colors"
           >
             <X className="w-4 h-4" />
           </Button>
@@ -139,7 +139,7 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
 
         {/* Error Banner */}
         {connectError && (
-          <div className="mx-5 mt-4 p-3 rounded-lg bg-danger/10 border border-danger/40 flex items-start gap-2.5 text-xs font-mono text-danger">
+          <div className="mx-5 mt-4 p-3 rounded-input bg-status-error/10 border border-status-error/40 flex items-start gap-2.5 text-xs font-mono text-status-error">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{connectError}</span>
           </div>
@@ -147,9 +147,9 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
 
         {/* Active Connecting Notice with Cancel */}
         {connectingWalletName && (
-          <div className="mx-5 mt-4 p-3 rounded-lg bg-brand/10 border border-brand/40 flex items-center justify-between gap-2.5 text-xs font-mono text-white">
+          <div className="mx-5 mt-4 p-3 rounded-input bg-mint-900/40 border border-mint-700 flex items-center justify-between gap-2.5 text-xs font-mono text-text-primary">
             <div className="flex items-center gap-2">
-              <Loader2 className="w-4 h-4 text-brand animate-spin" />
+              <Loader2 className="w-4 h-4 text-mint-400 animate-spin" />
               <span>Connecting to {connectingWalletName}...</span>
             </div>
             {onCancelConnecting && (
@@ -158,7 +158,7 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={onCancelConnecting}
-                className="h-auto text-xs font-bold text-danger hover:underline px-1.5 py-0.5 rounded bg-surface border border-danger/30 hover:bg-surface"
+                className="h-auto text-xs font-bold text-status-error hover:underline px-1.5 py-0.5 rounded-input bg-surface border border-status-error/30 hover:bg-surface"
               >
                 Cancel
               </Button>
@@ -185,7 +185,7 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
                   size="md"
                   disabled={Boolean(connectingWalletName)}
                   onClick={() => onSelectWallet(w)}
-                  className="w-full h-auto px-4 py-3 rounded-lg bg-surface-card hover:bg-surface border border-brand-border hover:border-brand disabled:opacity-60 flex items-center justify-between gap-3 transition-all group text-left font-normal"
+                  className="w-full h-auto px-4 py-3 rounded-input bg-surface hover:bg-elevated border border-default hover:border-strong disabled:opacity-60 flex items-center justify-between gap-3 transition-all group text-left font-normal"
                 >
                   <div className="flex items-center gap-3">
                     {w.adapter.icon ? (
@@ -196,27 +196,27 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
                         className="w-6 h-6 rounded object-contain shrink-0"
                       />
                     ) : (
-                      <div className="w-6 h-6 rounded bg-surface border border-brand-border flex items-center justify-center text-brand shrink-0">
+                      <div className="w-6 h-6 rounded bg-elevated border border-default flex items-center justify-center text-mint-400 shrink-0">
                         <WalletIcon className="w-3.5 h-3.5" />
                       </div>
                     )}
-                    <span className="font-mono text-xs font-bold text-white group-hover:text-brand transition-colors">
+                    <span className="font-mono text-xs font-bold text-text-primary group-hover:text-mint-400 transition-colors">
                       {w.adapter.name === 'Trust' ? 'Trust Wallet' : w.adapter.name}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
                     {isConnectingThis ? (
-                      <span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-brand/20 text-brand border border-brand/40 inline-flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded-badge text-[10px] font-mono font-semibold bg-mint-900/40 text-mint-300 border border-mint-700 inline-flex items-center gap-1">
                         <Loader2 className="w-3 h-3 animate-spin" />
                         <span>CONNECTING</span>
                       </span>
                     ) : isDetected ? (
-                      <span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-brand/20 text-brand border border-brand/40">
+                      <span className="px-2 py-0.5 rounded-badge text-[10px] font-mono font-semibold bg-mint-900/40 text-mint-300 border border-mint-700">
                         DETECTED
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded text-xs font-mono font-medium text-dim border border-brand-border flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded-badge text-[10px] font-mono font-semibold text-text-tertiary bg-graphite-750 border border-graphite-600 flex items-center gap-1">
                         <span>Install</span>
                         <ExternalLink className="w-2.5 h-2.5" />
                       </span>
@@ -226,7 +226,7 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
               );
             })
           ) : (
-            <div className="py-6 text-center text-xs text-muted font-mono">
+            <div className="py-6 text-center text-xs text-text-secondary font-mono">
               Detecting Solana wallets...
             </div>
           )}
@@ -234,13 +234,13 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
 
         {/* Local Dev / Quick Connect Presets (Only visible when demoEnabled is true) */}
         {demoEnabled && (
-          <div className="px-5 pb-4 pt-3 border-t border-brand-border/40 bg-surface-card/30 space-y-2">
+          <div className="px-5 pb-4 pt-3 border-t border-default bg-canvas/50 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-xs font-bold text-brand uppercase flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-brand" />
+              <span className="font-mono text-xs font-bold text-mint-400 uppercase flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-mint-400" />
                 <span>Localhost Quick Connect</span>
               </span>
-              <span className="text-xs font-mono text-muted bg-surface px-1.5 py-0.2 rounded border border-brand-border/30">
+              <span className="text-[10px] font-mono font-semibold text-text-tertiary bg-graphite-750 px-2 py-0.5 rounded-badge border border-graphite-600 uppercase">
                 Dev Mode
               </span>
             </div>
@@ -251,10 +251,10 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
                 variant="secondary"
                 size="md"
                 onClick={() => onSelectDemoPreset?.('admin')}
-                className="h-auto p-2.5 rounded-lg bg-surface hover:bg-surface-card border border-brand/50 hover:border-brand text-white font-mono text-xs transition-colors text-left flex flex-col justify-between items-start"
+                className="h-auto p-2.5 rounded-input bg-surface hover:bg-elevated border border-accent hover:border-mint-500 text-text-primary font-mono text-xs transition-colors text-left flex flex-col justify-between items-start"
               >
-                <span className="text-brand font-black">⚡ Master Admin</span>
-                <span className="text-xs text-muted mt-0.5">Review Queue &amp; Desk</span>
+                <span className="text-mint-400 font-black">⚡ Master Admin</span>
+                <span className="text-xs text-text-secondary mt-0.5">Review Queue &amp; Desk</span>
               </Button>
 
               <Button
@@ -262,10 +262,10 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
                 variant="secondary"
                 size="md"
                 onClick={() => onSelectDemoPreset?.('1m')}
-                className="h-auto p-2.5 rounded-lg bg-surface hover:bg-surface-card border border-brand-border hover:border-brand text-white font-mono text-xs transition-colors text-left flex flex-col justify-between items-start"
+                className="h-auto p-2.5 rounded-input bg-surface hover:bg-elevated border border-default hover:border-strong text-text-primary font-mono text-xs transition-colors text-left flex flex-col justify-between items-start"
               >
-                <span className="text-white font-black">🛡️ Member Tier</span>
-                <span className="text-xs text-muted mt-0.5">1M+ $H42</span>
+                <span className="text-text-primary font-black">🛡️ Member Tier</span>
+                <span className="text-xs text-text-secondary mt-0.5">1M+ $H42</span>
               </Button>
 
               <Button
@@ -273,18 +273,18 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
                 variant="secondary"
                 size="md"
                 onClick={() => onSelectDemoPreset?.('0')}
-                className="h-auto p-2.5 rounded-lg bg-surface hover:bg-surface-card border border-brand-border hover:border-brand text-white font-mono text-xs transition-colors text-left flex flex-col justify-between items-start"
+                className="h-auto p-2.5 rounded-input bg-surface hover:bg-elevated border border-default hover:border-strong text-text-primary font-mono text-xs transition-colors text-left flex flex-col justify-between items-start"
               >
-                <span className="text-muted font-black">🆓 Free Tier</span>
-                <span className="text-xs text-muted mt-0.5">0 Tokens</span>
+                <span className="text-text-secondary font-black">🆓 Free Tier</span>
+                <span className="text-xs text-text-secondary mt-0.5">0 Tokens</span>
               </Button>
             </div>
           </div>
         )}
 
         {/* Footer info */}
-        <div className="px-5 py-3.5 bg-surface-card/60 border-t border-brand-border flex items-center justify-between text-2xs font-mono text-muted">
-          <div className="flex items-center gap-1.5 text-brand">
+        <div className="px-5 py-3.5 bg-canvas border-t border-default flex items-center justify-between text-2xs font-mono text-text-secondary">
+          <div className="flex items-center gap-1.5 text-mint-400">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Encrypted Web3 Authentication</span>
           </div>

@@ -110,11 +110,11 @@ export function TelegramStatusBanner() {
     : '📱 Connect to Telegram — join the Member community.';
 
   return (
-    <div className="w-full bg-surface-card border-b border-brand-border/60 px-4 py-3 sm:px-6">
+    <div className="w-full bg-surface border-b border-default px-4 py-3 sm:px-6">
       <div className="max-w-[1360px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
         {/* Left Copy */}
         <div className="flex items-center gap-2">
-          <span className="font-sans text-sm font-semibold text-white tracking-tight">
+          <span className="font-sans text-sm font-semibold text-text-primary tracking-tight">
             {bannerText}
           </span>
         </div>
@@ -124,7 +124,7 @@ export function TelegramStatusBanner() {
           <TelegramConnectButton compact onConnected={() => setStatus((prev) => prev ? { ...prev, telegram: { connected: true } } : null)} />
           <button
             onClick={handleDismiss}
-            className="text-muted hover:text-white p-1 rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+            className="text-text-secondary hover:text-text-primary p-1 rounded-input transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2"
             aria-label="Dismiss Telegram banner"
             title="Dismiss banner for this session"
           >

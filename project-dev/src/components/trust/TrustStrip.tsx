@@ -22,7 +22,7 @@ export function TrustStrip({ metrics, loading }: Props) {
   const [expanded, setExpanded] = useState(false);
 
   if (loading) {
-    return <div className="h-8 animate-pulse rounded bg-surface-card" aria-hidden />;
+    return <div className="h-8 animate-pulse rounded-input bg-surface" aria-hidden />;
   }
 
   if (!metrics) return null;
@@ -46,10 +46,10 @@ export function TrustStrip({ metrics, loading }: Props) {
   const full = fullParts.join(' · ');
 
   return (
-    <div className="rounded-md border border-line bg-surface-card px-3 py-2 text-xs text-muted">
+    <div className="rounded-input border border-default bg-surface px-3 py-2 text-xs text-text-secondary">
       <div className="hidden sm:flex items-center justify-between gap-3">
         <span className="tabular-nums">{full}</span>
-        <Link href="/ledger" className={`shrink-0 text-brand hover:underline ${roles.focusRing}`}>
+        <Link href="/ledger" className={`shrink-0 text-mint-400 hover:underline ${roles.focusRing}`}>
           Public Ledger →
         </Link>
       </div>
@@ -58,15 +58,15 @@ export function TrustStrip({ metrics, loading }: Props) {
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className={`shrink-0 text-ink underline ${roles.focusRing}`}
+          className={`shrink-0 text-text-primary underline ${roles.focusRing}`}
         >
           {expanded ? 'Less' : 'Details'}
         </button>
       </div>
       {expanded && (
-        <div className="mt-2 border-t border-line pt-2 tabular-nums sm:hidden space-y-1">
+        <div className="mt-2 border-t border-default pt-2 tabular-nums sm:hidden space-y-1">
           <div>{full}</div>
-          <Link href="/ledger" className={`inline-block text-brand hover:underline ${roles.focusRing}`}>
+          <Link href="/ledger" className={`inline-block text-mint-400 hover:underline ${roles.focusRing}`}>
             Public Ledger →
           </Link>
         </div>

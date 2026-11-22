@@ -187,14 +187,14 @@ export function TelegramConnectButton({
       <button
         type="button"
         disabled
-        className={`rounded-md border border-brand-border/30 bg-surface-card text-muted disabled:opacity-50 cursor-not-allowed font-sans text-xs font-semibold select-none ${
-          compact ? 'px-3 py-1.5' : 'h-11 px-5'
+        className={`rounded-input border border-graphite-600 bg-surface text-text-disabled disabled:opacity-50 cursor-not-allowed font-sans text-xs font-semibold select-none focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
+          compact ? 'h-10 px-3' : 'h-10 px-5'
         }`}
         title="Verify your wallet to unlock Telegram access."
       >
         Connect Telegram — verify wallet first
       </button>
-      <span className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 text-xs text-white bg-surface-card border border-border-default rounded-md shadow-none pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity z-20">
+      <span className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 text-xs text-text-primary bg-surface border border-default rounded-badge pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity z-20">
         Verify your wallet to unlock Telegram access.
       </span>
     </div>
@@ -208,8 +208,8 @@ export function TelegramConnectButton({
   if (loading && !status) {
     return (
       <Skeleton
-        className={`rounded-md border border-brand-border/40 ${
-          compact ? 'h-9 w-36' : 'h-11 w-48'
+        className={`rounded-input border border-default ${
+          compact ? 'h-10 w-36' : 'h-10 w-48'
         }`}
       />
     );
@@ -218,12 +218,12 @@ export function TelegramConnectButton({
   // State 4: Error State
   if (fetchError || !status) {
     return (
-      <div className="flex items-center gap-2 text-xs font-sans text-danger">
+      <div className="flex items-center gap-2 text-xs font-sans text-status-error">
         <span>Couldn&apos;t check Telegram status.</span>
         <button
           type="button"
           onClick={() => refetchStatus()}
-          className="text-brand underline underline-offset-2 hover:text-brand-bright font-bold rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="text-mint-400 underline underline-offset-2 hover:text-mint-300 font-bold rounded focus:ring-2 focus:ring-focus focus:ring-offset-2"
         >
           [Retry]
         </button>
@@ -245,7 +245,7 @@ export function TelegramConnectButton({
         href={process.env.NEXT_PUBLIC_BOT_URL || 'https://t.me/Trenchlabs_bot'}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-brand-bg border border-brand/40 text-brand hover:border-brand transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge text-[10px] font-semibold uppercase tracking-[0.05em] bg-mint-900/40 border border-mint-700 text-mint-300 hover:border-mint-500 transition-colors select-none focus:ring-2 focus:ring-focus focus:ring-offset-2"
       >
         <span>✅ Telegram connected{tierName ? ` (${tierName})` : ''}</span>
       </a>
@@ -257,7 +257,7 @@ export function TelegramConnectButton({
     return renderVerifyFirst();
   }
 
-  // State 3: can_connect = true, connected = false (Primary CTA / Polling)
+  // State 3: can_connect = true, connected = false (Secondary CTA in banner / Polling)
   const tierLabel = status.target_tier === 'pro' ? 'Pro' : 'Member';
 
   return (
@@ -266,22 +266,22 @@ export function TelegramConnectButton({
         type="button"
         onClick={handleConnectClick}
         disabled={opening || polling}
-        className={`rounded-lg font-sans font-bold flex items-center justify-center gap-2 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 disabled:cursor-not-allowed ${
-          compact ? 'h-9 px-4 text-xs' : 'h-11 px-6 text-sm'
+        className={`rounded-input font-sans font-bold flex items-center justify-center gap-2 transition-colors duration-150 focus:ring-2 focus:ring-focus focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${
+          compact ? 'h-10 px-4 text-xs' : 'h-10 px-6 text-sm'
         } ${
           opening || polling
-            ? 'bg-surface-3 border border-border-default text-brand cursor-wait'
-            : 'bg-brand hover:bg-brand-bright text-canvas font-black cursor-pointer shadow-none'
+            ? 'bg-elevated border border-default text-mint-400 cursor-wait'
+            : 'bg-transparent border border-accent hover:bg-mint-900/40 hover:border-mint-500 active:bg-mint-900/60 text-mint-400 font-black cursor-pointer'
         }`}
       >
         {opening ? (
           <>
-            <Loader2 className="w-4 h-4 animate-spin text-brand" />
+            <Loader2 className="w-4 h-4 animate-spin text-mint-400" />
             <span>Opening Telegram...</span>
           </>
         ) : polling ? (
           <>
-            <Loader2 className="w-4 h-4 animate-spin text-brand" />
+            <Loader2 className="w-4 h-4 animate-spin text-mint-400" />
             <span>Waiting for you in Telegram...</span>
           </>
         ) : (
@@ -290,17 +290,17 @@ export function TelegramConnectButton({
       </button>
 
       {!compact && !polling && !opening && (
-        <p className="font-sans text-xs text-muted">
+        <p className="font-sans text-xs text-text-secondary">
           Verify in Telegram to receive your {tierLabel} group invite.
         </p>
       )}
 
       {retryHelper && (
-        <p className="font-sans text-xs text-brand font-semibold">{retryHelper}</p>
+        <p className="font-sans text-xs text-mint-400 font-semibold">{retryHelper}</p>
       )}
 
       {errorMessage && (
-        <p className="font-sans text-xs text-danger font-medium">{errorMessage}</p>
+        <p className="font-sans text-xs text-status-error font-medium">{errorMessage}</p>
       )}
     </div>
   );

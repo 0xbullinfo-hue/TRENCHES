@@ -147,17 +147,17 @@ export function LedgerGrid({
   return (
     <div className="space-y-6">
       {/* Filters Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-brand-border/30">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-default">
         {/* Chain Filter Pills */}
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            variant={currentChain === 'all' ? 'primary' : 'secondary'}
+            variant="secondary"
             size="sm"
             onClick={() => handleFilterChain('all')}
             className={`font-sans text-xs font-bold uppercase tracking-wider ${
               currentChain === 'all'
-                ? 'shadow-none'
-                : 'text-muted hover:text-white'
+                ? 'bg-mint-900/40 text-mint-300 border-mint-700'
+                : 'text-text-secondary hover:text-text-primary border-default'
             }`}
           >
             All
@@ -165,13 +165,13 @@ export function LedgerGrid({
           {LEDGER_CHAINS.map((c) => (
             <Button
               key={c.value}
-              variant={currentChain === c.value ? 'primary' : 'secondary'}
+              variant="secondary"
               size="sm"
               onClick={() => handleFilterChain(c.value)}
               className={`font-sans text-xs font-bold uppercase tracking-wider ${
                 currentChain === c.value
-                  ? 'shadow-none'
-                  : 'text-muted hover:text-white'
+                  ? 'bg-mint-900/40 text-mint-300 border-mint-700'
+                  : 'text-text-secondary hover:text-text-primary border-default'
               }`}
             >
               {c.label}
@@ -182,12 +182,12 @@ export function LedgerGrid({
         {/* Sort Selector (Only on full /ledger page) */}
         {!isDashboardEmbed ? (
           <div className="flex items-center gap-2">
-            <span className="font-sans text-xs font-bold uppercase tracking-wider text-muted">Sort:</span>
+            <span className="font-sans text-xs font-bold uppercase tracking-wider text-text-secondary">Sort:</span>
             <select
               aria-label="Sort ledger entries"
               value={currentSort}
               onChange={(e) => handleFilterSort(e.target.value as 'newest' | 'multi')}
-              className="h-8 px-2.5 rounded-md bg-surface border border-brand-border/40 text-white font-sans text-xs font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand cursor-pointer"
+              className="h-8 px-2.5 rounded-input bg-input border border-default text-text-primary font-sans text-xs font-semibold focus:border-accent tl-focus-ring cursor-pointer"
             >
               <option value="newest">Newest ▾</option>
               <option value="multi">Highest multiple ▾</option>
@@ -196,7 +196,7 @@ export function LedgerGrid({
         ) : (
           <Link
             href="/ledger"
-            className="font-mono text-xs text-brand hover:text-brand-bright inline-flex items-center gap-1 transition-colors self-start md:self-auto rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="font-mono text-xs text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 transition-colors self-start md:self-auto rounded tl-focus-ring"
           >
             <span>View full ledger</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -206,13 +206,13 @@ export function LedgerGrid({
 
       {/* Error state with retry */}
       {error && (
-        <div className="p-3 rounded-md bg-danger/10 border border-danger/30 text-danger text-xs font-mono flex items-center justify-between">
+        <div className="p-3 rounded-input bg-status-error/10 border border-status-error/40 text-status-error text-xs font-mono flex items-center justify-between">
           <span>{error}</span>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => fetchLedger(currentChain, currentSort, 0, false)}
-            className="h-auto p-0 inline-flex items-center gap-1 font-bold text-danger hover:text-ink underline"
+            className="h-auto p-0 inline-flex items-center gap-1 font-bold text-status-error hover:text-text-primary underline"
           >
             <RefreshCw className="w-3 h-3" />
             <span>Retry</span>
@@ -225,9 +225,9 @@ export function LedgerGrid({
         <LedgerCardSkeleton />
       ) : entries.length === 0 ? (
         /* Empty State */
-        <div className="rounded-xl bg-surface border border-brand-border/40 p-12 text-center space-y-3">
-          <FolderOpen className="w-8 h-8 text-muted mx-auto stroke-[1.5]" />
-          <p className="font-sans text-sm text-muted">
+        <div className="rounded-card bg-surface border border-default p-12 text-center space-y-3">
+          <FolderOpen className="w-8 h-8 text-text-secondary mx-auto stroke-[1.5]" />
+          <p className="font-sans text-sm text-text-secondary">
             {currentChain !== 'all'
               ? `No ${currentChain.toUpperCase()} ledger entries recorded yet.`
               : 'The ledger shows every closed call with proof. Closed outcomes will appear here once recorded.'}
@@ -244,7 +244,7 @@ export function LedgerGrid({
           ) : (
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1 font-mono text-xs text-brand hover:text-brand-bright underline underline-offset-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="inline-flex items-center gap-1 font-mono text-xs text-mint-400 hover:text-mint-300 underline underline-offset-2 rounded tl-focus-ring"
             >
               <span>Open Lab Analysis</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -252,10 +252,10 @@ export function LedgerGrid({
           )}
         </div>
       ) : (
-        <div className="w-full overflow-x-auto rounded-xl border border-border-default bg-surface-card shadow-none">
+        <div className="w-full overflow-x-auto rounded-card border border-default bg-surface">
           <table className="w-full min-w-[680px] border-collapse text-sm">
             <thead>
-              <tr className="border-b border-border-default/60 bg-surface/70 text-2xs uppercase tracking-wider font-sans font-bold text-muted">
+              <tr className="border-b border-default bg-canvas text-2xs uppercase tracking-wider font-sans font-bold text-text-secondary">
                 <th scope="col" className="px-4 py-3 text-left">Ticker</th>
                 <th scope="col" className="px-4 py-3 text-right">Entry MCAP</th>
                 <th scope="col" className="px-4 py-3 text-right">Exit MCAP</th>
@@ -264,13 +264,13 @@ export function LedgerGrid({
                 <th scope="col" className="px-4 py-3 text-right">DexScreener</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border-default/30">
+            <tbody className="divide-y divide-border-subtle">
               {entries.map((entry) => (
                 <LedgerTableRow key={entry.id} entry={entry} />
               ))}
             </tbody>
           </table>
-          <div className="p-3 text-center border-t border-border-default/30 text-2xs font-mono text-muted">
+          <div className="p-3 text-center border-t border-default text-2xs font-mono text-text-secondary">
             Recorded by the TrenchLabs team · All results display verified multipliers and contract addresses.
           </div>
         </div>
@@ -285,7 +285,7 @@ export function LedgerGrid({
             onClick={handleLoadMore}
             disabled={loadingMore}
             loading={loadingMore}
-            className="h-11 px-8 text-white font-sans text-xs font-bold uppercase tracking-wider gap-2 disabled:opacity-50"
+            className="h-10 px-8 text-mint-400 font-sans text-xs font-bold uppercase tracking-wider gap-2 disabled:opacity-50"
           >
             <span>Load more ({total - entries.length} remaining)</span>
           </Button>
@@ -297,7 +297,7 @@ export function LedgerGrid({
         <div className="pt-2 flex justify-end">
           <Link
             href="/ledger"
-            className="font-mono text-xs text-brand hover:text-brand-bright inline-flex items-center gap-1 transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="font-mono text-xs text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 transition-colors rounded tl-focus-ring"
           >
             <span>View full ledger ({total} calls)</span>
             <ArrowUpRight className="w-3.5 h-3.5" />

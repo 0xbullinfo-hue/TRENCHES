@@ -12,8 +12,8 @@ export function LaunchLockedButton({
 }) {
   const palette =
     theme === 'ink'
-      ? 'bg-ink-800 border border-ink-600 text-tl-tertiary tl-focus-ring'
-      : 'bg-surface border border-border-default text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2';
+      ? 'bg-elevated border border-default text-text-disabled tl-focus-ring'
+      : 'bg-elevated border border-default text-text-disabled tl-focus-ring';
 
   return (
     <button

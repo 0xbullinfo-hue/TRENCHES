@@ -113,8 +113,8 @@ export const MembershipRestrictionScreen: React.FC<MembershipRestrictionScreenPr
   category,
   userTier,
   onUpgradeClick,
-  onVerifyClick,
-  needsVerification,
+  onVerifyClick: _onVerifyClick,
+  needsVerification: _needsVerification,
 }) => {
   const content = getRestrictionContent(category, userTier);
 
@@ -123,45 +123,45 @@ export const MembershipRestrictionScreen: React.FC<MembershipRestrictionScreenPr
       data-testid="membership-restriction-screen"
       data-category={category}
       data-tier={userTier}
-      className="rounded-xl bg-surface border border-border-default p-6 sm:p-8 md:p-10 text-center max-w-3xl mx-auto space-y-6 my-4 shadow-none"
+      className="bg-surface border border-default rounded-card p-6 text-center max-w-3xl mx-auto space-y-6 my-4"
     >
       {/* Category Header Badge & Icon */}
       <div className="flex flex-col items-center gap-3">
-        <div className="w-14 h-14 rounded-2xl bg-surface-card border border-border-default flex items-center justify-center text-foreground-muted">
-          <Lock className="w-6 h-6 text-brand" />
+        <div className="w-14 h-14 rounded-card bg-graphite-850 flex items-center justify-center text-text-secondary">
+          <Lock className="w-6 h-6 text-mint-400" />
         </div>
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-card border border-border-default font-mono text-[11px] font-bold text-foreground-muted uppercase tracking-wider">
-          <ShieldAlert className="w-3.5 h-3.5 text-brand" />
+        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 font-mono text-[10px] font-semibold text-mint-300 uppercase tracking-[0.05em]">
+          <ShieldAlert className="w-3.5 h-3.5 text-mint-400" />
           <span>{content.badgeText}</span>
         </div>
       </div>
 
       {/* Category Name & Description */}
       <div className="space-y-2">
-        <h2 className="font-sans text-2xl sm:text-3xl font-black text-white uppercase tracking-tight">
+        <h2 className="font-sans text-2xl sm:text-3xl font-black text-text-primary uppercase tracking-tight">
           {content.categoryName}
         </h2>
-        <p className="font-sans text-sm sm:text-base text-foreground-muted max-w-xl mx-auto leading-relaxed">
+        <p className="font-sans text-sm sm:text-base text-text-secondary max-w-xl mx-auto leading-relaxed">
           {content.categoryDescription}
         </p>
       </div>
 
       {/* Restriction Message Box */}
-      <div className="rounded-lg bg-surface-card border border-border-default p-4 sm:p-5 max-w-xl mx-auto space-y-3 text-left font-sans">
+      <div className="rounded-input bg-graphite-850 p-5 max-w-xl mx-auto space-y-3 text-left font-sans">
         <div className="space-y-1">
-          <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-muted">
+          <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-text-tertiary">
             ACCESS RESTRICTION
           </div>
-          <p className="text-sm font-semibold text-white">
+          <p className="text-sm font-semibold text-text-primary">
             {content.restrictionMessage}
           </p>
         </div>
 
-        <div className="pt-2 border-t border-border-default space-y-1">
-          <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-brand">
+        <div className="pt-2 border-t border-default space-y-1">
+          <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-mint-400">
             RECOMMENDED ACTION
           </div>
-          <p className="text-xs text-foreground-muted">
+          <p className="text-xs text-text-secondary">
             {content.recommendation}
           </p>
         </div>
@@ -169,23 +169,23 @@ export const MembershipRestrictionScreen: React.FC<MembershipRestrictionScreenPr
 
       {/* Tier Requirement Details */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto text-left font-sans text-xs">
-        <div className={`p-3.5 rounded-lg border ${content.requiredTier === 'MEMBER' ? 'bg-surface-card border-brand/40' : 'bg-surface-card/50 border-border-default'}`}>
-          <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
-            <CheckCircle2 className={`w-3.5 h-3.5 ${content.requiredTier === 'MEMBER' ? 'text-brand' : 'text-muted'}`} />
+        <div className="p-5 rounded-input bg-graphite-850">
+          <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-text-secondary">
+            <CheckCircle2 className={`w-3.5 h-3.5 ${content.requiredTier === 'MEMBER' ? 'text-mint-400' : 'text-text-tertiary'}`} />
             <span>MEMBER ACCESS</span>
           </div>
-          <p className="text-foreground-muted text-[11px] mt-1 leading-relaxed">
-            Hold at least <strong className="text-white">$20 worth of $H42</strong> in your connected wallet to unlock Member access.
+          <p className="text-text-secondary text-[11px] mt-1 leading-relaxed">
+            Hold at least <strong className="text-text-primary">$20 worth of $H42</strong> in your connected wallet to unlock Member access.
           </p>
         </div>
 
-        <div className={`p-3.5 rounded-lg border ${content.requiredTier === 'PRO' ? 'bg-surface-card border-alpha-border' : 'bg-surface-card/50 border-border-default'}`}>
-          <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
-            <Sparkles className={`w-3.5 h-3.5 ${content.requiredTier === 'PRO' ? 'text-alpha-primary' : 'text-muted'}`} />
+        <div className="p-5 rounded-input bg-graphite-850">
+          <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-text-secondary">
+            <Sparkles className={`w-3.5 h-3.5 ${content.requiredTier === 'PRO' ? 'text-mint-400' : 'text-text-tertiary'}`} />
             <span>PRO ACCESS</span>
           </div>
-          <p className="text-foreground-muted text-[11px] mt-1 leading-relaxed">
-            Stake at least <strong className="text-white">$250 worth of $H42</strong> through StakePoint to unlock Pro access. Qualifying stakes are verified independently of your liquid wallet balance.
+          <p className="text-text-secondary text-[11px] mt-1 leading-relaxed">
+            Stake at least <strong className="text-text-primary">$250 worth of $H42</strong> through StakePoint to unlock Pro access. Qualifying stakes are verified independently of your liquid wallet balance.
           </p>
         </div>
       </div>
@@ -196,7 +196,7 @@ export const MembershipRestrictionScreen: React.FC<MembershipRestrictionScreenPr
           <button
             type="button"
             onClick={onUpgradeClick}
-            className="w-full sm:w-auto min-h-[44px] px-8 py-3 rounded-lg bg-brand hover:bg-brand-bright text-canvas font-sans text-xs sm:text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+            className="w-full sm:w-auto h-10 px-8 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans text-xs sm:text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
           >
             <span>{content.ctaLabel}</span>
             <ArrowRight className="w-4 h-4 stroke-[2.5]" />
@@ -204,7 +204,8 @@ export const MembershipRestrictionScreen: React.FC<MembershipRestrictionScreenPr
         ) : (
           <Link
             href={content.ctaHref}
-            className="w-full sm:w-auto min-h-[44px] px-8 py-3 rounded-lg bg-brand hover:bg-brand-bright text-canvas font-sans text-xs sm:text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+            role="button"
+            className="w-full sm:w-auto h-10 px-8 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans text-xs sm:text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
           >
             <span>{content.ctaLabel}</span>
             <ArrowRight className="w-4 h-4 stroke-[2.5]" />

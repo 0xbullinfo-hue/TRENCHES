@@ -116,56 +116,54 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
       data-raid-id={campaign.id}
       data-selected-raid={isSelected ? 'true' : 'false'}
       aria-label={`X Raid Campaign: ${campaign.title}`}
-      className={`group relative rounded-xl bg-surface flex flex-col justify-between h-full transition-all duration-150 p-4 sm:p-5 border focus:outline-none focus-visible:ring-1 focus-visible:ring-raid-primary shadow-none ${
-        isSelected
-          ? 'border-raid-primary ring-2 ring-raid-primary/60'
-          : 'border-raid-border hover:border-raid-primary'
+      className={`group relative ${isCompleted ? 'bg-elevated' : 'bg-surface'} border border-default rounded-card p-5 flex flex-col justify-between h-full hover:bg-elevated hover:border-strong transition-colors duration-150 focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
+        isSelected ? 'border-strong ring-2 ring-focus' : ''
       }`}
     >
       <div>
         {/* Top Row: Category Tag + Platform + Campaign Status + Priority Pin */}
-        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border-default">
+        <div className="flex items-center justify-between gap-2 pb-2.5">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="inline-flex items-center gap-1 rounded-md border border-raid-border bg-raid-bg px-2.5 py-1 font-mono text-xs font-semibold text-raid-text">
-              <Sparkles className="w-3 h-3 text-raid-primary" />
+            <span className="inline-flex items-center gap-1 rounded-badge border border-mint-700 bg-mint-900/40 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-mint-300">
+              <Sparkles className="w-3 h-3 text-mint-400" />
               <span>SOCIAL RAID</span>
             </span>
 
             {/* Campaign Status (Section 4.4) */}
             <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-xs font-black uppercase tracking-wider ${
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-badge font-mono text-[10px] font-semibold uppercase tracking-[0.05em] ${
                 isCompleted
-                  ? 'bg-surface-card border border-border-default text-muted'
+                  ? 'bg-graphite-750 border border-graphite-600 text-text-tertiary'
                   : isPaused
-                  ? 'bg-amber/15 text-amber border border-amber/40'
+                  ? 'bg-status-warning/10 text-status-warning border border-status-warning/40'
                   : isExpired
-                  ? 'bg-danger/20 text-danger border border-danger/40'
-                  : 'bg-raid-bg text-raid-text border border-raid-border'
+                  ? 'bg-status-error/10 text-status-error border border-status-error/40'
+                  : 'bg-mint-900/40 text-mint-300 border border-mint-700'
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
                   isCompleted
-                    ? 'bg-muted'
+                    ? 'bg-text-tertiary'
                     : isPaused
-                    ? 'bg-amber'
+                    ? 'bg-status-warning'
                     : isExpired
-                    ? 'bg-danger'
-                    : 'bg-raid-primary'
+                    ? 'bg-status-error'
+                    : 'bg-status-success'
                 }`}
               />
               <span>{statusLabel}</span>
             </span>
 
             {campaign.pinned && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-raid-strong text-white font-mono text-xs font-black uppercase">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 text-mint-300 font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
                 <Pin className="w-2.5 h-2.5" />
                 <span>PRIORITY PIN</span>
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0 text-muted font-mono text-xs">
+          <div className="flex items-center gap-1.5 shrink-0 text-text-secondary font-mono text-xs">
             {onToggleFavorite && (
               <Button
                 type="button"
@@ -182,14 +180,14 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                   e.stopPropagation();
                   onToggleFavorite(campaign.id);
                 }}
-                className={`h-7 px-2 py-0.5 rounded-md border text-xs font-mono transition-colors inline-flex items-center gap-1 ${
+                className={`h-8 px-2 py-0.5 rounded-badge border text-xs font-mono transition-colors inline-flex items-center gap-1 ${
                   isFavorited
-                    ? 'bg-amber/15 border-amber text-amber font-bold hover:bg-amber/20'
-                    : 'bg-surface-card hover:bg-surface-3 border-border-default text-muted hover:text-amber'
+                    ? 'bg-status-warning/10 border-status-warning/40 text-status-warning font-bold'
+                    : 'bg-graphite-850 hover:bg-elevated border-default text-text-secondary hover:text-status-warning'
                 }`}
                 title={isFavorited ? 'Unpin from My Pinned Posts' : 'Pin to My Pinned Posts'}
               >
-                <Star className={`w-3 h-3 ${isFavorited ? 'fill-amber text-amber' : ''}`} />
+                <Star className={`w-3 h-3 ${isFavorited ? 'fill-status-warning text-status-warning' : ''}`} />
                 <span className="hidden sm:inline">{isFavorited ? 'SAVED' : 'SAVE'}</span>
               </Button>
             )}
@@ -197,16 +195,16 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
             {isAdmin && (
               <Button
                 type="button"
-                variant={campaign.pinned ? 'primary' : 'secondary'}
+                variant="secondary"
                 size="sm"
                 onClick={(e) => {
                   e.stopPropagation();
                   onTogglePin?.(campaign.id, !campaign.pinned);
                 }}
-                className={`h-auto px-2 py-0.5 rounded-md border text-xs font-mono transition-colors ${
+                className={`h-auto px-2 py-0.5 rounded-badge border text-xs font-mono transition-colors ${
                   campaign.pinned
-                    ? 'bg-raid-strong text-white border-raid-border font-black hover:bg-raid-strong'
-                    : 'bg-surface-card hover:bg-surface-3 border-border-default text-muted hover:text-white'
+                    ? 'bg-mint-900/40 text-mint-300 border-mint-700 font-black'
+                    : 'bg-graphite-850 hover:bg-elevated border-default text-text-secondary hover:text-text-primary'
                 }`}
                 title={campaign.pinned ? 'Unpin Priority Raid' : 'Pin Raid as Priority'}
               >
@@ -217,20 +215,20 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
         </div>
 
         {/* Campaign Title & Configured Duration Row (Section 6.2) */}
-        <div className="pt-3 pb-2 space-y-2">
+        <div className="pt-2 pb-2 space-y-2">
           <div className="flex items-start justify-between gap-3">
-            <h3 className="font-sans text-base font-extrabold text-white group-hover:text-raid-text transition-colors leading-tight">
+            <h3 className="font-sans text-base font-extrabold text-text-primary group-hover:text-mint-300 transition-colors leading-tight">
               {campaign.title}
             </h3>
 
             {/* Configured Duration Badge ONLY (Section 6.2 - no countdowns, no closing timestamps) */}
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-card border border-border-default font-mono text-xs font-bold text-muted uppercase tracking-wider shrink-0">
-              <Clock className="w-3 h-3 text-raid-primary" />
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.05em] shrink-0">
+              <Clock className="w-3 h-3 text-mint-400" />
               <span>{configuredDuration}</span>
             </span>
           </div>
 
-          <p className="font-sans text-xs text-muted leading-relaxed line-clamp-3">
+          <p className="font-sans text-xs text-text-secondary leading-relaxed line-clamp-3">
             {campaign.description}
           </p>
 
@@ -240,7 +238,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
               {campaign.targetActions.map((action, i) => (
                 <span
                   key={i}
-                  className="px-2 py-0.5 rounded-md bg-surface-card border border-border-default text-xs font-mono font-semibold text-muted"
+                  className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-[10px] font-mono font-semibold uppercase tracking-[0.05em] text-text-tertiary"
                 >
                   ✓ {action}
                 </span>
@@ -255,35 +253,35 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
             rel="noopener noreferrer nofollow"
             data-testid={`raid-go-to-post-${campaign.id}`}
             aria-label={`Go to Post on X: ${campaign.title}`}
-            className="inline-flex items-center justify-between w-full h-11 min-h-[44px] px-3.5 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default hover:border-raid-border text-white font-sans text-xs font-bold transition-colors mt-2"
+            className="inline-flex items-center justify-between w-full h-10 px-3.5 rounded-input bg-graphite-850 hover:bg-elevated text-text-primary font-sans text-xs font-bold transition-colors mt-2 focus:ring-2 focus:ring-focus focus:ring-offset-2"
           >
             <span className="flex items-center gap-2">
-              <Twitter className="w-4 h-4 text-raid-primary" />
+              <Twitter className="w-4 h-4 text-mint-400" />
               <span>Go to Post</span>
             </span>
-            <ExternalLink className="w-3.5 h-3.5 text-raid-primary" />
+            <ExternalLink className="w-3.5 h-3.5 text-mint-400" />
           </a>
         </div>
 
         {/* Reward Callout Banner */}
-        <div className="my-2 p-3 rounded-lg bg-surface-card border border-raid-border/40 flex items-center justify-between gap-2">
+        <div className="my-2 p-3 rounded-input bg-graphite-850 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <Sparkles className="w-4 h-4 text-raid-primary shrink-0" />
+            <Sparkles className="w-4 h-4 text-mint-400 shrink-0" />
             <div>
-              <div className="font-sans text-xs font-bold text-muted uppercase tracking-wider">
+              <div className="font-sans text-xs font-bold text-text-secondary uppercase tracking-wider">
                 AIRDROP REWARD PER USER
               </div>
-              <div className="font-sans text-sm font-black text-raid-primary">
+              <div className="font-sans text-sm font-black text-mint-400">
                 {formatTokenTicker(campaign.rewardAmount)}
               </div>
             </div>
           </div>
           {campaign.totalPool && (
             <div className="text-right">
-              <div className="font-sans text-xs font-bold text-muted uppercase tracking-wider">
+              <div className="font-sans text-xs font-bold text-text-secondary uppercase tracking-wider">
                 TOTAL POOL
               </div>
-              <div className="font-mono text-xs font-bold text-white">
+              <div className="font-mono text-xs font-bold text-text-primary">
                 {formatTokenTicker(campaign.totalPool)}
               </div>
             </div>
@@ -292,40 +290,40 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
       </div>
 
       {/* Bottom Area: Submission Form or Submission Status */}
-      <div className="pt-3 border-t border-border-default mt-2">
+      <div className="pt-3 border-t border-default mt-2">
         {userSubmission ? (
           /* User has already submitted */
-          <div className="rounded-lg bg-surface-card border border-border-default p-3 space-y-2">
+          <div className="rounded-input bg-graphite-850 p-3 space-y-2">
             {successMsg && (
-              <div className="p-2 rounded-md bg-brand-bg border border-brand-border text-brand text-xs font-sans flex items-start gap-1.5">
+              <div className="p-2 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 text-xs font-sans flex items-start gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>{successMsg}</span>
               </div>
             )}
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand font-sans">
-                <CheckCircle2 className="w-4 h-4 text-brand" />
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-mint-400 font-sans">
+                <CheckCircle2 className="w-4 h-4 text-mint-400" />
                 <span>Raid Proof Submitted</span>
               </span>
               <span
-                className={`px-2 py-0.5 rounded-md font-mono text-xs font-extrabold uppercase ${
+                className={`px-2 py-0.5 rounded-badge font-mono text-[10px] font-semibold uppercase tracking-[0.05em] ${
                   userSubmission.status === 'AIRDROPPED'
-                    ? 'bg-brand-bg text-brand border border-brand-border'
-                    : 'bg-amber/15 text-amber border border-amber/40'
+                    ? 'bg-mint-900/40 text-mint-300 border border-mint-700'
+                    : 'bg-status-warning/10 text-status-warning border border-status-warning/40'
                 }`}
               >
                 {userSubmission.status === 'AIRDROPPED' ? '✓ AIRDROPPED' : 'PENDING AIRDROP'}
               </span>
             </div>
 
-            <div className="text-xs font-mono space-y-1 text-muted">
+            <div className="text-xs font-mono space-y-1 text-text-secondary">
               <div className="flex items-center justify-between gap-1">
                 <span>X Handle:</span>
                 <a
                   href={`https://x.com/${userSubmission.xHandle.replace(/^@/, '')}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-raid-primary hover:underline font-bold"
+                  className="text-mint-400 hover:underline font-bold"
                 >
                   {userSubmission.xHandle}
                 </a>
@@ -337,7 +335,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                   variant="ghost"
                   size="sm"
                   onClick={() => handleCopyWallet(userSubmission.walletAddress)}
-                  className="h-auto p-0 inline-flex items-center gap-1 text-white hover:text-raid-primary font-mono hover:bg-transparent"
+                  className="h-auto p-0 inline-flex items-center gap-1 text-text-primary hover:text-mint-400 font-mono hover:bg-transparent"
                   title="Click to copy wallet"
                 >
                   <span>
@@ -345,20 +343,20 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                     {userSubmission.walletAddress.slice(-4)}
                   </span>
                   {copiedWallet ? (
-                    <Check className="w-3 h-3 text-brand" />
+                    <Check className="w-3 h-3 text-mint-400" />
                   ) : (
-                    <Copy className="w-3 h-3 text-muted" />
+                    <Copy className="w-3 h-3 text-text-secondary" />
                   )}
                 </Button>
               </div>
               {userSubmission.airdropTx && (
-                <div className="flex items-center justify-between gap-1 pt-1 border-t border-border-default">
-                  <span className="text-brand">Tx Hash:</span>
+                <div className="flex items-center justify-between gap-1 pt-1 border-t border-default">
+                  <span className="text-mint-400">Tx Hash:</span>
                   <a
                     href={`https://solscan.io/tx/${userSubmission.airdropTx}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-raid-primary hover:underline inline-flex items-center gap-0.5"
+                    className="text-mint-400 hover:underline inline-flex items-center gap-0.5"
                   >
                     <span>View Tx ↗</span>
                   </a>
@@ -367,7 +365,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
             </div>
           </div>
         ) : isCompleted || isExpired || isPaused ? (
-          <div className="py-3 px-4 text-center text-xs font-sans text-muted bg-surface-card rounded-lg border border-border-default">
+          <div className="py-3 px-4 text-center text-xs font-sans text-text-secondary bg-graphite-850 rounded-input">
             {isPaused
               ? 'This raid campaign is currently paused. Submissions are temporarily closed.'
               : isExpired
@@ -380,42 +378,42 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
             {isSelected && (
               <div
                 data-testid={`raid-selected-indicator-${campaign.id}`}
-                className="px-2.5 py-1 rounded bg-raid-bg border border-raid-border font-mono text-[10px] font-bold uppercase text-raid-text"
+                className="px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-mint-300"
               >
                 Selected Raid · Review &amp; click SUBMIT PROOF to continue
               </div>
             )}
 
-            <div className="font-sans text-xs font-extrabold uppercase text-raid-primary flex items-center justify-between">
+            <div className="font-sans text-xs font-extrabold uppercase text-mint-400 flex items-center justify-between">
               <span>Submit Proof for Airdrop</span>
-              <span className="text-muted font-normal text-xs">Open to All Wallets</span>
+              <span className="text-text-secondary font-normal text-xs">Open to All Wallets</span>
             </div>
 
             {/* Centralized Verification Status Strip (never renders duplicate auth/verify buttons outside Overview) */}
             {!isWalletConnected ? (
-              <div className="p-2.5 rounded-lg bg-surface-card border border-border-default space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-sans text-muted font-semibold">
-                  <Wallet className="w-3.5 h-3.5 text-raid-primary" />
+              <div className="p-2.5 rounded-input bg-graphite-850 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-sans text-text-secondary font-semibold">
+                  <Wallet className="w-3.5 h-3.5 text-mint-400" />
                   <span>No wallet connected</span>
                 </div>
-                <p className="text-xs font-sans text-dim">
+                <p className="text-xs font-sans text-text-tertiary">
                   Click SUBMIT PROOF below to connect your wallet and receive your $H42 airdrop.
                 </p>
               </div>
             ) : !isSigningSupported ? (
-              <div className="p-2.5 rounded-lg bg-danger/10 border border-danger/30 space-y-1">
-                <div className="flex items-center gap-1.5 text-danger font-sans text-xs font-bold">
+              <div className="p-2.5 rounded-input bg-status-error/10 space-y-1">
+                <div className="flex items-center gap-1.5 text-status-error font-sans text-xs font-bold">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>Wallet signing unavailable</span>
                 </div>
-                <p className="text-xs font-sans text-danger/80">
+                <p className="text-xs font-sans text-status-error">
                   Your connected wallet or browser adapter does not support message signing. Please connect with Phantom, Solflare, or Trust Wallet.
                 </p>
               </div>
             ) : isWalletMismatched ? (
-              <div className="p-2.5 rounded-lg bg-amber/10 border border-amber/30 space-y-2">
+              <div className="p-2.5 rounded-input bg-status-warning/10 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs font-sans">
-                  <span className="flex items-center gap-1.5 text-amber font-bold">
+                  <span className="flex items-center gap-1.5 text-status-warning font-bold">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>Wallet Address Mismatch</span>
                   </span>
@@ -424,66 +422,66 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                     variant="secondary"
                     size="sm"
                     onClick={() => setWalletInput(connectedAddress || '')}
-                    className="h-auto px-2 py-0.5 rounded bg-surface-card hover:bg-surface-3 border border-amber/40 text-amber font-mono text-xs font-bold"
+                    className="h-auto px-2 py-0.5 rounded-badge bg-graphite-850 hover:bg-elevated border border-status-warning/40 text-status-warning font-mono text-xs font-bold"
                   >
                     Use Connected
                   </Button>
                 </div>
-                <p className="text-xs font-sans text-muted">
+                <p className="text-xs font-sans text-text-secondary">
                   Entered address differs from connected wallet ({connectedAddress ? `${connectedAddress.slice(0, 4)}...${connectedAddress.slice(-4)}` : ''}). Submissions must be signed by the receiving address.
                 </p>
               </div>
             ) : serverSession.status === 'CHECKING' ? (
-              <div className="p-2.5 rounded-lg bg-surface-card border border-border-default flex items-center justify-between gap-2 text-xs font-sans">
-                <span className="flex items-center gap-1.5 text-muted">
-                  <RefreshCw className="w-3.5 h-3.5 text-raid-primary animate-spin" />
+              <div className="p-2.5 rounded-input bg-graphite-850 flex items-center justify-between gap-2 text-xs font-sans">
+                <span className="flex items-center gap-1.5 text-text-secondary">
+                  <RefreshCw className="w-3.5 h-3.5 text-mint-400 animate-spin" />
                   <span>Checking server session...</span>
                 </span>
-                <span className="font-mono text-xs text-dim">
+                <span className="font-mono text-xs text-text-tertiary">
                   {connectedAddress ? `${connectedAddress.slice(0, 4)}...${connectedAddress.slice(-4)}` : ''}
                 </span>
               </div>
             ) : serverSession.status === 'ERROR' ? (
-              <div className="p-2.5 rounded-lg bg-danger/10 border border-danger/30 space-y-1">
-                <div className="flex items-center gap-1.5 text-danger font-sans text-xs font-bold">
+              <div className="p-2.5 rounded-input bg-status-error/10 space-y-1">
+                <div className="flex items-center gap-1.5 text-status-error font-sans text-xs font-bold">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>Session verification error</span>
                 </div>
-                <p className="text-xs font-sans text-danger/80">
+                <p className="text-xs font-sans text-status-error">
                   {serverSession.error || 'Could not confirm server session. Verify your wallet on Overview via SUBMIT PROOF.'}
                 </p>
               </div>
             ) : !isServerSessionAuthenticated ? (
-              <div className="p-2.5 rounded-lg bg-surface-card border border-border-default space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-sans text-muted font-semibold">
-                  <ShieldCheck className="w-3.5 h-3.5 text-amber" />
+              <div className="p-2.5 rounded-input bg-graphite-850 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-sans text-text-secondary font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5 text-status-warning" />
                   <span>Wallet connected · Authentication required</span>
                 </div>
-                <p className="text-xs font-sans text-dim">
+                <p className="text-xs font-sans text-text-tertiary">
                   Click SUBMIT PROOF below to verify your wallet on Overview and return to this raid.
                 </p>
               </div>
             ) : (
-              <div className="p-2 rounded-md bg-brand-bg/30 border border-brand-border/50 flex items-center justify-between gap-2 text-xs font-sans">
-                <span className="flex items-center gap-1.5 text-brand font-semibold">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-brand shrink-0" />
+              <div className="p-2 rounded-input bg-mint-900/40 flex items-center justify-between gap-2 text-xs font-sans">
+                <span className="flex items-center gap-1.5 text-mint-300 font-semibold">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-mint-400 shrink-0" />
                   <span>Wallet Authenticated &amp; Ready</span>
                 </span>
-                <span className="font-mono text-xs text-muted">
+                <span className="font-mono text-xs text-text-secondary">
                   {connectedAddress ? `${connectedAddress.slice(0, 4)}...${connectedAddress.slice(-4)}` : ''}
                 </span>
               </div>
             )}
 
             {errorMsg && (
-              <div className="p-2 rounded-md bg-danger/10 border border-danger/30 text-danger text-xs font-sans flex items-start gap-1.5">
+              <div className="p-2 rounded-badge bg-status-error/10 border border-status-error/40 text-status-error text-xs font-sans flex items-start gap-1.5">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>{errorMsg}</span>
               </div>
             )}
 
             {successMsg && (
-              <div className="p-2 rounded-md bg-brand-bg border border-brand-border text-brand text-xs font-sans flex items-start gap-1.5">
+              <div className="p-2 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 text-xs font-sans flex items-start gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>{successMsg}</span>
               </div>
@@ -492,7 +490,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
             <div className="space-y-2">
               <div>
                 <div className="flex items-center justify-between pb-1">
-                  <label className="text-xs font-mono text-muted uppercase font-bold" htmlFor={`wallet-${campaign.id}`}>
+                  <label className="text-xs font-mono text-text-secondary uppercase font-bold" htmlFor={`wallet-${campaign.id}`}>
                     Solana Wallet Address
                   </label>
                   {isWalletConnected && (
@@ -501,7 +499,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                       variant="ghost"
                       size="sm"
                       onClick={() => handleSwitchWallet?.()}
-                      className="h-auto p-0 text-xs font-mono text-raid-primary hover:underline hover:bg-transparent"
+                      className="h-auto p-0 text-xs font-mono text-mint-400 hover:underline hover:bg-transparent"
                     >
                       Switch Wallet
                     </Button>
@@ -513,11 +511,11 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                   value={walletInput}
                   onChange={(e) => setWalletInput(e.target.value)}
                   placeholder="Your Solana wallet address..."
-                  className={`w-full h-11 min-h-[44px] px-3 rounded-lg bg-surface-card border ${
+                  className={`w-full h-10 px-3 rounded-input bg-input border ${
                     isWalletMismatched
-                      ? 'border-amber/60 focus:border-amber text-amber'
-                      : 'border-border-default focus:border-raid-primary text-white'
-                  } font-mono text-xs placeholder:text-dim focus:outline-none focus-visible:ring-2 focus-visible:ring-brand`}
+                      ? 'border-status-warning/60 focus:border-status-warning text-status-warning'
+                      : 'border-default focus:border-accent text-text-primary'
+                  } font-mono text-xs placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2`}
                 />
               </div>
 
@@ -530,7 +528,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                     value={xHandleInput}
                     onChange={(e) => setXHandleInput(e.target.value)}
                     placeholder="Your @XHandle..."
-                    className="w-full h-11 min-h-[44px] px-3 rounded-lg bg-surface-card border border-border-default focus:border-raid-primary font-mono text-xs text-white placeholder:text-dim focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                    className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                   />
                 </div>
                 <div>
@@ -541,7 +539,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                     value={retweetLinkInput}
                     onChange={(e) => setRetweetLinkInput(e.target.value)}
                     placeholder="Retweet Link URL..."
-                    className="w-full h-11 min-h-[44px] px-3 rounded-lg bg-surface-card border border-border-default focus:border-raid-primary font-mono text-xs text-white placeholder:text-dim focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                    className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                   />
                 </div>
               </div>
@@ -550,8 +548,8 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
             {!isWalletConnected ? (
               <Button
                 type="button"
-                variant="primary"
-                size="lg"
+                variant="secondary"
+                size="md"
                 data-raid-submit-proof="true"
                 data-testid={`raid-submit-proof-${campaign.id}`}
                 onClick={() => {
@@ -561,7 +559,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                     openConnectWalletModal();
                   }
                 }}
-                className="w-full min-h-[44px] px-4 rounded-lg bg-raid-strong hover:bg-raid-primary text-white font-sans text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shadow-none"
+                className="w-full h-10 px-4 rounded-input bg-transparent text-mint-400 border border-accent hover:bg-mint-900/40 hover:border-mint-500 active:bg-mint-900/60 font-sans text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5"
               >
                 <Send className="w-3.5 h-3.5 mr-1.5" />
                 <span>SUBMIT PROOF</span>
@@ -569,12 +567,12 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
             ) : !isServerSessionAuthenticated && onRequireVerificationRedirect ? (
               <Button
                 type="button"
-                variant="primary"
-                size="lg"
+                variant="secondary"
+                size="md"
                 data-raid-submit-proof="true"
                 data-testid={`raid-submit-proof-${campaign.id}`}
                 onClick={() => onRequireVerificationRedirect(campaign.id)}
-                className="w-full min-h-[44px] px-4 rounded-lg bg-raid-strong hover:bg-raid-primary text-white font-sans text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shadow-none"
+                className="w-full h-10 px-4 rounded-input bg-transparent text-mint-400 border border-accent hover:bg-mint-900/40 hover:border-mint-500 active:bg-mint-900/60 font-sans text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5"
               >
                 <Send className="w-3.5 h-3.5 mr-1.5" />
                 <span>SUBMIT PROOF</span>
@@ -582,8 +580,8 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
             ) : (
               <Button
                 type="submit"
-                variant="primary"
-                size="lg"
+                variant="secondary"
+                size="md"
                 data-raid-submit-proof="true"
                 data-testid={`raid-submit-proof-${campaign.id}`}
                 disabled={
@@ -595,7 +593,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                   !cleanHandle ||
                   !cleanRetweet
                 }
-                className="w-full min-h-[44px] px-4 rounded-lg bg-raid-strong hover:bg-raid-primary text-white font-sans text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shadow-none"
+                className="w-full h-10 px-4 rounded-input bg-transparent text-mint-400 border border-accent hover:bg-mint-900/40 hover:border-mint-500 active:bg-mint-900/60 disabled:text-graphite-500 disabled:border-graphite-600 font-sans text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5"
               >
                 {submitting ? (
                   <>
@@ -609,7 +607,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                   </>
                 ) : isWalletMismatched ? (
                   <>
-                    <AlertCircle className="w-3.5 h-3.5 text-amber mr-1.5" />
+                    <AlertCircle className="w-3.5 h-3.5 text-status-warning mr-1.5" />
                     <span>Wallet Address Mismatch</span>
                   </>
                 ) : (
