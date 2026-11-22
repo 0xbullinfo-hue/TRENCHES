@@ -87,7 +87,11 @@ export async function connectInjectedPhantom(page: Page): Promise<void> {
   await page.waitForLoadState('load');
 
   // Strategy 1: Try clicking through the TrenchWalletModal UI
-  const connectBtn = page.getByRole('button', { name: 'Connect Solana Wallet' });
+  const connectBtn = page
+    .getByRole('button', {
+      name: /^(?:Connect Solana Wallet|Connect Wallet|CONNECT|CONNECT TO STAKE)$/i,
+    })
+    .first();
   try {
     await connectBtn.waitFor({ state: 'visible', timeout: 10000 });
   } catch {
@@ -136,7 +140,11 @@ async function connectPhantomProgrammatically(page: Page): Promise<void> {
 
   // Try clicking the Connect Wallet button and selecting Phantom one more time
   // now that Phantom is already "connected" — the adapter should auto-detect it
-  const connectBtn = page.getByRole('button', { name: 'Connect Solana Wallet' });
+  const connectBtn = page
+    .getByRole('button', {
+      name: /^(?:Connect Solana Wallet|Connect Wallet|CONNECT|CONNECT TO STAKE)$/i,
+    })
+    .first();
   const isConnectVisible = await connectBtn.isVisible().catch(() => false);
   if (isConnectVisible) {
     await connectBtn.click();

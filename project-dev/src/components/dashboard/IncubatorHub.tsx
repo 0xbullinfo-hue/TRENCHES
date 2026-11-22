@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import type { AlphaItem, Campaign, Chain, FavoritePostKind } from '@/lib/types';
+import type { AlphaItem, Campaign, Chain } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -15,13 +15,13 @@ import {
   type RestrictedCategory,
 } from './MembershipRestrictionScreen';
 import { useGenesisBalance, useOptionalVerificationDismissal } from '@/context/GenesisContext';
+import { useOptionalAccountDrawer } from '@/context/AccountDrawerContext';
 import { canFetchSessionEndpoints } from '@/lib/auth/sessionGate';
 import { consumeVerificationReturnTo } from '@/lib/auth/returnNavigation';
 import {
   hasMembershipForReturnTarget,
   initiateVerifiedNavigationOrRedirect,
 } from '@/lib/auth/verificationRouting';
-import { GENESIS_MINT } from '@/lib/config';
 import { TokenArtwork } from './TokenArtwork';
 import { AlphaCallCard } from './AlphaCallCard';
 import { MarketDataBadge, compareChangeDesc, formatChangePct } from './MarketDataBadge';
@@ -34,7 +34,6 @@ import { TrustStripSkeleton } from '@/components/dashboard/skeletons/TrustStripS
 import { TrustStrip, type TrustMetrics } from '@/components/trust/TrustStrip';
 import { resolveUserState, stateMeta } from '@/lib/state/resolveUserState';
 import { StakeClientView, type InitialStakeData } from '@/components/stake/StakeClientView';
-import { LockedTerminal } from '@/components/LockedTerminal';
 import { AlphaInspectorModal, getPrimaryMarketUrl } from './AlphaInspectorModal';
 import { CampaignSection } from '@/components/campaigns/CampaignSection';
 import { AdminWorkspace } from '@/components/admin/AdminWorkspace';
@@ -105,16 +104,17 @@ const FILTER_PLACEHOLDERS: Record<FilterableWorkspace, string> = {
 export const IncubatorHub: React.FC = () => {
   const navCtx = useDashboardNavigation();
   const dismissal = useOptionalVerificationDismissal();
+  const drawer = useOptionalAccountDrawer();
   const {
     authSession,
     authChecking,
+    hasExpiredProStake,
     verificationError,
     connected,
     connectWallet,
     isUnlocked,
     publicKeyBase58,
     shortAddress,
-    formattedBalance,
     tier,
     isAdmin,
     alphas,
@@ -126,9 +126,6 @@ export const IncubatorHub: React.FC = () => {
     toggleFavorite,
     favoriteError,
     clearFavoriteError,
-    portfolio,
-    boundEvmAddress,
-    setBoundEvmAddress,
     createAlphaCall,
     updateAlphaCall,
     togglePinCall,
@@ -175,7 +172,7 @@ export const IncubatorHub: React.FC = () => {
   }, []);
 
   const navigateToTab = useCallback(
-    (tab: DashboardTab, options?: { raidId?: string | null }) => {
+    (tab: DashboardTab, options?: { raidId?: string | null; explicitTabParam?: boolean }) => {
       if (typeof window !== 'undefined' && options?.raidId !== undefined) {
         const url = new URL(window.location.href);
         if (options.raidId) {
@@ -189,13 +186,19 @@ export const IncubatorHub: React.FC = () => {
 
       if (navCtx) {
         navCtx.selectWorkspace(tab);
+        if (tab === 'OVERVIEW' && options?.explicitTabParam && typeof window !== 'undefined') {
+          const url = new URL(window.location.href);
+          url.pathname = '/dashboard';
+          url.searchParams.set('tab', 'OVERVIEW');
+          window.history.replaceState({ tab: 'OVERVIEW' }, '', url.toString());
+        }
         return;
       }
 
       setFallbackTab(tab);
       if (typeof window !== 'undefined') {
         const url = new URL(window.location.href);
-        if (tab === 'OVERVIEW') url.searchParams.delete('tab');
+        if (tab === 'OVERVIEW' && !options?.explicitTabParam) url.searchParams.delete('tab');
         else url.searchParams.set('tab', tab);
         window.history.pushState({ tab }, '', url.toString());
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -246,7 +249,7 @@ export const IncubatorHub: React.FC = () => {
             authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
             entitlement,
             clearDismissal: dismissal?.clearWalletDismissal,
-            navigateToOverview: () => navigateToTab('OVERVIEW'),
+            navigateToOverview: () => navigateToTab('OVERVIEW', { explicitTabParam: true }),
           });
           return;
         }
@@ -266,7 +269,7 @@ export const IncubatorHub: React.FC = () => {
             authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
             entitlement,
             clearDismissal: dismissal?.clearWalletDismissal,
-            navigateToOverview: () => navigateToTab('OVERVIEW'),
+            navigateToOverview: () => navigateToTab('OVERVIEW', { explicitTabParam: true }),
           });
           return;
         }
@@ -314,18 +317,13 @@ export const IncubatorHub: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
 
-  const [evmDraft, setEvmDraft] = useState(boundEvmAddress);
-  const [evmSaved, setEvmSaved] = useState(false);
-
   const toastTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const copyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const evmTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     return () => {
       if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
       if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
-      if (evmTimeoutRef.current) clearTimeout(evmTimeoutRef.current);
     };
   }, []);
 
@@ -409,19 +407,6 @@ export const IncubatorHub: React.FC = () => {
     }
   };
 
-  const handleSaveEvm = (e: React.FormEvent) => {
-    e.preventDefault();
-    const ok = setBoundEvmAddress(evmDraft.trim());
-    if (ok) {
-      setEvmSaved(true);
-      if (evmTimeoutRef.current) clearTimeout(evmTimeoutRef.current);
-      evmTimeoutRef.current = setTimeout(() => setEvmSaved(false), 2000);
-      showToast('EVM address bound successfully.');
-    } else {
-      showToast('Invalid EVM address format: must start with 0x followed by 40 hex chars.', 'error');
-    }
-  };
-
   // Page-entry guard: connected-but-unverified users landing directly on ?tab=STAKE (or entitled gated tabs)
   // are redirected to Overview before Stake mounts, preserving their approved return destination (Amendment 04 §§2, 6, 10.2).
   useEffect(() => {
@@ -445,7 +430,7 @@ export const IncubatorHub: React.FC = () => {
           authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
           entitlement,
           clearDismissal: dismissal?.clearWalletDismissal,
-          navigateToOverview: () => navigateToTab('OVERVIEW'),
+          navigateToOverview: () => navigateToTab('OVERVIEW', { explicitTabParam: true }),
         });
       });
       return () => {
@@ -471,7 +456,7 @@ export const IncubatorHub: React.FC = () => {
           authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
           entitlement,
           clearDismissal: dismissal?.clearWalletDismissal,
-          navigateToOverview: () => navigateToTab('OVERVIEW'),
+          navigateToOverview: () => navigateToTab('OVERVIEW', { explicitTabParam: true }),
         });
       });
     }
@@ -729,19 +714,7 @@ export const IncubatorHub: React.FC = () => {
   const alphaCallsCount = alphaCallsList.length;
   const maxAlphaCallsCount = maxAlphaCallsList.length;
 
-  const activeRaidsCount = useMemo(() => {
-    // eslint-disable-next-line react-hooks/purity
-    const now = Date.now();
-    return campaigns.filter(
-      (c) => c.status === 'ACTIVE' && (!c.expiresAt || new Date(c.expiresAt).getTime() > now)
-    ).length;
-  }, [campaigns]);
-
-  const newCallsCount = useMemo(() => {
-    return alphaCallsList.filter((a) => a.ageMinutes <= 180).length;
-  }, [alphaCallsList]);
-
-  // Publish live counts & locks to DashboardSidebar (Overview, Alpha Calls, Max Alpha, Raid, Stake + Admin)
+  // Publish live counts & locks to DashboardSidebar (Overview, Alpha Calls, Max Alpha, Raid, Stake, Submit Alpha + Admin)
   const setSidebarItemState = navCtx?.setItemState;
   useEffect(() => {
     if (!setSidebarItemState) return;
@@ -759,6 +732,9 @@ export const IncubatorHub: React.FC = () => {
       },
       SOCIAL: {
         count: campaigns.length,
+      },
+      SUBMIT_ALPHA: {
+        locked: currentMembershipTier !== 'PRO',
       },
       ...(isAdmin
         ? {
@@ -882,14 +858,6 @@ export const IncubatorHub: React.FC = () => {
     );
   };
 
-  if (!connected) {
-    return (
-      <div className="space-y-8">
-        <LockedTerminal />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6 pb-10">
       {toastMessage && (
@@ -952,10 +920,6 @@ export const IncubatorHub: React.FC = () => {
           walletAddress={publicKeyBase58}
           shortAddress={shortAddress}
           tier={tier}
-          formattedBalance={formattedBalance}
-          alphasCount={alphaCallsCount}
-          newCallsCount={newCallsCount}
-          raidsCount={activeRaidsCount}
           isUnlocked={isUnlocked}
           isAdmin={isAdmin}
           isVerified={
@@ -972,33 +936,18 @@ export const IncubatorHub: React.FC = () => {
           }
           isVerifying={apiLoading || verificationState === 'VERIFYING'}
           verificationError={verificationError}
-          favorites={favorites}
+          hasExpiredProStake={hasExpiredProStake}
+          pendingSubmissionCount={
+            drawer?.actionableNotifications.filter((n) => !n.acknowledged).length ?? 0
+          }
+          authSession={isLiveSessionMode ? authSession : undefined}
           alphas={alphas}
           campaigns={campaigns}
-          portfolio={portfolio}
-          onCopyGenesisCa={(e) => handleCopyText(GENESIS_MINT, 'hero-gen-ca', '$H42', e)}
-          copiedGenesisCa={copiedId === 'hero-gen-ca'}
           onConnectWallet={connectWallet}
           onVerifyWallet={() => requestUnlockSignature()}
           onOpenAlpha={(coin, destination) => {
             handleSelectTab(destination);
             setInspectedToken(coin);
-          }}
-          onOpenRaid={(campaignId) => {
-            handleSelectTab('SOCIAL');
-            setTimeout(() => {
-              document
-                .querySelector(`[data-testid="favorite-raid-${campaignId}"]`)
-                ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }, 90);
-          }}
-          onUnpinPost={(kind: FavoritePostKind, id: string) => {
-            toggleFavorite?.(kind, id);
-            showToast('Removed post from My Pinned Posts.');
-          }}
-          onSelectFilter={(f) => {
-            if (f === 'all') updateWorkspaceFilter('ALPHA', { activeFilter: 'ALL' });
-            else if (f === 'new') updateWorkspaceFilter('ALPHA', { activeFilter: 'NEW' });
           }}
           onSelectTab={(tab) => {
             if (tab === 'ALPHA') handleSelectTab('ALPHA');
@@ -1006,72 +955,7 @@ export const IncubatorHub: React.FC = () => {
             else if (tab === 'MAX_ALPHA') handleSelectTab('MAX_ALPHA');
             else if (tab === 'STAKE') handleSelectTab('STAKE');
           }}
-        >
-          {/* Multi-Chain EVM Wallet Binding sits directly beside Telegram Verification inside Overview Connected Services */}
-          <div className="rounded-xl bg-surface border border-border-default hover:border-brand/50 transition-colors p-4 sm:p-5 flex flex-col justify-between h-full">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-card border border-border-default font-mono text-[11px] font-bold uppercase text-muted">
-                  CROSS-CHAIN ALERTS
-                </span>
-                <span className="font-mono text-[11px] text-dim uppercase tnum">
-                  {boundEvmAddress ? 'EVM MAPPED' : 'OPTIONAL'}
-                </span>
-              </div>
-
-              <div>
-                <h3 className="font-sans text-base font-extrabold text-white tracking-tight">
-                  Multi-Chain EVM Binding
-                </h3>
-                <p className="font-sans text-xs text-muted leading-relaxed mt-1">
-                  Verified Solana wallet <span className="font-mono text-white tnum">{shortAddress}</span> holds{' '}
-                  <strong className="text-brand tnum">{formattedBalance} $H42</strong>. Optionally bind a local 0x address for ETH, Base, BSC, and AVAX call notifications.
-                </p>
-              </div>
-            </div>
-
-            <div className="pt-4 mt-4 border-t border-border-default/60">
-              {!boundEvmAddress ? (
-                <form onSubmit={handleSaveEvm} className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={evmDraft}
-                    onChange={(e) => setEvmDraft(e.target.value)}
-                    placeholder="0x... (EVM address)"
-                    className="flex-1 h-9 px-3 rounded-lg bg-surface-card border border-border-default font-mono text-xs text-white placeholder:text-dim focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus:border-brand"
-                  />
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    size="sm"
-                    className="h-9 px-4 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default font-sans text-xs font-bold text-brand shrink-0"
-                  >
-                    {evmSaved ? 'MAPPED ✓' : 'MAP 0x'}
-                  </Button>
-                </form>
-              ) : (
-                <div className="flex items-center justify-between w-full px-3.5 py-2 rounded-lg bg-brand-bg border border-brand-border font-mono text-xs">
-                  <div className="flex items-center gap-2 truncate">
-                    <span className="text-brand font-bold uppercase text-xs">MAPPED:</span>
-                    <span className="text-white truncate font-medium tnum">{boundEvmAddress}</span>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setBoundEvmAddress('');
-                      setEvmDraft('');
-                    }}
-                    className="h-auto p-0 text-muted hover:text-danger ml-2 text-xs underline shrink-0 hover:bg-transparent"
-                  >
-                    Change
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
-        </DashboardOverview>
+        />
       )}
 
       {/* DEDICATED ADMIN WORKSPACE (Strictly fail-closed on client + cryptographically enforced on API) */}
@@ -1140,7 +1024,45 @@ export const IncubatorHub: React.FC = () => {
             className="min-h-[480px] focus:outline-none"
           >
             {currentTab === 'STAKE' ? (
-              isLiveSessionMode && connected && (authChecking || !isWalletVerified) ? (
+              !connected ? (
+                <div
+                  data-testid="stake-disconnected-card"
+                  className="rounded-xl bg-surface border border-border-default p-6 sm:p-8 max-w-xl mx-auto space-y-5"
+                >
+                  <div className="space-y-1">
+                    <div className="font-mono text-xs font-bold uppercase tracking-wider text-brand">
+                      UNLOCK PRO ACCESS
+                    </div>
+                    <h3 className="font-sans text-xl font-black text-white uppercase tracking-tight">
+                      Stake $H42 for PRO Access
+                    </h3>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
+                    <div className="p-3.5 rounded-lg bg-surface-card border border-border-default space-y-1">
+                      <div className="text-[10px] font-bold uppercase text-muted">CURRENT STATUS</div>
+                      <div className="font-bold text-white uppercase">CONNECT WALLET</div>
+                    </div>
+                    <div className="p-3.5 rounded-lg bg-surface-card border border-border-default space-y-1">
+                      <div className="text-[10px] font-bold uppercase text-muted">PRO REQUIREMENT</div>
+                      <div className="font-bold text-brand uppercase">
+                        250 USD EQUIVALENT STAKED · 90-DAY LOCK
+                      </div>
+                    </div>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    data-testid="connect-to-stake-btn"
+                    onClick={connectWallet}
+                    className="w-full min-h-[44px] font-sans text-xs font-black uppercase tracking-wider"
+                  >
+                    CONNECT TO STAKE
+                  </Button>
+                </div>
+              ) : isLiveSessionMode && (authChecking || !isWalletVerified) ? (
                 <div data-testid="stake-premount-guard" className="py-2">
                   <StakeFormSkeleton />
                 </div>

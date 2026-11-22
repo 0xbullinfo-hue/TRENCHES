@@ -101,7 +101,7 @@ test.describe('Phase 1 — Authentication & Navigation Foundation (Amendment 04)
 
       // Return to Overview via client nav -> dismissal stays active
       await page1.getByTestId('tab-overview').click();
-      await expect(page1.getByTestId('overview-account-summary')).toBeVisible();
+      await expect(page1.getByTestId('overview-block-membership')).toBeVisible();
       await expect(page1.getByTestId('overview-alert-verify-wallet')).toHaveCount(0);
 
       // 4. Connected-unverified clicking Stake intercepts before Stake mounts,

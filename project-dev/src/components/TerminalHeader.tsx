@@ -1,17 +1,29 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { HexCubeLogo } from '@/components/HexCubeLogo';
 import { Button } from '@/components/ui/Button';
 import { SOCIAL_LINKS } from '@/lib/config';
 import { useGenesisBalance } from '@/context/GenesisContext';
-import { ArrowUpRight, Command, LogOut, Search, Send, Wallet } from 'lucide-react';
+import { useOptionalAccountDrawer } from '@/context/AccountDrawerContext';
+import { DASHBOARD_TAB_EVENT } from '@/components/dashboard/DashboardNavigationContext';
+import { ArrowUpRight, Command, LogOut, Search, Send, User, Wallet } from 'lucide-react';
+
+function readIsOnStakeWorkspace(pathname: string | null): boolean {
+  const effectivePath =
+    pathname ?? (typeof window !== 'undefined' ? window.location.pathname : null);
+  if (effectivePath === '/dashboard/stake') return true;
+  if (effectivePath !== '/dashboard' || typeof window === 'undefined') return false;
+  return new URLSearchParams(window.location.search).get('tab')?.toUpperCase() === 'STAKE';
+}
 
 export const TerminalHeader: React.FC = () => {
   const pathname = usePathname();
+  const drawer = useOptionalAccountDrawer();
   const {
+    authSession,
     connected,
     shortAddress,
     tier,
@@ -20,6 +32,21 @@ export const TerminalHeader: React.FC = () => {
     switchWallet,
     disconnectDemoOrWallet,
   } = useGenesisBalance();
+
+  const [isStakeRoute, setIsStakeRoute] = useState<boolean>(() =>
+    readIsOnStakeWorkspace(pathname)
+  );
+
+  useEffect(() => {
+    const sync = () => setIsStakeRoute(readIsOnStakeWorkspace(pathname));
+    queueMicrotask(sync);
+    window.addEventListener('popstate', sync);
+    window.addEventListener(DASHBOARD_TAB_EVENT, sync);
+    return () => {
+      window.removeEventListener('popstate', sync);
+      window.removeEventListener(DASHBOARD_TAB_EVENT, sync);
+    };
+  }, [pathname]);
 
   const handleOpenCommandPalette = () => {
     if (typeof window === 'undefined') return;
@@ -106,21 +133,29 @@ export const TerminalHeader: React.FC = () => {
           </a>
         </div>
 
-        {/* Right: Wallet & Account Actions */}
+        {/* Right: Wallet & Account Drawer Avatar */}
         <div className="flex items-center gap-2 shrink-0">
           {connected ? (
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <Button
                 variant="secondary"
                 size="md"
+                data-testid="header-wallet-control"
+                data-stake-secondary={isStakeRoute ? 'true' : 'false'}
                 onClick={switchWallet}
-                className="font-mono text-xs text-white flex items-center gap-2 tnum"
+                className={`font-mono text-xs flex items-center gap-2 tnum ${
+                  isStakeRoute
+                    ? 'bg-transparent border-border-default text-muted hover:text-white'
+                    : 'text-white'
+                }`}
                 title="Switch Solana Wallet"
                 aria-label="Switch Solana Wallet"
               >
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    tier.id === 'LOCKED'
+                    !authSession.cryptoVerified
+                      ? 'bg-amber'
+                      : tier.id === 'LOCKED'
                       ? 'bg-danger'
                       : tier.id === 'PRO'
                       ? 'bg-alpha-strong'
@@ -129,7 +164,15 @@ export const TerminalHeader: React.FC = () => {
                 />
                 <span className="font-semibold">{shortAddress}</span>
                 <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-xs font-sans font-bold bg-surface-card border border-border-default uppercase text-muted">
-                  {isAdmin ? 'ADMIN' : tier.id === 'PRO' ? 'PRO' : tier.id === 'LAB_MEMBER' ? 'MEMBER' : 'FREE'}
+                  {!authSession.cryptoVerified
+                    ? 'UNVERIFIED'
+                    : isAdmin
+                    ? 'ADMIN'
+                    : tier.id === 'PRO'
+                    ? 'PRO'
+                    : tier.id === 'LAB_MEMBER'
+                    ? 'MEMBER'
+                    : 'FREE'}
                 </span>
               </Button>
 
@@ -146,15 +189,45 @@ export const TerminalHeader: React.FC = () => {
             </div>
           ) : (
             <Button
-              variant="primary"
+              variant={isStakeRoute ? 'secondary' : 'primary'}
               size="md"
+              data-testid="header-wallet-control"
+              data-stake-secondary={isStakeRoute ? 'true' : 'false'}
               onClick={connectWallet}
-              className="h-10 sm:h-11 px-4 sm:px-6 text-xs sm:text-sm font-black uppercase tracking-wide gap-2 shrink-0"
+              className={
+                isStakeRoute
+                  ? 'h-10 px-3.5 text-xs font-mono font-bold uppercase tracking-wide gap-1.5 bg-transparent border border-border-default text-muted hover:text-white hover:border-brand/50 shrink-0'
+                  : 'h-10 sm:h-11 px-4 sm:px-6 text-xs sm:text-sm font-black uppercase tracking-wide gap-2 shrink-0'
+              }
             >
               <Wallet className="w-4 h-4 stroke-[2.5]" />
               <span>CONNECT</span>
             </Button>
           )}
+
+          <button
+            type="button"
+            data-testid="account-drawer-trigger"
+            onClick={() => drawer?.openDrawer()}
+            aria-label="Open Account Drawer"
+            title="Account Drawer"
+            className="relative h-10 w-10 rounded-full border border-border-default bg-surface hover:bg-surface-card hover:border-brand text-white inline-flex items-center justify-center transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            {connected && authSession.cryptoVerified ? (
+              <span className="font-mono text-xs font-black text-brand uppercase">
+                {isAdmin ? 'AD' : tier.id === 'PRO' ? 'PR' : tier.id === 'LAB_MEMBER' ? 'MB' : 'FR'}
+              </span>
+            ) : (
+              <User className="w-4 h-4 text-muted" />
+            )}
+            {drawer?.hasPendingSubmissionNotification && (
+              <span
+                data-testid="account-drawer-notification-dot"
+                aria-label="Pending submission notification"
+                className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-brand border border-canvas"
+              />
+            )}
+          </button>
         </div>
       </div>
 

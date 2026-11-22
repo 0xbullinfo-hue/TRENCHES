@@ -267,7 +267,7 @@ test('UserCallHistoryPanel renders personal allocation log and distinct empty st
   }
 });
 
-test('DashboardOverview shows conditional action alerts only when unresolved and collapses secondary tools by default', async () => {
+test('DashboardOverview shows entitlement-safe dynamic blocks, protects Max Alpha from Members, and excludes relocated cards', async () => {
   const origFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     if (String(url).includes('/api/ledger')) {
@@ -280,7 +280,7 @@ test('DashboardOverview shows conditional action alerts only when unresolved and
     };
   };
 
-  // Case 1: Fully verified PRO with Telegram linked -> zero alerts, secondary collapsed initially
+  // Case 1: Fully verified PRO with Telegram linked -> zero verification alerts, zero contextual notice, 3 persistent blocks
   const proView = await renderComponent(
     React.createElement(DashboardOverview, {
       connected: true,
@@ -305,21 +305,19 @@ test('DashboardOverview shows conditional action alerts only when unresolved and
 
   try {
     assert.equal(proView.container.querySelector('[data-testid="overview-account-alerts"]'), null, 'Resolved PRO user should see zero action alerts');
-    assert.ok(proView.container.querySelector('[data-testid="my-pinned-posts"]'));
-    assert.ok(proView.container.querySelector('[data-testid="user-call-history"]'));
-    assert.equal(proView.container.querySelector('[data-testid="overview-secondary-content"]'), null, 'Secondary tools must be collapsed by default');
-
-    const toggleBtn = proView.container.querySelector('[data-testid="toggle-secondary-tools"]');
-    await act(async () => {
-      toggleBtn.dispatchEvent(new dom.Event('click', { bubbles: true }));
-    });
-    assert.ok(proView.container.querySelector('[data-testid="overview-secondary-content"]'), 'Secondary tools expand on click');
+    assert.equal(proView.container.querySelector('[data-testid="overview-block-contextual-notice"]'), null, 'Resolved PRO user without notices sees zero contextual notice');
+    assert.ok(proView.container.querySelector('[data-testid="overview-block-membership"]'));
+    assert.ok(proView.container.querySelector('[data-testid="overview-block-latest-alpha"]'));
+    assert.ok(proView.container.querySelector('[data-testid="overview-block-raids-available"]'));
+    assert.equal(proView.container.querySelector('[data-testid="my-pinned-posts"]'), null, 'Pinned posts moved to Account Drawer');
+    assert.equal(proView.container.querySelector('[data-testid="user-call-history"]'), null, 'Call history moved to Account Drawer');
+    assert.equal(proView.container.querySelector('[data-testid="overview-secondary-tools"]'), null, 'Secondary tools moved to Account Drawer');
   } finally {
     await proView.cleanup();
   }
 
-  // Case 2: MEMBER with pending Telegram -> shows Upgrade to Pro + Telegram Pending alerts
-  const memberAlertView = await renderComponent(
+  // Case 2: MEMBER -> Latest Alpha excludes MAX_ALPHA and Block 4 contextual notice does not leak Max Alpha
+  const memberView = await renderComponent(
     React.createElement(DashboardOverview, {
       connected: true,
       shortAddress: 'Mem1...2222',
@@ -332,18 +330,25 @@ test('DashboardOverview shows conditional action alerts only when unresolved and
       isVerified: true,
       needsVerification: false,
       telegramConnected: false,
+      alphas: sampleAlphas,
+      campaigns: sampleCampaigns,
       onCopyGenesisCa: () => {},
       copiedGenesisCa: false,
     })
   );
 
   try {
-    assert.ok(memberAlertView.container.querySelector('[data-testid="overview-alert-upgrade-pro"]'));
-    assert.ok(memberAlertView.container.querySelector('[data-testid="overview-connected-services"]'));
-    assert.ok(memberAlertView.container.querySelector('[data-testid="telegram-verification-card"]'));
-    assert.equal(memberAlertView.container.querySelector('[data-testid="overview-alert-link-telegram"]'), null);
+    assert.ok(memberView.container.querySelector('[data-testid="overview-block-membership"]'));
+    const latestAlphaText = memberView.container.querySelector('[data-testid="overview-block-latest-alpha"]')?.textContent || '';
+    assert.ok(latestAlphaText.includes('Trench Runner'), 'Member sees standard ALPHA teaser');
+    assert.ok(!latestAlphaText.includes('Vault Apex'), 'Member must NEVER see MAX_ALPHA call in Latest Alpha');
+    const noticeText = memberView.container.querySelector('[data-testid="overview-block-contextual-notice"]')?.textContent || '';
+    assert.ok(noticeText.length > 0);
+    assert.ok(!/max[\s_-]*alpha|Vault Apex/i.test(noticeText), 'Contextual notice must never reveal Max Alpha to Member users');
+    assert.equal(memberView.container.querySelector('[data-testid="overview-connected-services"]'), null);
+    assert.equal(memberView.container.querySelector('[data-testid="telegram-verification-card"]'), null);
   } finally {
-    await memberAlertView.cleanup();
+    await memberView.cleanup();
     globalThis.fetch = origFetch;
   }
 });

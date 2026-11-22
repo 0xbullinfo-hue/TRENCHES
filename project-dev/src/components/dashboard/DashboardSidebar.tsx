@@ -12,6 +12,7 @@ import {
   RadioTower,
   Shield,
   ShieldCheck,
+  Sparkles,
   Target,
   X,
   Zap,
@@ -35,11 +36,12 @@ interface NavItem {
 }
 
 export const DASHBOARD_NAV_ITEMS: NavItem[] = [
-  { id: 'OVERVIEW', label: 'Overview', description: 'Account, pinned posts and activity', icon: LayoutDashboard, testId: 'tab-overview' },
+  { id: 'OVERVIEW', label: 'Overview', description: 'Account summary and live teasers', icon: LayoutDashboard, testId: 'tab-overview' },
   { id: 'ALPHA', label: 'Alpha Calls', description: 'Curated trade intelligence', icon: Target, testId: 'tab-alpha' },
   { id: 'MAX_ALPHA', label: 'Max Alpha', description: 'Premium high-conviction calls', icon: Zap, testId: 'tab-max-alpha' },
   { id: 'SOCIAL', label: 'Raid', description: 'Community campaigns and raids', icon: RadioTower, testId: 'tab-social' },
   { id: 'STAKE', label: 'Stake', description: 'StakePoint staking and Pro access', icon: Coins, testId: 'tab-stake' },
+  { id: 'SUBMIT_ALPHA', label: 'Submit Alpha', description: 'Pro community trade submissions', icon: Sparkles, testId: 'tab-submit-alpha' },
 ];
 
 export const ADMIN_NAV_ITEM: NavItem = {
@@ -90,6 +92,7 @@ export function DashboardSidebar({
     return {
       ALPHA: { locked: !isMember },
       MAX_ALPHA: { locked: !isPro },
+      SUBMIT_ALPHA: { locked: !isPro },
     };
   }, [genesis?.authSession, genesis?.connected, genesis?.isAdmin, genesis?.tier?.id]);
 

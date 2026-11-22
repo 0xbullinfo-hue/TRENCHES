@@ -130,8 +130,8 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
     // Allow PhantomWalletAdapter's readyState interval to detect window.phantom
     await page.waitForTimeout(1200);
 
-    // Disconnected state shows LockedTerminal
-    await expect(page.locator('body')).toContainText(/WALLET AUTHENTICATION REQUIRED/i);
+    // Disconnected guest state allows Raids workspace and shows Connect controls
+    await expect(page.locator('body')).toContainText(/Raid|Connect/i);
 
     // Connect Phantom wallet via UI
     await connectInjectedPhantom(page);
@@ -160,20 +160,17 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
     await page.getByTestId('tab-overview').click();
     await expect(page).toHaveURL(/\/dashboard$/);
 
-    // Switch to STAKE -> Staking workspace shown (never silently bounced to Overview)
+    // Switch to STAKE while connected-unverified -> intercepted before Stake mounts and redirected to Overview
     await page.getByTestId('mobile-nav-trigger').click();
     await page.getByTestId('tab-stake').click();
-    await expect(page).toHaveURL(/tab=STAKE/i);
-    await expect(page.getByTestId('stake-workspace')).toBeVisible();
+    await expect(page).toHaveURL(/tab=OVERVIEW/i);
+    await expect(page.getByTestId('overview-alert-verify-wallet')).toBeVisible();
 
-    // Switch to Overview -> Welcome & Account panel shown + browser back returns to Stake
-    await page.getByTestId('mobile-nav-trigger').click();
-    await page.getByTestId('tab-overview').click();
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.locator('body')).toContainText(/Welcome to the Lab/i);
+    // Overview membership strip shown + browser back navigation remains functional
+    await expect(page.getByTestId('overview-block-membership')).toBeVisible();
 
     await page.goBack();
-    await expect(page).toHaveURL(/tab=STAKE/i);
+    await expect(page).toHaveURL(/\/dashboard/i);
 
     // Desktop sidebar & collapse toggle
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -197,7 +194,7 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
     await page.goto(`${BASE_URL}/dashboard`, { waitUntil: 'networkidle' });
 
     // Connect via dev quick-connect Master Admin (Pro) preset if present, otherwise skip preset check
-    await page.getByRole('button', { name: 'Connect Solana Wallet' }).click();
+    await page.getByRole('button', { name: /Connect Solana Wallet|Connect Wallet|^CONNECT$/i }).first().click();
     const adminPresetBtn = page.getByRole('button', { name: /Master Admin/i });
     if (!(await adminPresetBtn.count())) {
       test.skip(true, 'Dev presets disabled in current environment');
@@ -205,29 +202,27 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
     }
     await adminPresetBtn.click();
 
-    // 1. Overview shows compact account summary, Lab Analysis branding, visible Telegram Verification + EVM Connected Services, My Pinned Posts & User Call History
+    // 1. Overview shows simplified membership & dynamic blocks, while relocated features live in Account Drawer
     await expect(page.locator('body')).toContainText(/Lab Analysis/i);
     await expect(page.locator('body')).not.toContainText(/Lab Terminal/i);
-    await expect(page.locator('body')).toContainText(/Welcome to the Lab/i, { timeout: 15000 });
-    await expect(page.locator('body')).toContainText(/Verified Holdings/i);
-    await expect(page.locator('body')).toContainText(/Research Access/i);
-    await expect(page.locator('body')).toContainText(/Pro Staking/i);
-    await expect(page.getByTestId('overview-connected-services')).toBeVisible();
-    await expect(page.getByTestId('telegram-verification-card')).toBeVisible();
-    await expect(page.getByTestId('my-pinned-posts')).toBeVisible();
-    await expect(page.getByTestId('user-call-history')).toBeVisible();
+    await expect(page.getByTestId('overview-block-membership')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('my-pinned-posts')).toHaveCount(0);
+    await expect(page.getByTestId('user-call-history')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(/Recent Call Performance Ledger/i);
-    await expect(page.locator('body')).not.toContainText(/View full ledger/i);
     await expect(page.locator('body')).not.toContainText(/MASTER ADMIN DESK/i);
     await expect(page.locator('body')).not.toContainText(/Staking — \$H42/i);
 
-    // Secondary tools collapsed by default and expand cleanly
-    await expect(page.getByTestId('overview-secondary-content')).toHaveCount(0);
-    await page.getByTestId('toggle-secondary-tools').click();
-    await expect(page.getByTestId('overview-secondary-content')).toBeVisible();
-    await expect(page.getByTestId('pro-progress-bar')).toBeVisible();
+    await page.getByTestId('account-drawer-trigger').click();
+    await expect(page.getByTestId('account-drawer')).toBeVisible();
+    await expect(page.getByTestId('my-pinned-posts')).toBeVisible();
+    await page.getByTestId('drawer-tab-history').click();
+    await expect(page.getByTestId('user-call-history')).toBeVisible();
     await expect(page.getByTestId('weekly-performance-digest')).toBeVisible();
-    await page.getByTestId('toggle-secondary-tools').click();
+    await page.getByTestId('drawer-tab-notifications').click();
+    await expect(page.getByTestId('telegram-verification-card')).toBeVisible();
+    await page.getByTestId('drawer-tab-wallet').click();
+    await expect(page.getByTestId('pro-progress-bar')).toBeVisible();
+    await page.getByTestId('close-account-drawer').click();
 
     // 2. Alpha Calls workspace + apply workspace-local filters (chain=SOL, search=NONEXISTENT, view=TABLE)
     await page.getByTestId('tab-alpha').click();
@@ -254,11 +249,11 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
     await expect(page.getByTestId('view-table-alpha')).toHaveAttribute('aria-pressed', 'true');
     await page.getByTestId('reset-filters-alpha').click();
 
-    // 4. Legacy ?tab=WATCHLIST resolves gracefully to Overview & My Pinned Posts
+    // 4. Legacy ?tab=WATCHLIST resolves gracefully to Overview
     await page.goto(`${BASE_URL}/dashboard?tab=WATCHLIST`, { waitUntil: 'networkidle' });
-    await expect(page.getByTestId('my-pinned-posts')).toBeVisible();
+    await expect(page.getByTestId('overview-block-membership')).toBeVisible();
 
-    // 5. Raid workspace + pinning a Raid card into unified My Pinned Posts
+    // 5. Raid workspace + pinning a Raid card into Account Drawer Content tab
     await page.getByTestId('tab-social').click();
     await expect(page).toHaveURL(/tab=SOCIAL/i);
     await expect(page.locator('body')).toContainText(/COMMUNITY REWARD RAIDS/i);
@@ -269,8 +264,9 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
       const cardLocked = await page.getByTestId('locked-social-card-gate').count();
       if (cardLocked === 0) {
         await favRaidBtn.click();
-        await page.getByTestId('tab-overview').click();
+        await page.getByTestId('account-drawer-trigger').click();
         await expect(page.getByTestId('my-pinned-posts')).toContainText(/RAID/i);
+        await page.getByTestId('close-account-drawer').click();
       }
     }
 

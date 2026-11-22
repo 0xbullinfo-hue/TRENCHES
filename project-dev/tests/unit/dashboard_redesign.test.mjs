@@ -30,6 +30,16 @@ const { DashboardSidebar } = await import(
 const { DashboardOverview } = await import(
   '../../src/components/dashboard/DashboardOverview.tsx'
 );
+const { AccountDrawer } = await import(
+  '../../src/components/account/AccountDrawer.tsx'
+);
+const { AccountDrawerProvider, useAccountDrawer } = await import(
+  '../../src/context/AccountDrawerContext.tsx'
+);
+const { GenesisContext } = await import(
+  '../../src/context/GenesisContext.tsx'
+);
+const { makeMockGenesisContext } = await import('./helpers/campaign_card_harness.tsx');
 
 async function renderComponent(ui) {
   const container = dom.document.createElement('div');
@@ -85,7 +95,14 @@ test('DashboardSidebar renders all 5 primary workspaces (+ Admin), active state,
   );
 
   try {
-    const expectedIds = ['tab-overview', 'tab-alpha', 'tab-max-alpha', 'tab-social', 'tab-stake'];
+    const expectedIds = [
+      'tab-overview',
+      'tab-alpha',
+      'tab-max-alpha',
+      'tab-social',
+      'tab-stake',
+      'tab-submit-alpha',
+    ];
     for (const id of expectedIds) {
       assert.ok(view.container.querySelector(`[data-testid="${id}"]`), `Missing sidebar item ${id}`);
     }
@@ -132,11 +149,14 @@ test('DashboardSidebar renders all 5 primary workspaces (+ Admin), active state,
   }
 });
 
-test('DashboardOverview preserves account telemetry, token actions, Pro progress, digest, and activity shortcuts', async () => {
+test('DashboardOverview renders simplified dynamic blocks (no relocated cards) while AccountDrawer hosts relocated panels', async () => {
   const origFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     if (String(url).includes('/api/ledger')) {
       return { ok: true, status: 200, json: async () => ({ entries: [] }) };
+    }
+    if (String(url).includes('/api/campaigns')) {
+      return { ok: true, status: 200, json: async () => ({ ok: true, campaigns: [] }) };
     }
     return {
       ok: true,
@@ -151,70 +171,152 @@ test('DashboardOverview preserves account telemetry, token actions, Pro progress
   };
 
   const tabCalls = [];
-  const filterCalls = [];
-  let copied = false;
 
   const view = await renderComponent(
     React.createElement(DashboardOverview, {
       connected: true,
+      walletAddress: 'FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e',
       shortAddress: 'FzFu...7p3e',
       tier: { id: 'LAB_MEMBER' },
-      formattedBalance: '1,250,000',
-      alphasCount: 12,
-      newCallsCount: 3,
-      raidsCount: 2,
       isUnlocked: true,
       isVerified: true,
       needsVerification: false,
-      telegramConnected: true,
-      onCopyGenesisCa: () => {
-        copied = true;
-      },
-      copiedGenesisCa: false,
+      alphas: [
+        {
+          id: 'a-1',
+          name: 'Alpha Token',
+          ticker: '$ALPH',
+          chain: 'SOL',
+          quoteToken: 'SOL',
+          status: 'LIVE',
+          statusLabel: 'Live',
+          category: 'MOVERS',
+          allocationLabel: 'Allocation',
+          allocation: '1 SOL',
+          endsAt: null,
+          risk: 2,
+          riskRewardRatio: '1:3',
+          stopLoss: '-20%',
+          takeProfits: [],
+          pinned: false,
+          entryMarketCap: '$100K',
+          entryMarketCapUsd: 100000,
+          minTier: 'LAB_MEMBER',
+          minTierLabel: 'Member',
+          minBalanceRequired: 1000,
+          locked: false,
+          ca: null,
+          links: [],
+          summary: 'Member alpha',
+          marketCap: '$200K',
+          marketCapUsd: 200000,
+          volume24h: '$10K',
+          netInflow24h: '$2K',
+          change24hPct: 12,
+          age: '10m',
+          ageMinutes: 10,
+          caller: '@desk',
+          callerWinRate: '70%',
+          deployedVia: 'Pump.fun',
+          callType: 'ALPHA',
+          publishStatus: 'PUBLISHED',
+          sparkline: [],
+          art: { bgFrom: '#111', bgTo: '#222', accent: '#10b981', secondary: '#059669', motif: 'pill' },
+        },
+      ],
+      campaigns: [
+        {
+          id: 'raid-overview-1',
+          title: 'Active Community Raid',
+          description: 'Participate on X.',
+          tweetUrl: 'https://x.com/TrenchLabsHQ/status/1',
+          rewardAmount: '5,000 $H42',
+          status: 'ACTIVE',
+          createdAt: '2026-11-20T00:00:00.000Z',
+          postedBy: 'admin',
+        },
+      ],
       onSelectTab: (tab) => tabCalls.push(tab),
-      onSelectFilter: (f) => filterCalls.push(f),
     })
   );
 
   try {
     const text = view.container.textContent;
-    assert.ok(text.includes('Welcome to the Lab'));
-    assert.ok(text.includes('MEMBER TIER'));
-    assert.ok(text.includes('FzFu...7p3e'));
-    assert.ok(text.includes('1,250,000 $H42'));
-    assert.ok(text.includes('Unlocked (Live Feeds)'));
-    assert.ok(text.includes('Copy $H42 CA'));
+    assert.ok(text.includes('MEMBER · STANDARD ALPHA ACCESS'));
     assert.ok(text.includes('Buy $H42'));
-    assert.ok(text.includes('Active Calls'));
-    assert.ok(text.includes('New Calls'));
-    assert.ok(text.includes('Active Raids'));
-    assert.ok(text.includes('My Pinned Posts'));
-    assert.ok(view.container.querySelector('[data-testid="my-pinned-posts"]'));
-    assert.ok(view.container.querySelector('[data-testid="user-call-history"]'));
-    assert.equal(view.container.querySelector('[data-testid="overview-secondary-content"]'), null);
+    assert.ok(view.container.querySelector('[data-testid="overview-block-membership"]'));
+    assert.ok(view.container.querySelector('[data-testid="overview-block-latest-alpha"]'));
+    assert.ok(view.container.querySelector('[data-testid="overview-block-raids-available"]'));
+    assert.ok(view.container.querySelector('[data-testid="overview-block-contextual-notice"]'));
+    assert.equal(view.container.querySelector('[data-testid="overview-persistent-blocks"]')?.getAttribute('data-block-count'), '3');
 
-    const toolsToggle = view.container.querySelector('[data-testid="toggle-secondary-tools"]');
-    await act(async () => {
-      toolsToggle.dispatchEvent(new dom.Event('click', { bubbles: true }));
-    });
-    assert.ok(view.container.querySelector('[data-testid="pro-progress-bar"]'));
-    assert.ok(view.container.querySelector('[data-testid="weekly-performance-digest"]'));
+    // Old Overview panels must be absent (relocated to Account Drawer)
+    assert.ok(!text.includes('Welcome to the Lab'));
+    assert.ok(!text.includes('New Calls'));
+    assert.equal(view.container.querySelector('[data-testid="my-pinned-posts"]'), null);
+    assert.equal(view.container.querySelector('[data-testid="user-call-history"]'), null);
+    assert.equal(view.container.querySelector('[data-testid="overview-secondary-tools"]'), null);
 
     const buttons = Array.from(view.container.querySelectorAll('button'));
-    const copyBtn = buttons.find((b) => b.textContent.includes('Copy $H42 CA'));
+    const openAlphaBtn = buttons.find((b) => b.textContent.includes('Open Alpha Calls'));
+    assert.ok(openAlphaBtn);
     await act(async () => {
-      copyBtn.dispatchEvent(new dom.Event('click', { bubbles: true }));
-    });
-    assert.equal(copied, true);
-
-    const activeCallsShortcut = buttons.find((b) => b.textContent.includes('Active Calls'));
-    await act(async () => {
-      activeCallsShortcut.dispatchEvent(new dom.Event('click', { bubbles: true }));
+      openAlphaBtn.dispatchEvent(new dom.Event('click', { bubbles: true }));
     });
     assert.deepEqual(tabCalls, ['ALPHA']);
-    assert.deepEqual(filterCalls, ['all']);
   } finally {
     await view.cleanup();
+  }
+
+  // Verify relocated features live inside AccountDrawer tabs
+  let capturedDrawer = null;
+  function DrawerOpener() {
+    const d = useAccountDrawer();
+    capturedDrawer = d;
+    return null;
+  }
+  const mockGenesis = makeMockGenesisContext({
+    connected: true,
+    publicKeyBase58: 'FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e',
+    shortAddress: 'FzFu...7p3e',
+    needsSignature: false,
+    verificationState: 'VERIFIED',
+    tier: { id: 'LAB_MEMBER', label: 'Member', multiplier: 2, usdTarget: 20, min: 0, baseCapSol: 1, rank: 1 },
+    isUnlocked: true,
+  });
+
+  const drawerView = await renderComponent(
+    React.createElement(
+      GenesisContext.Provider,
+      { value: mockGenesis },
+      React.createElement(
+        AccountDrawerProvider,
+        null,
+        React.createElement(DrawerOpener),
+        React.createElement(AccountDrawer, { campaignsOverride: [] })
+      )
+    )
+  );
+
+  try {
+    await act(async () => {
+      capturedDrawer.openDrawer('CONTENT');
+    });
+    assert.ok(drawerView.container.querySelector('[data-testid="my-pinned-posts"]'));
+
+    await act(async () => {
+      capturedDrawer.setActiveTab('HISTORY');
+    });
+    assert.ok(drawerView.container.querySelector('[data-testid="user-call-history"]'));
+    assert.ok(drawerView.container.querySelector('[data-testid="weekly-performance-digest"]'));
+
+    await act(async () => {
+      capturedDrawer.setActiveTab('WALLET');
+    });
+    assert.ok(drawerView.container.querySelector('[data-testid="drawer-evm-binding"]'));
+    assert.ok(drawerView.container.querySelector('[data-testid="pro-progress-bar"]'));
+  } finally {
+    await drawerView.cleanup();
     globalThis.fetch = origFetch;
   }
 });

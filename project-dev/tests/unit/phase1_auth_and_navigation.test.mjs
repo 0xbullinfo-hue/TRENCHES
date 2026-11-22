@@ -741,7 +741,7 @@ test('Phase 1 [9/10]: IncubatorHub blocks Stake mount when unverified, saves STA
 
     // Redirected to OVERVIEW and saved STAKE return destination
     assert.ok(
-      view.container.querySelector('[data-testid="overview-account-summary"]'),
+      view.container.querySelector('[data-testid="overview-block-membership"]'),
       'Unverified user on STAKE must redirect to Overview'
     );
     const savedReturn = peekVerificationReturnTo(WALLET_A, { storage: shims.sessionStorage });

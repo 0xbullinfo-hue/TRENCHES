@@ -18,6 +18,7 @@ import { BUY_LINKS } from '@/lib/config';
 export interface OnboardingChecklistProps {
   className?: string;
   onExploreCalls?: () => void;
+  onDismissComplete?: () => void;
   // Optional test/dependency injection overrides
   walletAddress?: string;
   isWalletConnected?: boolean;
@@ -29,6 +30,7 @@ const getStorageKey = (wallet: string) => `trenchlabs_onboarding_dismissed_v1:${
 export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   className,
   onExploreCalls,
+  onDismissComplete,
   walletAddress,
   isWalletConnected,
   isUnlockedOverride,
@@ -76,6 +78,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
     } catch {
       // ignore
     }
+    onDismissComplete?.();
   };
 
   return (

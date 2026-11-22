@@ -9,6 +9,7 @@ import { TrustWalletAdapter } from '@/lib/trustWalletAdapter';
 import { MAINTENANCE_CONFIG, SOLANA_RPC } from '@/lib/config';
 import { MaintenanceScreen } from '@/components/MaintenanceScreen';
 import { GenesisProvider } from '@/context/GenesisContext';
+import { AccountDrawerProvider } from '@/context/AccountDrawerContext';
 import { useWalletGuard } from '@/hooks/useWalletGuard';
 import { cleanupLegacyVerificationStorage } from '@/lib/auth/legacyCleanup';
 
@@ -54,7 +55,9 @@ export function Providers({ children }: { children: ReactNode }) {
       >
         <WalletModalProvider>
           <WalletGuardBootstrap />
-          <GenesisProvider>{children}</GenesisProvider>
+          <GenesisProvider>
+            <AccountDrawerProvider>{children}</AccountDrawerProvider>
+          </GenesisProvider>
         </WalletModalProvider>
       </WalletProvider>
     </SafeConnectionProvider>
