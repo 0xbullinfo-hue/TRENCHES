@@ -72,6 +72,7 @@ export const AlphaResearchDrawer: React.FC<AlphaResearchDrawerProps> = ({
   const [metaOpen, setMetaOpen] = useState(true);
   const [copiedCa, setCopiedCa] = useState(false);
 
+  const drawerRef = useRef<HTMLElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
   const copyTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -79,16 +80,37 @@ export const AlphaResearchDrawer: React.FC<AlphaResearchDrawerProps> = ({
   useEffect(() => {
     if (!token) return;
     prevFocusRef.current = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow ?? '';
+    document.body.style.overflow = 'hidden';
     const t = setTimeout(() => closeBtnRef.current?.focus(), 0);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
+        return;
+      }
+      if (e.key === 'Tab' && drawerRef.current) {
+        const focusables = Array.from(
+          drawerRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       clearTimeout(t);
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       if (prevFocusRef.current && typeof prevFocusRef.current.focus === 'function') {
@@ -150,6 +172,7 @@ export const AlphaResearchDrawer: React.FC<AlphaResearchDrawerProps> = ({
         className="fixed inset-0 bg-graphite-950/80 cursor-default"
       />
       <aside
+        ref={drawerRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="alpha-research-drawer-title"

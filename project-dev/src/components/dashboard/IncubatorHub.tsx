@@ -881,18 +881,32 @@ export const IncubatorHub: React.FC = () => {
   }, [isCurrentTabAuthorized, currentTab, activeFeedTab, alphaCallsList, maxAlphaCallsList]);
 
   useEffect(() => {
+    if (!connected || !authSession.cryptoVerified) {
+      queueMicrotask(() => setInspectedToken(null));
+    }
+  }, [connected, authSession.cryptoVerified]);
+
+  useEffect(() => {
+    queueMicrotask(() => setInspectedToken(null));
+  }, [publicKeyBase58]);
+
+  useEffect(() => {
     if (typeof window === 'undefined' || currentTab !== 'ALPHA_FEED' || !isCurrentTabAuthorized) return;
     if (currentTabBaseAlphas.length === 0) return;
     const url = new URL(window.location.href);
-    const alphaId = url.searchParams.get('alphaId');
-    if (!alphaId) return;
-    const match = currentTabBaseAlphas.find((item) => item.id === alphaId && !item.locked);
+    const callId = url.searchParams.get('callId') || url.searchParams.get('alphaId');
+    if (!callId) return;
+    const match = currentTabBaseAlphas.find(
+      (item) => item.id === callId && !item.locked && !(item.isMaxAlpha && !isProTier)
+    );
     if (match) {
       queueMicrotask(() => setInspectedToken(match));
+    } else {
+      url.searchParams.delete('callId');
+      url.searchParams.delete('alphaId');
+      window.history.replaceState(window.history.state, '', url.toString());
     }
-    url.searchParams.delete('alphaId');
-    window.history.replaceState(window.history.state, '', url.toString());
-  }, [currentTab, isCurrentTabAuthorized, currentTabBaseAlphas]);
+  }, [currentTab, isCurrentTabAuthorized, currentTabBaseAlphas, isProTier]);
 
   const chainCounts = useMemo(() => {
     const counts: Record<string, number> = { ALL: currentTabBaseAlphas.length };
@@ -940,6 +954,12 @@ export const IncubatorHub: React.FC = () => {
         }
         if (activeFilterState.sortBy === 'MCAP') return b.marketCapUsd - a.marketCapUsd;
         if (activeFilterState.sortBy === 'CHANGE') return compareChangeDesc(a, b);
+        if (activeFilterState.sortBy === 'TICKER') return a.ticker.localeCompare(b.ticker);
+        if (activeFilterState.sortBy === 'STATUS') {
+          return (a.lifecycleState || a.statusLabel || '').localeCompare(
+            b.lifecycleState || b.statusLabel || ''
+          );
+        }
         return a.ageMinutes - b.ageMinutes;
       });
   }, [currentTabBaseAlphas, activeFilterState]);
@@ -1722,7 +1742,17 @@ export const IncubatorHub: React.FC = () => {
         {currentTab === 'ALPHA_FEED' ? (
           <AlphaResearchDrawer
             token={inspectedToken}
-            onClose={() => setInspectedToken(null)}
+            onClose={() => {
+              setInspectedToken(null);
+              if (typeof window !== 'undefined') {
+                const url = new URL(window.location.href);
+                if (url.searchParams.has('callId') || url.searchParams.has('alphaId')) {
+                  url.searchParams.delete('callId');
+                  url.searchParams.delete('alphaId');
+                  window.history.replaceState(window.history.state, '', url.toString());
+                }
+              }
+            }}
             isStarred={inspectedToken ? watchlist.includes(inspectedToken.id) : false}
             onToggleWatchlist={toggleWatchlist}
           />

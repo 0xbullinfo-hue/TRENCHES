@@ -236,10 +236,11 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
         url.searchParams.delete('raidId');
       }
       if (ws === 'ALPHA_FEED' && alphaId) {
-        url.searchParams.set('alphaId', alphaId);
+        url.searchParams.set('callId', alphaId);
       } else {
-        url.searchParams.delete('alphaId');
+        url.searchParams.delete('callId');
       }
+      url.searchParams.delete('alphaId');
       window.history.replaceState(window.history.state, '', url.toString());
     }
     if (navCtx) {
@@ -252,7 +253,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
           ? '/dashboard'
           : ws === 'ALPHA_FEED'
             ? `/dashboard?tab=ALPHA_FEED&feed=${feed === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA'}${
-                alphaId ? `&alphaId=${encodeURIComponent(alphaId)}` : ''
+                alphaId ? `&callId=${encodeURIComponent(alphaId)}` : ''
               }`
             : ws === 'RAIDS' && raidId
               ? `/dashboard?tab=RAIDS&raidId=${encodeURIComponent(raidId)}`

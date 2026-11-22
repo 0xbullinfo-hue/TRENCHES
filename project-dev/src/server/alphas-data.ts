@@ -421,11 +421,12 @@ export function winRateLabel(records: AlphaRecord[]): string {
   return `${((wins / total) * 100).toFixed(0)}% (${wins}/${total} calls hit)`;
 }
 
-/** Caller leaderboard computed from the registry (no hard-coded PnL or win-rate figures). */
+/** Caller leaderboard computed from the registry (respects SOURCE_CONTRIBUTOR_ATTRIBUTION_ENABLED). */
 export function buildCallers(registry: AlphaRecord[]): SyndicateCaller[] {
+  const attributionEnabled = isContributorAttributionEnabled();
   const groups = new Map<string, AlphaRecord[]>();
   for (const r of registry) {
-    const k = r.caller || '@unknown';
+    const k = resolvePublicAttribution(r, attributionEnabled);
     groups.set(k, [...(groups.get(k) ?? []), r]);
   }
   return [...groups.entries()]

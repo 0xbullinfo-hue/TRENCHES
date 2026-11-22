@@ -509,6 +509,7 @@ export async function POST(req: NextRequest) {
           state: 'ACTIVE',
           at: new Date().toISOString(),
           note: publishStatus === 'PUBLISHED' ? 'Published' : 'Created',
+          actor: 'ADMIN',
         },
       ],
       sparkline: [],
@@ -839,7 +840,8 @@ export async function PATCH(req: NextRequest) {
           nextLifecycleState,
           typeof payload.lifecycleNote === 'string' && payload.lifecycleNote.trim()
             ? payload.lifecycleNote.trim().slice(0, 140)
-            : undefined
+            : undefined,
+          'ADMIN'
         );
       }
 

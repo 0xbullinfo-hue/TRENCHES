@@ -16,6 +16,7 @@ const { act } = await import('react');
 const {
   alphasForTier,
   appendAlphaLifecycleEvent,
+  buildCallers,
   deriveLifecycleState,
   resolvePublicAttribution,
 } = await import('../../src/server/alphas-data.ts');
@@ -88,6 +89,12 @@ test('Phase 5 [1/5]: Contributor attribution defaults to TrenchLabs Research whe
     assert.equal(publicItems[0].contributorAttribution, null);
     assert.equal(resolvePublicAttribution(rec, false), 'TrenchLabs Research');
 
+    // buildCallers also masks private contributor handles when flag is false
+    const callers = buildCallers([rec]);
+    assert.equal(callers.length, 1);
+    assert.equal(callers[0].handle, 'TrenchLabs Research');
+    assert.equal(JSON.stringify(callers).includes('@secret_submitter_wallet_handle'), false);
+
     // Admin inventory mode still sees raw caller for Review Queue management
     const adminItems = await alphasForTier('PRO', Date.now(), [rec], true, true);
     assert.equal(adminItems[0].caller, '@secret_submitter_wallet_handle');
@@ -119,16 +126,25 @@ test('Phase 5 [3/5]: Append-only lifecycle events preserve prior state transitio
       { id: 'ev-1', state: 'ACTIVE', at: '2026-11-22T12:00:00.000Z', note: 'Published' },
     ],
   });
-  const afterTp = appendAlphaLifecycleEvent(rec, 'TP_PARTIAL', 'Hit 2x target');
+  const afterTp = appendAlphaLifecycleEvent(rec, 'TP_PARTIAL', 'Hit 2x target', 'ADMIN');
   assert.equal(afterTp.length, 2);
   assert.equal(afterTp[0].state, 'ACTIVE');
   assert.equal(afterTp[1].state, 'TP_PARTIAL');
+  assert.equal(afterTp[1].actor, 'ADMIN');
 
-  const afterClose = appendAlphaLifecycleEvent({ ...rec, lifecycleEvents: afterTp }, 'CLOSED_PROFIT', 'Target 5x');
-  assert.equal(afterClose.length, 3);
-  assert.equal(afterClose[0].state, 'ACTIVE');
-  assert.equal(afterClose[1].state, 'TP_PARTIAL');
-  assert.equal(afterClose[2].state, 'CLOSED_PROFIT');
+  // Duplicate retry with identical state & note is prevented
+  const retriedTp = appendAlphaLifecycleEvent({ ...rec, lifecycleEvents: afterTp }, 'TP_PARTIAL', 'Hit 2x target', 'ADMIN');
+  assert.equal(retriedTp.length, 2);
+
+  // Legitimate later transition back into a previously used status (ACTIVE) is preserved
+  const reactivated = appendAlphaLifecycleEvent({ ...rec, lifecycleEvents: retriedTp }, 'ACTIVE', 'Reopened', 'ADMIN');
+  assert.equal(reactivated.length, 3);
+  assert.equal(reactivated[2].state, 'ACTIVE');
+
+  const afterClose = appendAlphaLifecycleEvent({ ...rec, lifecycleEvents: reactivated }, 'CLOSED_PROFIT', 'Target 5x', 'SYSTEM');
+  assert.equal(afterClose.length, 4);
+  assert.equal(afterClose[3].state, 'CLOSED_PROFIT');
+  assert.equal(afterClose[3].actor, 'SYSTEM');
 
   assert.equal(deriveLifecycleState({ outcome: 'LOSS' }), 'CLOSED_LOSS');
   assert.equal(deriveLifecycleState({ lifecycleState: 'INVALIDATED' }), 'INVALIDATED');

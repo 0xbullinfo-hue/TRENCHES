@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Filter, LayoutGrid, List, RotateCcw, Search, X } from 'lucide-react';
 
 export type WorkspaceFilterTab = 'ALL' | 'PINNED' | 'MOVERS' | 'NEW';
-export type WorkspaceSortKey = 'PRIORITY' | 'MCAP' | 'CHANGE' | 'NEWEST';
+export type WorkspaceSortKey = 'PRIORITY' | 'MCAP' | 'CHANGE' | 'NEWEST' | 'TICKER' | 'STATUS';
 export type WorkspaceViewMode = 'GRID' | 'TABLE';
 
 export interface WorkspaceFilterState {
@@ -123,9 +123,11 @@ export const WorkspaceFilterBar: React.FC<WorkspaceFilterBarProps> = ({
               className="bg-transparent text-text-primary font-semibold focus:ring-2 focus:ring-focus focus:ring-offset-2 rounded cursor-pointer text-xs"
             >
               <option value="PRIORITY" className="bg-surface">Pinned &amp; Newest</option>
+              <option value="NEWEST" className="bg-surface">Newest First</option>
+              <option value="TICKER" className="bg-surface">Ticker A–Z</option>
+              <option value="STATUS" className="bg-surface">Status</option>
               <option value="MCAP" className="bg-surface">Market Cap</option>
               <option value="CHANGE" className="bg-surface">24h Gain</option>
-              <option value="NEWEST" className="bg-surface">Newest First</option>
             </select>
           </div>
 
