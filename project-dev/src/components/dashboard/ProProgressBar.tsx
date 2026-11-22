@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowUpRight, CheckCircle2, Lock, Sparkles } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
 import { GenesisContext } from '@/context/GenesisContext';
+import { useOptionalAccountDrawer } from '@/context/AccountDrawerContext';
 import { canFetchSessionEndpoints } from '@/lib/auth/sessionGate';
 import { PercentValue, UsdAmount } from '@/components/primitives/formats';
 import { MarketDataBadge } from './MarketDataBadge';
@@ -35,6 +36,7 @@ interface ProProgressBarProps {
 
 export const ProProgressBar: React.FC<ProProgressBarProps> = ({ className, isPro = false }) => {
   const genesis = useContext(GenesisContext);
+  const drawer = useOptionalAccountDrawer();
   const canFetchStatus = canFetchSessionEndpoints(genesis, true);
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -181,6 +183,7 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({ className, isPro
           </p>
           <Link
             href="/dashboard/stake"
+            onClick={() => drawer?.closeDrawer()}
             className="font-mono text-xs font-bold text-brand hover:text-brand-bright inline-flex items-center gap-1 shrink-0 self-start sm:self-auto transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
           >
             <span>Stake to unlock Pro</span>

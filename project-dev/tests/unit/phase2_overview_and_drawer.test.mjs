@@ -25,6 +25,7 @@ const { AccountDrawerProvider, useAccountDrawer } = await import(
 );
 const { AccountDrawer } = await import('../../src/components/account/AccountDrawer.tsx');
 const { DashboardOverview } = await import('../../src/components/dashboard/DashboardOverview.tsx');
+const { DashboardSidebar } = await import('../../src/components/dashboard/DashboardSidebar.tsx');
 const { IncubatorHub } = await import('../../src/components/dashboard/IncubatorHub.tsx');
 const { TerminalHeader } = await import('../../src/components/TerminalHeader.tsx');
 const { buildOverviewModel, sanitizeContextualNoticeForTier } = await import(
@@ -621,5 +622,76 @@ test('Phase 2 [7/7]: Disconnected Stake renders single CONNECT TO STAKE action w
   } finally {
     await view.unmount();
     globalThis.fetch = origFetch;
+  }
+});
+
+test('Phase 2 [8/8]: Unverified admin wallet does not reveal Admin sidebar tab until server cryptoVerified === true', async () => {
+  const unverifiedAdminGenesis = makeMockGenesisContext({
+    connected: true,
+    publicKeyBase58: WALLET_A,
+    isAdmin: true,
+    needsSignature: true,
+    verificationState: 'CONNECTED_UNVERIFIED',
+    authSession: {
+      walletAddress: WALLET_A,
+      walletConnected: true,
+      cryptoVerified: false,
+      tier: 'guest',
+      expiresAt: null,
+    },
+  });
+
+  const view = await mountUi(
+    React.createElement(
+      SolanaWalletContext.Provider,
+      { value: makeMockWalletContext({ connected: true, publicKey: makeMockPublicKey(WALLET_A) }) },
+      React.createElement(
+        GenesisContext.Provider,
+        { value: unverifiedAdminGenesis },
+        React.createElement(DashboardSidebar, { active: 'OVERVIEW', onSelect: () => {} })
+      )
+    )
+  );
+
+  try {
+    await view.flush(20);
+    assert.equal(
+      view.container.querySelector('[data-testid="tab-admin"]'),
+      null,
+      'Unverified admin wallet must NOT expose Admin sidebar item'
+    );
+
+    const verifiedAdminGenesis = makeMockGenesisContext({
+      connected: true,
+      publicKeyBase58: WALLET_A,
+      isAdmin: true,
+      needsSignature: false,
+      verificationState: 'VERIFIED',
+      authSession: {
+        walletAddress: WALLET_A,
+        walletConnected: true,
+        cryptoVerified: true,
+        tier: 'admin',
+        expiresAt: '2030-01-01T00:00:00.000Z',
+      },
+    });
+    await view.update(
+      React.createElement(
+        SolanaWalletContext.Provider,
+        { value: makeMockWalletContext({ connected: true, publicKey: makeMockPublicKey(WALLET_A) }) },
+        React.createElement(
+          GenesisContext.Provider,
+          { value: verifiedAdminGenesis },
+          React.createElement(DashboardSidebar, { active: 'OVERVIEW', onSelect: () => {} })
+        )
+      )
+    );
+    await view.flush(20);
+    assert.ok(
+      view.container.querySelector('[data-testid="tab-admin"]'),
+      'Verified admin session must expose Admin sidebar item'
+    );
+  } finally {
+    await view.unmount();
   }
 });

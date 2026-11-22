@@ -20,7 +20,7 @@ const STATIC_NAV_ITEMS: CommandPaletteItem[] = [
   {
     id: 'nav-dashboard',
     label: 'Lab Analysis — Overview',
-    subtitle: 'Account, pinned posts, connected services & call history',
+    subtitle: 'Membership status, verification, live teasers & notices',
     category: 'Navigation',
     href: '/dashboard',
   },
@@ -39,13 +39,6 @@ const STATIC_NAV_ITEMS: CommandPaletteItem[] = [
     href: '/dashboard?tab=MAX_ALPHA',
   },
   {
-    id: 'nav-pinned-posts',
-    label: 'My Pinned Posts (Overview)',
-    subtitle: 'Your unified favourites from Alpha Calls, Max Alpha & Raid',
-    category: 'Navigation',
-    href: '/dashboard#pinned-posts',
-  },
-  {
     id: 'nav-raid',
     label: 'Raid Campaigns',
     subtitle: 'Lab Analysis — Community X campaigns & reward submissions',
@@ -58,6 +51,13 @@ const STATIC_NAV_ITEMS: CommandPaletteItem[] = [
     subtitle: 'Verify 90-day StakePoint position for instant alerts',
     category: 'Navigation',
     href: '/dashboard?tab=STAKE',
+  },
+  {
+    id: 'nav-submit-alpha',
+    label: 'Submit Alpha',
+    subtitle: 'Lab Analysis — PRO community Alpha submission workspace',
+    category: 'Navigation',
+    href: '/dashboard?tab=SUBMIT_ALPHA',
   },
   {
     id: 'nav-ledger',
@@ -170,9 +170,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     [initialAlphas, genesis?.alphas]
   );
 
+  const verifiedAdmin = genesis?.authSession
+    ? genesis.authSession.walletConnected &&
+      genesis.authSession.cryptoVerified &&
+      genesis.authSession.tier === 'admin'
+    : Boolean(genesis?.isAdmin);
+
   const items = useMemo(
-    () => filterCommandPaletteItems(localQuery, alphas, Boolean(genesis?.isAdmin)),
-    [localQuery, alphas, genesis?.isAdmin]
+    () => filterCommandPaletteItems(localQuery, alphas, verifiedAdmin),
+    [localQuery, alphas, verifiedAdmin]
   );
 
   const groupedItems = useMemo(() => {

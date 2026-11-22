@@ -39,7 +39,13 @@ test.describe('Phase 2 — Overview Simplification, Account Drawer & Disconnecte
         'true'
       );
 
-      // 3. Open Account Drawer from Top Header Avatar & inspect tabs + relocated sections + helper
+      // 3. Clicking header DASHBOARD link while on Stake switches back cleanly to Overview
+      await page.locator('header').getByRole('link', { name: 'Dashboard' }).click();
+      await expect(page.getByTestId('overview-membership-status')).toBeVisible();
+      await page.getByTestId('tab-stake').click();
+      await expect(page.getByTestId('connect-to-stake-btn')).toBeVisible();
+
+      // 4. Open Account Drawer from Top Header Avatar & inspect tabs + relocated sections + helper
       await page.getByTestId('account-drawer-trigger').click();
       const drawer = page.getByTestId('account-drawer');
       await expect(drawer).toBeVisible();
@@ -76,6 +82,15 @@ test.describe('Phase 2 — Overview Simplification, Account Drawer & Disconnecte
         'WALLET CONNECTED · VERIFY TO VIEW MEMBERSHIP',
         { timeout: 15000 }
       );
+      await expect(page.getByTestId('overview-alert-verify-wallet')).toBeVisible();
+
+      // 5. Navigating from Drawer Notifications ("Go to Overview") while on Raid switches tabs cleanly
+      await page.getByTestId('tab-social').click();
+      await expect(page).toHaveURL(/tab=SOCIAL/i);
+      await page.getByTestId('account-drawer-trigger').click();
+      await page.getByTestId('drawer-tab-notifications').click();
+      await page.getByRole('button', { name: /Go to Overview/i }).click();
+      await expect(drawer).toHaveCount(0);
       await expect(page.getByTestId('overview-alert-verify-wallet')).toBeVisible();
 
       expect(pageErrors).toEqual([]);

@@ -6,6 +6,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { GenesisContext } from '@/context/GenesisContext';
+import { useOptionalAccountDrawer } from '@/context/AccountDrawerContext';
 import { TelegramCountdown } from '@/components/dashboard/NextStepCard';
 import { canFetchSessionEndpoints } from '@/lib/auth/sessionGate';
 import {
@@ -234,6 +235,7 @@ export function TelegramVerificationCard({
   onStatusChange,
 }: TelegramVerificationCardProps) {
   const genesis = React.useContext(GenesisContext);
+  const drawer = useOptionalAccountDrawer();
   const effectiveWallet = walletAddress !== undefined ? walletAddress : genesis?.publicKeyBase58 ?? null;
   const effectiveNeedsSig =
     needsVerification !== undefined
@@ -886,6 +888,7 @@ export function TelegramVerificationCard({
           <div data-testid="telegram-ineligible-state" className="flex flex-wrap items-center gap-2">
             <Link
               href="/dashboard?tab=STAKE"
+              onClick={() => drawer?.closeDrawer()}
               className="w-full sm:w-auto h-9 px-4 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default hover:border-brand font-mono text-xs font-bold text-brand inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <ShieldAlert className="w-3.5 h-3.5" />

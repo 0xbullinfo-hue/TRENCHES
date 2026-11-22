@@ -84,7 +84,7 @@ const readTabFromUrl = (): DashboardTab => {
 };
 
 const WORKSPACE_TITLES: Record<DashboardTab, { title: string; subtitle: string }> = {
-  OVERVIEW: { title: 'Overview', subtitle: 'Account summary, pinned posts, membership and call history' },
+  OVERVIEW: { title: 'Overview', subtitle: 'Membership status, live Alpha teaser, and active Raids' },
   ALPHA: { title: 'Alpha Calls', subtitle: 'Curated multi-chain trade setups with entry, TP and SL telemetry' },
   MAX_ALPHA: { title: 'Max Alpha', subtitle: 'High-conviction Pro setups restricted to StakePoint & Pro members' },
   SOCIAL: { title: 'Raid', subtitle: 'Community X reward campaigns and proof submissions' },
@@ -207,13 +207,6 @@ export const IncubatorHub: React.FC = () => {
 
   const isLiveSessionMode = !demoEnabled || demoPreset === 'live';
 
-  const currentMembershipTier: UserMembershipTier = useMemo(() => {
-    if (!connected) return 'FREE';
-    if (isAdmin || tier.id === 'PRO') return 'PRO';
-    if (tier.id === 'LAB_MEMBER') return 'MEMBER';
-    return 'FREE';
-  }, [connected, isAdmin, tier.id]);
-
   const isWalletVerified = canFetchSessionEndpoints(
     {
       connected,
@@ -227,6 +220,36 @@ export const IncubatorHub: React.FC = () => {
     false
   );
 
+  const isVerifiedAdmin = isLiveSessionMode
+    ? authSession.walletConnected &&
+      authSession.cryptoVerified &&
+      authSession.tier === 'admin'
+    : Boolean(isAdmin);
+
+  const currentMembershipTier: UserMembershipTier = useMemo(() => {
+    if (!connected) return 'FREE';
+    if (isLiveSessionMode) {
+      if (!isWalletVerified || !authSession.cryptoVerified) return 'FREE';
+      if (authSession.tier === 'admin' || authSession.tier === 'pro') return 'PRO';
+      if (authSession.tier === 'member') return 'MEMBER';
+      return 'FREE';
+    }
+    if (isAdmin || tier.id === 'PRO') return 'PRO';
+    if (tier.id === 'LAB_MEMBER') return 'MEMBER';
+    return 'FREE';
+  }, [connected, isLiveSessionMode, isWalletVerified, authSession.cryptoVerified, authSession.tier, isAdmin, tier.id]);
+
+  // Preview entitlement (on-chain/provider tier) used solely to determine returnTo eligibility
+  // when an unverified wallet clicks an entitled gated workspace per Amendment 04 §2.2.
+  const previewEntitlement = useMemo(
+    () => ({
+      isMember: Boolean(connected && (isAdmin || tier.id === 'PRO' || tier.id === 'LAB_MEMBER')),
+      isPro: Boolean(connected && (isAdmin || tier.id === 'PRO')),
+      isAdmin: Boolean(connected && isAdmin),
+    }),
+    [connected, isAdmin, tier.id]
+  );
+
   const handleSelectTab = useCallback(
     (tab: DashboardTab) => {
       if (
@@ -236,25 +259,20 @@ export const IncubatorHub: React.FC = () => {
         !isWalletVerified &&
         !authChecking
       ) {
-        const entitlement = {
-          isMember: currentMembershipTier === 'MEMBER' || currentMembershipTier === 'PRO',
-          isPro: currentMembershipTier === 'PRO',
-          isAdmin: Boolean(isAdmin),
-        };
         if (tab === 'STAKE') {
           initiateVerifiedNavigationOrRedirect({
             target: { workspace: 'STAKE' },
             authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
-            entitlement,
+            entitlement: previewEntitlement,
             clearDismissal: dismissal?.clearWalletDismissal,
             navigateToOverview: () => navigateToTab('OVERVIEW', { explicitTabParam: true }),
           });
           return;
         }
         if (
-          (tab === 'ALPHA' && hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: 'ALPHA' }, entitlement)) ||
-          (tab === 'MAX_ALPHA' && hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: 'MAX_ALPHA' }, entitlement)) ||
-          (tab === 'SUBMIT_ALPHA' && hasMembershipForReturnTarget({ workspace: 'SUBMIT_ALPHA' }, entitlement))
+          (tab === 'ALPHA' && hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: 'ALPHA' }, previewEntitlement)) ||
+          (tab === 'MAX_ALPHA' && hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: 'MAX_ALPHA' }, previewEntitlement)) ||
+          (tab === 'SUBMIT_ALPHA' && hasMembershipForReturnTarget({ workspace: 'SUBMIT_ALPHA' }, previewEntitlement))
         ) {
           const target =
             tab === 'ALPHA'
@@ -265,7 +283,7 @@ export const IncubatorHub: React.FC = () => {
           initiateVerifiedNavigationOrRedirect({
             target,
             authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
-            entitlement,
+            entitlement: previewEntitlement,
             clearDismissal: dismissal?.clearWalletDismissal,
             navigateToOverview: () => navigateToTab('OVERVIEW', { explicitTabParam: true }),
           });
@@ -278,12 +296,11 @@ export const IncubatorHub: React.FC = () => {
       authChecking,
       authSession,
       connected,
-      currentMembershipTier,
       dismissal,
-      isAdmin,
       isLiveSessionMode,
       isWalletVerified,
       navigateToTab,
+      previewEntitlement,
       publicKeyBase58,
     ]
   );
@@ -412,11 +429,7 @@ export const IncubatorHub: React.FC = () => {
       return;
     }
 
-    const entitlement = {
-      isMember: currentMembershipTier === 'MEMBER' || currentMembershipTier === 'PRO',
-      isPro: currentMembershipTier === 'PRO',
-      isAdmin: Boolean(isAdmin),
-    };
+    const entitlement = previewEntitlement;
 
     let active = true;
 
@@ -466,13 +479,12 @@ export const IncubatorHub: React.FC = () => {
     authChecking,
     authSession,
     connected,
-    currentMembershipTier,
     currentTab,
     dismissal,
-    isAdmin,
     isLiveSessionMode,
     isWalletVerified,
     navigateToTab,
+    previewEntitlement,
     publicKeyBase58,
   ]);
 
@@ -760,11 +772,11 @@ export const IncubatorHub: React.FC = () => {
       case 'SUBMIT_ALPHA':
         return currentMembershipTier === 'PRO';
       case 'ADMIN':
-        return Boolean(isAdmin);
+        return isVerifiedAdmin;
       default:
         return false;
     }
-  }, [currentTab, currentMembershipTier, isAdmin]);
+  }, [currentTab, currentMembershipTier, isVerifiedAdmin]);
 
   // Strictly scoped workspace datasets
   const alphaCallsList = useMemo(() => {
@@ -832,7 +844,7 @@ export const IncubatorHub: React.FC = () => {
       SUBMIT_ALPHA: {
         locked: currentMembershipTier !== 'PRO',
       },
-      ...(isAdmin
+      ...(isVerifiedAdmin
         ? {
           ADMIN: {
             locked: false,
@@ -848,7 +860,7 @@ export const IncubatorHub: React.FC = () => {
     alphaCallsCount,
     maxAlphaCallsCount,
     campaigns.length,
-    isAdmin,
+    isVerifiedAdmin,
     adminAlphas?.length,
     alphas.length,
   ]);
@@ -987,19 +999,6 @@ export const IncubatorHub: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {currentTab === 'OVERVIEW' && (
-            <Link
-              href="/dashboard?tab=STAKE"
-              onClick={(e) => {
-                e.preventDefault();
-                handleSelectTab('STAKE');
-              }}
-              className="h-9 px-3.5 rounded-lg bg-surface hover:bg-surface-card border border-border-default hover:border-brand font-mono text-xs font-bold text-brand inline-flex items-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
-            >
-              <span>Manage Staking</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          )}
           {(currentTab === 'ALPHA' || currentTab === 'MAX_ALPHA') && isCurrentTabAuthorized && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-surface border border-border-default font-mono text-[11px] text-muted">
               <AlertTriangle className="w-3.5 h-3.5 text-brand shrink-0" />
@@ -1017,7 +1016,7 @@ export const IncubatorHub: React.FC = () => {
           shortAddress={shortAddress}
           tier={tier}
           isUnlocked={isUnlocked}
-          isAdmin={isAdmin}
+          isAdmin={isVerifiedAdmin}
           isVerified={
             isLiveSessionMode
               ? authSession.walletConnected && authSession.cryptoVerified
@@ -1063,7 +1062,7 @@ export const IncubatorHub: React.FC = () => {
           tabIndex={0}
           className="focus:outline-none"
         >
-          {!isAdmin ? (
+          {!isVerifiedAdmin ? (
             <div
               data-testid="admin-unauthorized-panel"
               className="rounded-xl bg-surface border border-danger/50 p-8 text-center space-y-4 max-w-xl mx-auto"

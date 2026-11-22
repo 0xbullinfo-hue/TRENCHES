@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useDashboardNavigation } from '@/components/dashboard/DashboardNavigationContext';
+import {
+  DASHBOARD_TAB_EVENT,
+  useDashboardNavigation,
+} from '@/components/dashboard/DashboardNavigationContext';
 import {
   Bell,
   Bookmark,
@@ -139,8 +141,16 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
       return;
     }
     if (typeof window !== 'undefined') {
-      const href = ws === 'OVERVIEW' ? '/dashboard?tab=OVERVIEW' : `/dashboard?tab=${ws}`;
-      window.location.assign(href);
+      const targetHref =
+        ws === 'OVERVIEW' ? '/dashboard?tab=OVERVIEW' : `/dashboard?tab=${ws}`;
+      if (window.location.pathname === '/dashboard') {
+        const targetUrl = new URL(targetHref, window.location.origin);
+        window.history.pushState({ tab: ws }, '', targetUrl.toString());
+        window.dispatchEvent(new Event(DASHBOARD_TAB_EVENT));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        window.location.assign(targetHref);
+      }
     }
   };
 
@@ -382,13 +392,13 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                   <div className="font-sans text-xs text-muted">
                     Verify your wallet on Overview first to connect or manage Telegram alerts.
                   </div>
-                  <Link
-                    href="/dashboard?tab=OVERVIEW"
-                    onClick={() => drawer.closeDrawer()}
-                    className="font-mono text-xs font-bold text-brand hover:underline shrink-0"
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('OVERVIEW')}
+                    className="font-mono text-xs font-bold text-brand hover:underline shrink-0 text-left"
                   >
                     Go to Overview →
-                  </Link>
+                  </button>
                 </div>
               )}
 

@@ -116,11 +116,17 @@ test('filterCommandPaletteItems filters alphas and navigation items by query', (
   const all = filterCommandPaletteItems('', mockAlphas);
   assert.ok(all.some((i) => i.id === 'alpha-call-1'));
   assert.ok(all.some((i) => i.id === 'nav-dashboard'));
+  assert.ok(all.some((i) => i.id === 'nav-submit-alpha'));
+  assert.equal(all.some((i) => i.id === 'nav-pinned-posts'), false);
+  assert.equal(all.some((i) => i.id === 'nav-admin'), false);
+
+  const withAdmin = filterCommandPaletteItems('', mockAlphas, true);
+  assert.ok(withAdmin.some((i) => i.id === 'nav-admin'));
 
   const filtered = filterCommandPaletteItems('TRNCH', mockAlphas);
   assert.ok(filtered.some((i) => i.id === 'filter-trnch'));
   assert.ok(filtered.some((i) => i.id === 'alpha-call-1'));
-  assert.ok(!filtered.some((i) => i.id === 'alpha-call-2'));
+  assert.equal(filtered.some((i) => i.id === 'alpha-call-2'), false);
 });
 
 test('CommandPalette opens via trigger, filters & navigates via cmdk, and closes via close button', async () => {

@@ -69,7 +69,12 @@ export function DashboardSidebar({
 }: DashboardSidebarProps = {}) {
   const navCtx = useDashboardNavigation();
   const genesis = React.useContext(GenesisContext);
-  const isAdmin = isAdminProp ?? Boolean(genesis?.isAdmin);
+  const verifiedAdminFromContext = genesis?.authSession
+    ? genesis.authSession.walletConnected &&
+      genesis.authSession.cryptoVerified &&
+      genesis.authSession.tier === 'admin'
+    : Boolean(genesis?.isAdmin);
+  const isAdmin = isAdminProp ?? verifiedAdminFromContext;
 
   const active = activeProp ?? navCtx?.activeWorkspace ?? 'OVERVIEW';
   const onSelect = onSelectProp ?? navCtx?.selectWorkspace;

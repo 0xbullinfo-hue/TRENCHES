@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { SOCIAL_LINKS } from '@/lib/config';
 import { useGenesisBalance } from '@/context/GenesisContext';
 import { useOptionalAccountDrawer } from '@/context/AccountDrawerContext';
-import { DASHBOARD_TAB_EVENT } from '@/components/dashboard/DashboardNavigationContext';
+import { DASHBOARD_TAB_EVENT, useDashboardNavigation } from '@/components/dashboard/DashboardNavigationContext';
 import { ArrowUpRight, Command, LogOut, Search, Send, User, Wallet } from 'lucide-react';
 
 function readIsOnStakeWorkspace(pathname: string | null): boolean {
@@ -22,6 +22,7 @@ function readIsOnStakeWorkspace(pathname: string | null): boolean {
 export const TerminalHeader: React.FC = () => {
   const pathname = usePathname();
   const drawer = useOptionalAccountDrawer();
+  const navCtx = useDashboardNavigation();
   const {
     authSession,
     connected,
@@ -51,6 +52,14 @@ export const TerminalHeader: React.FC = () => {
   const handleOpenCommandPalette = () => {
     if (typeof window === 'undefined') return;
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+  };
+
+  const handleDashboardClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    drawer?.closeDrawer();
+    if (pathname === '/dashboard' && navCtx) {
+      e.preventDefault();
+      navCtx.selectWorkspace('OVERVIEW');
+    }
   };
 
   const handleDisconnect = async (e: React.MouseEvent) => {
@@ -98,6 +107,7 @@ export const TerminalHeader: React.FC = () => {
 
           <Link
             href="/dashboard"
+            onClick={handleDashboardClick}
             title="Open Lab Analysis terminal"
             className={`h-10 px-3.5 rounded-lg border font-sans text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
               pathname === '/dashboard'
@@ -244,6 +254,7 @@ export const TerminalHeader: React.FC = () => {
         </button>
         <Link
           href="/dashboard"
+          onClick={handleDashboardClick}
           className={`h-9 px-3 rounded-lg border font-sans text-xs font-bold uppercase inline-flex items-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
             pathname === '/dashboard'
               ? 'bg-surface-card border-brand text-brand'

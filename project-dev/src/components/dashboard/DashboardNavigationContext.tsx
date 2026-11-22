@@ -1,7 +1,7 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import React, { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 /**
  * All dashboard workspaces.
@@ -66,6 +66,17 @@ const DashboardNavigationContext = createContext<DashboardNavigationContextValue
 
 export const DASHBOARD_TAB_EVENT = 'trenchlabs:dashboard-tab';
 
+function SearchParamsTabSync({ onSync }: { onSync: () => void }) {
+  const searchParams = useSearchParams();
+  const searchKey = searchParams?.toString() ?? '';
+
+  useEffect(() => {
+    queueMicrotask(onSync);
+  }, [onSync, searchKey]);
+
+  return null;
+}
+
 export function DashboardNavigationProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -75,24 +86,24 @@ export function DashboardNavigationProvider({ children }: { children: React.Reac
   const [tabWorkspace, setTabWorkspace] = useState<DashboardWorkspace>('OVERVIEW');
   const [itemState, setItemState] = useState<SidebarItemStateMap>({});
 
-  useEffect(() => {
-    const syncFromUrl = () => {
-      if (typeof window === 'undefined') return;
-      if (window.location.pathname.startsWith('/dashboard/stake')) {
-        setTabWorkspace('STAKE');
-        return;
-      }
-      setTabWorkspace(readWorkspaceFromSearch(window.location.search));
-    };
+  const syncFromUrl = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    if (window.location.pathname.startsWith('/dashboard/stake')) {
+      setTabWorkspace('STAKE');
+      return;
+    }
+    setTabWorkspace(readWorkspaceFromSearch(window.location.search));
+  }, []);
 
-    syncFromUrl();
+  useEffect(() => {
+    queueMicrotask(syncFromUrl);
     window.addEventListener('popstate', syncFromUrl);
     window.addEventListener(DASHBOARD_TAB_EVENT, syncFromUrl);
     return () => {
       window.removeEventListener('popstate', syncFromUrl);
       window.removeEventListener(DASHBOARD_TAB_EVENT, syncFromUrl);
     };
-  }, [pathname]);
+  }, [pathname, syncFromUrl]);
 
   const activeWorkspace: DashboardWorkspace = isStakeRoute ? 'STAKE' : tabWorkspace;
 
@@ -133,6 +144,9 @@ export function DashboardNavigationProvider({ children }: { children: React.Reac
 
   return (
     <DashboardNavigationContext.Provider value={value}>
+      <Suspense fallback={null}>
+        <SearchParamsTabSync onSync={syncFromUrl} />
+      </Suspense>
       {children}
     </DashboardNavigationContext.Provider>
   );
