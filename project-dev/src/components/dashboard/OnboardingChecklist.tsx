@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
 import { GenesisContext } from '@/context/GenesisContext';
+import { useOptionalAccountDrawer } from '@/context/AccountDrawerContext';
 import { BUY_LINKS } from '@/lib/config';
 
 export interface OnboardingChecklistProps {
@@ -38,6 +39,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   isUnlockedOverride,
 }) => {
   const context = React.useContext(GenesisContext);
+  const drawer = useOptionalAccountDrawer();
   const connected = isWalletConnected ?? context?.connected ?? false;
   const activeWallet = walletAddress ?? context?.publicKeyBase58 ?? '';
   const isUnlocked = isUnlockedOverride ?? context?.isUnlocked ?? false;
@@ -191,6 +193,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
           {!step3Done && (
             <Link
               href="/dashboard/stake"
+              onClick={() => drawer?.closeDrawer()}
               className="font-semibold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 mt-1 text-xs rounded tl-focus-ring"
             >
               <span>Stake on StakePoint</span>

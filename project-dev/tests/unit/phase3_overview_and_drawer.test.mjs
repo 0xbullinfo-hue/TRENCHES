@@ -891,3 +891,308 @@ test('Phase 3 [8/8]: Migrated Phase 3 source files exclude purple/orange categor
     );
   }
 });
+
+test('Phase 3 [9/9]: Relocated Account Drawer tabs execute real interactive workflows, API calls, raidId targeting, and clean drawer closure', async () => {
+  const origFetch = globalThis.fetch;
+  const fetchCalls = [];
+  const notifRequests = [];
+  const sessionRequests = [];
+  const unpinCalls = [];
+  let boundEvm = '';
+
+  const pinnedAlpha = makeAlpha({
+    id: 'alpha-pin-1',
+    name: 'Pinned Catalyst',
+    ticker: '$PINC',
+    callType: 'ALPHA',
+  });
+  const raidCamp = makeSampleCampaign({
+    id: 'raid-pin-1',
+    title: 'Pinned Raid Nine',
+    rewardAmount: '2,500 $H42',
+    userSubmission: {
+      id: 'sub-p9',
+      campaignId: 'raid-pin-1',
+      walletAddress: WALLET_A,
+      xHandle: '@user9',
+      xRetweetLink: 'https://x.com/user9/status/9',
+      status: 'AIRDROPPED',
+      submittedAt: '2026-11-20T00:00:00.000Z',
+      airdroppedAt: '2026-11-21T00:00:00.000Z',
+    },
+  });
+
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    fetchCalls.push({ url: u, method: init?.method || 'GET' });
+    if (u.includes('/api/campaigns')) {
+      return { ok: true, status: 200, json: async () => ({ ok: true, campaigns: [raidCamp] }) };
+    }
+    if (u.includes('/api/ledger')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          entries: [
+            {
+              id: 'l-1',
+              ticker: '$PINC',
+              chain: 'SOL',
+              contractAddress: 'So11111111111111111111111111111111111111112',
+              outcome: 'PROFIT',
+              multiplier: 4.5,
+              closedAt: new Date(Date.now() - 86400 * 1000).toISOString(),
+            },
+          ],
+        }),
+      };
+    }
+    if (u.includes('/api/stake/status')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          current_tier: 'member',
+          gap_to_pro_usd: 150,
+          eligible_for_pro: false,
+          thresholds: { pro: { usd_target: 250 } },
+        }),
+      };
+    }
+    if (u.includes('/api/verification/status')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          entitlement: { membershipTier: 'member', verified: true, isAdmin: false },
+          telegram: {
+            connected: false,
+            identity: { status: 'connected' },
+            community: { tier: 'member', status: 'not_joined', joinedAt: null },
+            notifications: {
+              status: 'enabled',
+              preferences: { new_calls: true, tp_alerts: false, sl_alerts: true, chains: [] },
+            },
+          },
+          actions: { canConnect: true, canJoinCommunity: true, canEnableNotifications: true },
+          target_tier: 'member',
+        }),
+      };
+    }
+    if (u.includes('/api/verification/notifications')) {
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      notifRequests.push(body);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          preferences: {
+            new_calls: true,
+            tp_alerts: body?.preferences?.tp_alerts ?? false,
+            sl_alerts: true,
+            chains: [],
+          },
+        }),
+      };
+    }
+    if (u.includes('/api/verification/session')) {
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      sessionRequests.push(body);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          deep_link: 'https://t.me/Trenchlabs_bot?start=vs_test9',
+          expires_at: Date.now() + 600_000,
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true }) };
+  };
+
+  let drawerCtrl = null;
+  function CaptureDrawer() {
+    drawerCtrl = useAccountDrawer();
+    return null;
+  }
+
+  let view = null;
+  const makeProps = () =>
+    makeMockGenesisContext({
+      connected: true,
+      publicKeyBase58: WALLET_A,
+      shortAddress: '1111...1111',
+      needsSignature: false,
+      verificationState: 'VERIFIED',
+      tier: { id: 'LAB_MEMBER', label: 'Member', multiplier: 2, usdTarget: 20, min: 0, baseCapSol: 1, rank: 1 },
+      isUnlocked: true,
+      alphas: [pinnedAlpha],
+      favorites: [
+        { kind: 'ALPHA', id: 'alpha-pin-1', createdAt: '2026-11-21T10:00:00.000Z' },
+        { kind: 'RAID', id: 'raid-pin-1', createdAt: '2026-11-22T10:00:00.000Z' },
+      ],
+      toggleFavorite: (kind, id) => unpinCalls.push({ kind, id }),
+      portfolio: {
+        claimedCount: 1,
+        totalRealizedPnl: '+1.4 SOL',
+        history: [
+          {
+            ticker: '$PINC',
+            chain: 'SOL',
+            size: '1 SOL',
+            pnl: '+1.4 SOL',
+            pnlPositive: true,
+            claimedAt: '2026-11-21T00:00:00.000Z',
+            sig: '5abc1234567890',
+          },
+        ],
+      },
+      boundEvmAddress: boundEvm,
+      setBoundEvmAddress: (addr) => {
+        if (!addr) {
+          boundEvm = '';
+          return true;
+        }
+        if (!/^0x[a-fA-F0-9]{40}$/.test(addr)) return false;
+        boundEvm = addr;
+        return true;
+      },
+    });
+
+  const renderTree = () =>
+    React.createElement(
+      GenesisContext.Provider,
+      { value: makeProps() },
+      React.createElement(
+        AccountDrawerProvider,
+        null,
+        React.createElement(CaptureDrawer),
+        React.createElement(AccountDrawer, { campaignsOverride: [raidCamp] })
+      )
+    );
+
+  try {
+    shims.localStorage.removeItem(`trenchlabs_onboarding_dismissed_v1:${WALLET_A}`);
+    view = await mountUi(renderTree());
+
+    // 1. CONTENT: filter, unpin callback, and Raid open preserves ?raidId=
+    await act(async () => drawerCtrl.openDrawer('CONTENT'));
+    await view.flush(20);
+    await act(async () => {
+      view.container.querySelector('[data-testid="pinned-filter-raid"]').dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    assert.equal(view.container.querySelector('[data-testid="pinned-post-item-alpha-pin-1"]'), null);
+    assert.ok(view.container.querySelector('[data-testid="pinned-post-item-raid-pin-1"]'));
+    await act(async () => {
+      view.container.querySelector('[data-testid="pinned-filter-all"]').dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    await act(async () => {
+      view.container.querySelector('[data-testid="unpin-post-alpha-pin-1"]').dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    assert.deepEqual(unpinCalls, [{ kind: 'ALPHA', id: 'alpha-pin-1' }]);
+    await act(async () => {
+      view.container.querySelector('[data-testid="pinned-post-item-raid-pin-1"]').dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    assert.equal(drawerCtrl.isOpen, false);
+    assert.ok(dom.window.location.search.includes('tab=RAIDS'));
+    assert.ok(dom.window.location.search.includes('raidId=raid-pin-1'));
+
+    // 2. HISTORY: personal allocation, Mark reviewed clears dot, WeeklyPerformanceDigest /api/ledger + Full ledger closes drawer
+    await act(async () => drawerCtrl.openDrawer('HISTORY'));
+    await view.flush(40);
+    assert.ok(view.container.textContent.includes('+1.4 SOL'));
+    assert.ok(fetchCalls.some((c) => c.url.includes('/api/ledger')));
+    await act(async () => {
+      view.container.querySelector('[data-testid="acknowledge-submission-notifications"]').dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    assert.equal(drawerCtrl.hasPendingSubmissionNotification, false);
+    const ledgerLink = Array.from(view.container.querySelectorAll('a')).find((a) =>
+      a.getAttribute('href') === '/ledger'
+    );
+    assert.ok(ledgerLink, 'Expected Full ledger link');
+    await act(async () => {
+      ledgerLink.dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    assert.equal(drawerCtrl.isOpen, false);
+
+    // 3. NOTIFICATIONS: TelegramVerificationCard status, pref update POST, alert toggle POST, session POST
+    await act(async () => drawerCtrl.openDrawer('NOTIFICATIONS'));
+    await view.flush(40);
+    await act(async () => {
+      view.container.querySelector('[data-testid="tg-pref-tp_alerts"]').dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    await view.flush(20);
+    assert.deepEqual(notifRequests[0], { preferences: { tp_alerts: true } });
+    await act(async () => {
+      view.container.querySelector('[data-testid="tg-toggle-notifications-btn"]').dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    await view.flush(20);
+    assert.deepEqual(notifRequests[1], { enabled: false });
+    await act(async () => {
+      view.container.querySelector('[data-testid="telegram-connect-btn"]').dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    await view.flush(20);
+    assert.deepEqual(sessionRequests[0], { target_tier: 'member' });
+    assert.ok(view.container.querySelector('[data-testid="telegram-pending-state"]'));
+
+    // 4. WALLET: EVM validation + valid binding + ProProgressBar /api/stake/status + Stake link closes drawer
+    await act(async () => drawerCtrl.setActiveTab('WALLET'));
+    await view.flush(40);
+    const evmInput = view.container.querySelector('input[aria-label="EVM address"]');
+    const evmForm = view.container.querySelector('form');
+    await act(async () => {
+      dom.setInputValue(evmInput, 'invalid-evm');
+    });
+    await act(async () => {
+      evmForm.dispatchEvent(new dom.Event('submit', { bubbles: true, cancelable: true }));
+    });
+    assert.equal(boundEvm, '');
+    assert.ok(view.container.textContent.includes('Invalid EVM address'));
+    const validEvm = '0x1234567890abcdef1234567890abcdef12345678';
+    await act(async () => {
+      dom.setInputValue(evmInput, validEvm);
+    });
+    await act(async () => {
+      evmForm.dispatchEvent(new dom.Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await view.update(renderTree());
+    assert.equal(boundEvm, validEvm);
+    assert.ok(view.container.textContent.includes('40%'));
+    assert.ok(view.container.textContent.includes('$150'));
+    const proStakeLink = Array.from(view.container.querySelectorAll('a')).find((a) =>
+      a.getAttribute('href') === '/dashboard/stake'
+    );
+    assert.ok(proStakeLink);
+    await act(async () => {
+      proStakeLink.dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    assert.equal(drawerCtrl.isOpen, false);
+
+    // 5. GETTING STARTED: Step 3 Stake link closes drawer + Dismiss persists per-wallet onboarding state
+    await act(async () => drawerCtrl.openDrawer('GETTING_STARTED'));
+    await view.flush(30);
+    const gsStakeLink = Array.from(view.container.querySelectorAll('a')).find((a) =>
+      a.getAttribute('href') === '/dashboard/stake'
+    );
+    assert.ok(gsStakeLink);
+    await act(async () => {
+      gsStakeLink.dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    assert.equal(drawerCtrl.isOpen, false);
+    await act(async () => drawerCtrl.openDrawer('GETTING_STARTED'));
+    await view.flush(30);
+    await act(async () => {
+      view.container
+        .querySelector('button[aria-label="Dismiss onboarding checklist"]')
+        .dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    assert.equal(drawerCtrl.onboardingDismissed, true);
+  } finally {
+    if (view) await view.unmount();
+    globalThis.fetch = origFetch;
+  }
+});

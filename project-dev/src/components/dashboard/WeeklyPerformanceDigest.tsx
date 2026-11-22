@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowUpRight, BarChart3, Lock } from 'lucide-react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/components/ui/cn';
+import { useOptionalAccountDrawer } from '@/context/AccountDrawerContext';
 import {
   generateWeeklyPerformanceDigest,
   type DigestLedgerEntry,
@@ -33,6 +34,7 @@ export const WeeklyPerformanceDigest: React.FC<WeeklyPerformanceDigestProps> = (
   className,
   initialEntries,
 }) => {
+  const drawer = useOptionalAccountDrawer();
   const [entries, setEntries] = useState<DigestLedgerEntry[]>(initialEntries ?? []);
   const [loadState, setLoadState] = useState<LoadState>(initialEntries ? 'ready' : 'loading');
 
@@ -87,6 +89,7 @@ export const WeeklyPerformanceDigest: React.FC<WeeklyPerformanceDigestProps> = (
 
         <Link
           href="/ledger"
+          onClick={() => drawer?.closeDrawer()}
           className="font-mono text-xs text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 shrink-0 rounded px-1 tl-focus-ring"
         >
           <span>Full ledger</span>
@@ -172,7 +175,11 @@ export const WeeklyPerformanceDigest: React.FC<WeeklyPerformanceDigestProps> = (
           {digest.isSanitized && (
             <p className="font-sans text-xs text-tl-secondary">
               Tickers are masked in the free preview. Full details are on the{' '}
-              <Link href="/ledger" className="text-mint-400 hover:text-mint-300 underline tl-focus-ring rounded">
+              <Link
+                href="/ledger"
+                onClick={() => drawer?.closeDrawer()}
+                className="text-mint-400 hover:text-mint-300 underline tl-focus-ring rounded"
+              >
                 public ledger
               </Link>
               ; members see them here.

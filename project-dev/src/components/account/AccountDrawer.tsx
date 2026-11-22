@@ -219,12 +219,18 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
 
   const navigateTo = (
     ws: 'OVERVIEW' | 'ALPHA_FEED' | 'RAIDS' | 'STAKE' | 'REVIEW_QUEUE' | 'SUBMIT_ALPHA',
-    feed?: 'ALPHA' | 'MAX_ALPHA'
+    feed?: 'ALPHA' | 'MAX_ALPHA',
+    raidId?: string
   ) => {
     drawer.closeDrawer();
     if (onNavigateWorkspace) {
       onNavigateWorkspace(ws, feed);
       return;
+    }
+    if (typeof window !== 'undefined' && ws === 'RAIDS' && raidId) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('raidId', raidId);
+      window.history.replaceState(window.history.state, '', url.toString());
     }
     if (navCtx) {
       navCtx.selectWorkspace(ws, feed);
@@ -236,9 +242,11 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
           ? '/dashboard'
           : ws === 'ALPHA_FEED'
             ? `/dashboard?tab=ALPHA_FEED&feed=${feed === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA'}`
-            : `/dashboard?tab=${ws}`;
+            : ws === 'RAIDS' && raidId
+              ? `/dashboard?tab=RAIDS&raidId=${encodeURIComponent(raidId)}`
+              : `/dashboard?tab=${ws}`;
       if (window.location.pathname === '/dashboard') {
-        const targetUrl = new URL(targetHref, window.location.origin);
+        const targetUrl = new URL(targetHref, window.location.href);
         window.history.pushState({ tab: ws, ...(feed ? { feed } : {}) }, '', targetUrl.toString());
         window.dispatchEvent(new Event(DASHBOARD_TAB_EVENT));
         if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'auto' });
@@ -445,8 +453,8 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                 onOpenAlpha={(_coin: AlphaItem, destination) => {
                   navigateTo('ALPHA_FEED', destination);
                 }}
-                onOpenRaid={() => {
-                  navigateTo('RAIDS');
+                onOpenRaid={(raidId) => {
+                  navigateTo('RAIDS', undefined, raidId);
                 }}
                 onUnpin={(kind: FavoritePostKind, id: string) => {
                   toggleFavorite?.(kind, id);
@@ -508,7 +516,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                         </div>
                         <button
                           type="button"
-                          onClick={() => navigateTo('RAIDS')}
+                          onClick={() => navigateTo('RAIDS', undefined, notif.campaignId)}
                           className="text-[11px] font-semibold text-mint-400 hover:underline shrink-0 tl-focus-ring rounded px-1"
                         >
                           View Raid →
