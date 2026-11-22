@@ -220,16 +220,26 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
   const navigateTo = (
     ws: 'OVERVIEW' | 'ALPHA_FEED' | 'RAIDS' | 'STAKE' | 'REVIEW_QUEUE' | 'SUBMIT_ALPHA',
     feed?: 'ALPHA' | 'MAX_ALPHA',
-    raidId?: string
+    raidId?: string,
+    alphaId?: string
   ) => {
     drawer.closeDrawer();
     if (onNavigateWorkspace) {
       onNavigateWorkspace(ws, feed);
       return;
     }
-    if (typeof window !== 'undefined' && ws === 'RAIDS' && raidId) {
+    if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
-      url.searchParams.set('raidId', raidId);
+      if (ws === 'RAIDS' && raidId) {
+        url.searchParams.set('raidId', raidId);
+      } else {
+        url.searchParams.delete('raidId');
+      }
+      if (ws === 'ALPHA_FEED' && alphaId) {
+        url.searchParams.set('alphaId', alphaId);
+      } else {
+        url.searchParams.delete('alphaId');
+      }
       window.history.replaceState(window.history.state, '', url.toString());
     }
     if (navCtx) {
@@ -241,7 +251,9 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
         ws === 'OVERVIEW'
           ? '/dashboard'
           : ws === 'ALPHA_FEED'
-            ? `/dashboard?tab=ALPHA_FEED&feed=${feed === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA'}`
+            ? `/dashboard?tab=ALPHA_FEED&feed=${feed === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA'}${
+                alphaId ? `&alphaId=${encodeURIComponent(alphaId)}` : ''
+              }`
             : ws === 'RAIDS' && raidId
               ? `/dashboard?tab=RAIDS&raidId=${encodeURIComponent(raidId)}`
               : `/dashboard?tab=${ws}`;
@@ -450,8 +462,8 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                 campaigns={effectiveCampaigns}
                 membershipTier={membershipTier}
                 isAdmin={authSession.cryptoVerified && (authSession.isAdmin || isAdmin)}
-                onOpenAlpha={(_coin: AlphaItem, destination) => {
-                  navigateTo('ALPHA_FEED', destination);
+                onOpenAlpha={(coin: AlphaItem, destination) => {
+                  navigateTo('ALPHA_FEED', destination, undefined, coin.id);
                 }}
                 onOpenRaid={(raidId) => {
                   navigateTo('RAIDS', undefined, raidId);

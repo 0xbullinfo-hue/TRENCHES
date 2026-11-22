@@ -10,7 +10,9 @@ import {
 import {
   AlphaRecord,
   alphasForTier,
+  appendAlphaLifecycleEvent,
   buildTakeProfits,
+  deriveLifecycleState,
   formatCompactUsd,
   loadCallsRegistry,
   resolveDestinations,
@@ -27,6 +29,7 @@ import { getMarketData } from '@/server/market-data';
 import { hydrateAlphaItems } from '@/server/market-view';
 import type {
   AlphaCategory,
+  AlphaLifecycleState,
   AlphasErr,
   AlphasOk,
   ArtMotif,
@@ -495,6 +498,19 @@ export async function POST(req: NextRequest) {
       deployedVia: 'https://trenchlabshq.xyz',
       spotlightRank: pinned ? 1 : undefined,
       serialTag: payload.serialTag ? String(payload.serialTag).trim() : undefined,
+      contributorAttribution:
+        typeof payload.contributorAttribution === 'string' && payload.contributorAttribution.trim()
+          ? payload.contributorAttribution.trim().slice(0, 48)
+          : null,
+      lifecycleState: 'ACTIVE',
+      lifecycleEvents: [
+        {
+          id: `init:${Date.now()}`,
+          state: 'ACTIVE',
+          at: new Date().toISOString(),
+          note: publishStatus === 'PUBLISHED' ? 'Published' : 'Created',
+        },
+      ],
       sparkline: [],
       art: {
         bgFrom: 'var(--graphite-800)',
@@ -785,6 +801,46 @@ export async function PATCH(req: NextRequest) {
         payload.outcome === 'PENDING'
       ) {
         target.outcome = payload.outcome;
+      }
+
+      if (typeof payload.contributorAttribution === 'string') {
+        target.contributorAttribution = payload.contributorAttribution.trim().slice(0, 48) || null;
+      }
+
+      const validLifecycleStates: AlphaLifecycleState[] = [
+        'ACTIVE',
+        'TP_PARTIAL',
+        'CLOSED_PROFIT',
+        'CLOSED_LOSS',
+        'INVALIDATED',
+      ];
+      const requestedLifecycle =
+        typeof payload.lifecycleState === 'string' &&
+        validLifecycleStates.includes(payload.lifecycleState.toUpperCase() as AlphaLifecycleState)
+          ? (payload.lifecycleState.toUpperCase() as AlphaLifecycleState)
+          : undefined;
+      const nextLifecycleState =
+        requestedLifecycle ??
+        deriveLifecycleState({
+          outcome: target.outcome,
+          status: target.status,
+          takeProfits: target.takeProfits,
+        });
+      const prevLifecycleState = deriveLifecycleState(registry[idx]);
+      if (
+        requestedLifecycle ||
+        nextLifecycleState !== prevLifecycleState ||
+        typeof payload.toggleTpIndex === 'number' ||
+        payload.outcome !== undefined
+      ) {
+        target.lifecycleState = nextLifecycleState;
+        target.lifecycleEvents = appendAlphaLifecycleEvent(
+          target,
+          nextLifecycleState,
+          typeof payload.lifecycleNote === 'string' && payload.lifecycleNote.trim()
+            ? payload.lifecycleNote.trim().slice(0, 140)
+            : undefined
+        );
       }
 
       const nextPubStatus = normalizePublishStatus(payload.publishStatus);

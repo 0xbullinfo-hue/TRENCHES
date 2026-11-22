@@ -6,6 +6,20 @@ export type AlphaStatus = 'LIVE' | 'INCUBATING' | 'UPCOMING' | 'CLOSED';
 export type AlphaCategory = 'MOVERS' | 'NEW' | 'HOLDER_REWARDS' | 'AI_AGENT' | 'STEALTH' | 'CHARITY';
 export type CallType = 'ALPHA' | 'MAX_ALPHA' | 'WATCHLIST';
 export type PublicationStatus = 'PUBLISHED' | 'DRAFT' | 'ARCHIVED';
+export type AlphaLifecycleState =
+  | 'ACTIVE'
+  | 'TP_PARTIAL'
+  | 'CLOSED_PROFIT'
+  | 'CLOSED_LOSS'
+  | 'INVALIDATED';
+
+export interface AlphaLifecycleEvent {
+  id: string;
+  state: AlphaLifecycleState;
+  at: string;
+  note?: string;
+  actor?: string;
+}
 export type PublishingDestination = 'ALPHA' | 'MAX_ALPHA';
 export type ArtMotif =
   | 'pill'
@@ -118,6 +132,11 @@ export interface AlphaItem {
   publishedAt?: string | null;
   /** ISO timestamp of last admin update */
   updatedAt?: string | null;
+  /** Phase 5: Append-only call lifecycle state & transition history */
+  lifecycleState?: AlphaLifecycleState;
+  lifecycleEvents?: AlphaLifecycleEvent[];
+  /** Phase 5: Admin-approved contributor attribution (exposed only when SOURCE_CONTRIBUTOR_ATTRIBUTION_ENABLED=true) */
+  contributorAttribution?: string | null;
   /** Direct onchain or DexScreener token logo image URL */
   logoUrl?: string;
   sparkline: number[];

@@ -29,6 +29,7 @@ import { SignalsGridSkeleton } from '@/components/dashboard/skeletons/SignalsGri
 import { StakeFormSkeleton } from '@/components/dashboard/skeletons/StakeFormSkeleton';
 import { StakeClientView, type InitialStakeData } from '@/components/stake/StakeClientView';
 import { AlphaInspectorModal, getPrimaryMarketUrl } from './AlphaInspectorModal';
+import { AlphaResearchDrawer } from './AlphaResearchDrawer';
 import { CampaignSection } from '@/components/campaigns/CampaignSection';
 import { AdminWorkspace } from '@/components/admin/AdminWorkspace';
 import { DashboardOverview } from './DashboardOverview';
@@ -879,6 +880,20 @@ export const IncubatorHub: React.FC = () => {
     return activeFeedTab === 'MAX_ALPHA' ? maxAlphaCallsList : alphaCallsList;
   }, [isCurrentTabAuthorized, currentTab, activeFeedTab, alphaCallsList, maxAlphaCallsList]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || currentTab !== 'ALPHA_FEED' || !isCurrentTabAuthorized) return;
+    if (currentTabBaseAlphas.length === 0) return;
+    const url = new URL(window.location.href);
+    const alphaId = url.searchParams.get('alphaId');
+    if (!alphaId) return;
+    const match = currentTabBaseAlphas.find((item) => item.id === alphaId && !item.locked);
+    if (match) {
+      queueMicrotask(() => setInspectedToken(match));
+    }
+    url.searchParams.delete('alphaId');
+    window.history.replaceState(window.history.state, '', url.toString());
+  }, [currentTab, isCurrentTabAuthorized, currentTabBaseAlphas]);
+
   const chainCounts = useMemo(() => {
     const counts: Record<string, number> = { ALL: currentTabBaseAlphas.length };
     for (const ch of FILTER_CHAINS) {
@@ -1702,13 +1717,22 @@ export const IncubatorHub: React.FC = () => {
         </div>
       )}
 
-      {/* INSPECTOR MODAL */}
+      {/* INSPECTOR MODAL / RESEARCH DRAWER */}
       <ErrorBoundary panelName="Call Inspector">
-        <AlphaInspectorModal
-          token={inspectedToken}
-          onClose={() => setInspectedToken(null)}
-          showAdminControls={currentTab === 'REVIEW_QUEUE'}
-        />
+        {currentTab === 'ALPHA_FEED' ? (
+          <AlphaResearchDrawer
+            token={inspectedToken}
+            onClose={() => setInspectedToken(null)}
+            isStarred={inspectedToken ? watchlist.includes(inspectedToken.id) : false}
+            onToggleWatchlist={toggleWatchlist}
+          />
+        ) : (
+          <AlphaInspectorModal
+            token={inspectedToken}
+            onClose={() => setInspectedToken(null)}
+            showAdminControls={currentTab === 'REVIEW_QUEUE'}
+          />
+        )}
       </ErrorBoundary>
     </div>
   );

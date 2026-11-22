@@ -17,6 +17,8 @@ import type {
   AlphaArtTheme,
   AlphaCategory,
   AlphaItem,
+  AlphaLifecycleEvent,
+  AlphaLifecycleState,
   AlphaLink,
   AlphaStatus,
   CallType,
@@ -28,6 +30,10 @@ import type {
   SyndicateCaller,
   TakeProfitTarget,
 } from '@/lib/types';
+import {
+  DEFAULT_RESEARCH_ATTRIBUTION,
+  isContributorAttributionEnabled,
+} from '@/lib/config';
 import type { TierId } from '@/lib/tiers';
 import { TIERS } from '@/lib/tiers';
 
@@ -89,6 +95,9 @@ export interface AlphaRecord {
   publishStatus?: PublicationStatus;
   publishedAt?: string | null;
   updatedAt?: string | null;
+  lifecycleState?: AlphaLifecycleState;
+  lifecycleEvents?: AlphaLifecycleEvent[];
+  contributorAttribution?: string | null;
   /** Direct onchain or DexScreener token logo image URL */
   logoUrl?: string;
   sparkline: number[];
@@ -559,6 +568,22 @@ export async function alphasForTier(
     const locked = adminInventoryMode ? false : TIERS[r.minTier].rank > rank;
     const minBalanceRequired = TIERS[r.minTier].min;
     const serialTag = r.serialTag || `EXP${String(idx + 1).padStart(2, '0')}`;
+    const attributionEnabled = isContributorAttributionEnabled();
+    const publicCaller = adminInventoryMode
+      ? r.caller
+      : resolvePublicAttribution(r, attributionEnabled);
+    const lifecycleState = deriveLifecycleState(r);
+    const lifecycleEvents: AlphaLifecycleEvent[] =
+      Array.isArray(r.lifecycleEvents) && r.lifecycleEvents.length > 0
+        ? [...r.lifecycleEvents]
+        : [
+            {
+              id: `${r.id}:init`,
+              state: lifecycleState,
+              at: r.publishedAt || r.updatedAt || new Date(now).toISOString(),
+              note: 'Published to feed',
+            },
+          ];
     return {
       id: r.id,
       name: r.name,
@@ -600,7 +625,7 @@ export async function alphasForTier(
       change24hPct: typeof r.change24hPct === 'number' && Number.isFinite(r.change24hPct) ? r.change24hPct : null,
       age: r.age,
       ageMinutes: r.ageMinutes,
-      caller: r.caller,
+      caller: publicCaller,
       callerWinRate: winRateByCaller.get(r.caller) ?? '—',
       deployedVia: r.deployedVia,
       spotlightRank: r.spotlightRank,
@@ -612,11 +637,66 @@ export async function alphasForTier(
       publishStatus,
       publishedAt: r.publishedAt ?? null,
       updatedAt: r.updatedAt ?? null,
+      lifecycleState,
+      lifecycleEvents,
+      contributorAttribution: attributionEnabled ? (r.contributorAttribution?.trim() || null) : null,
       logoUrl: r.logoUrl,
       sparkline: r.sparkline,
       art: r.art,
     };
   });
+}
+
+export function deriveLifecycleState(r: {
+  lifecycleState?: AlphaLifecycleState;
+  outcome?: 'PROFIT' | 'LOSS' | 'PENDING';
+  status?: AlphaStatus;
+  takeProfits?: TakeProfitTarget[];
+}): AlphaLifecycleState {
+  if (r.lifecycleState) return r.lifecycleState;
+  if (r.outcome === 'PROFIT') return 'CLOSED_PROFIT';
+  if (r.outcome === 'LOSS') return 'CLOSED_LOSS';
+  if (r.takeProfits && r.takeProfits.some((tp) => tp.hit)) return 'TP_PARTIAL';
+  if (r.status === 'CLOSED') return 'CLOSED_PROFIT';
+  return 'ACTIVE';
+}
+
+export function appendAlphaLifecycleEvent(
+  record: Pick<AlphaRecord, 'id' | 'lifecycleEvents' | 'lifecycleState' | 'outcome' | 'status' | 'takeProfits'>,
+  nextState: AlphaLifecycleState,
+  note?: string,
+  actor?: string
+): AlphaLifecycleEvent[] {
+  const existing = Array.isArray(record.lifecycleEvents) ? [...record.lifecycleEvents] : [];
+  if (existing.length === 0) {
+    const initial = deriveLifecycleState(record);
+    existing.push({
+      id: `${record.id}:init`,
+      state: initial,
+      at: new Date().toISOString(),
+      note: 'Initial state',
+    });
+  }
+  const last = existing[existing.length - 1];
+  if (!last || last.state !== nextState || (note && note !== last.note)) {
+    existing.push({
+      id: `${record.id}:ev:${existing.length + 1}:${Date.now()}`,
+      state: nextState,
+      at: new Date().toISOString(),
+      ...(note ? { note } : {}),
+      ...(actor ? { actor } : {}),
+    });
+  }
+  return existing;
+}
+
+export function resolvePublicAttribution(
+  record: { contributorAttribution?: string | null; caller?: string },
+  enabled: boolean = isContributorAttributionEnabled()
+): string {
+  if (!enabled) return DEFAULT_RESEARCH_ATTRIBUTION;
+  const approved = typeof record.contributorAttribution === 'string' ? record.contributorAttribution.trim() : '';
+  return approved || DEFAULT_RESEARCH_ATTRIBUTION;
 }
 
 /** Portfolio summary — empty until real verified claims are recorded (never ships mock/illustrative trades). */
