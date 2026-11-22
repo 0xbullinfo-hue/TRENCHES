@@ -75,7 +75,7 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
           subtitle: campaign.rewardAmount ? `Reward ${campaign.rewardAmount}` : 'Community Campaign',
           meta: campaign.status === 'ACTIVE' ? 'Live Raid' : campaign.status,
           badgeLabel: 'RAID',
-          badgeClass: 'bg-raid-bg text-raid-primary border-raid-border',
+          badgeClass: 'bg-ink-800 text-tl-primary border-ink-600',
           targetWorkspace: 'SOCIAL',
           campaign,
           createdAt: fav.createdAt,
@@ -108,10 +108,7 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
         subtitle: alpha.ticker,
         meta: `${alpha.chain} · MC ${alpha.marketCap || '—'} · ${alpha.riskRewardRatio || `Lvl ${alpha.risk}/5`}`,
         badgeLabel: displayKind === 'MAX_ALPHA' ? 'MAX ALPHA' : 'ALPHA CALL',
-        badgeClass:
-          displayKind === 'MAX_ALPHA'
-            ? 'bg-alpha-strong/20 text-alpha-primary border-alpha-strong'
-            : 'bg-brand-bg text-brand border-brand-border',
+        badgeClass: 'bg-ink-800 text-tl-primary border-ink-600',
         targetWorkspace: displayKind === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA',
         alpha,
         createdAt: fav.createdAt,
@@ -160,27 +157,27 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
       id="pinned-posts"
       data-testid="my-pinned-posts"
       aria-labelledby="my-pinned-posts-heading"
-      className="rounded-xl bg-surface border border-border-default p-4 sm:p-5 space-y-4 flex flex-col justify-between"
+      className="rounded-xl bg-ink-850 border border-ink-700 p-4 sm:p-5 space-y-4 flex flex-col justify-between shadow-none"
     >
       <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-border-default">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-ink-700">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-amber/10 border border-amber/30 flex items-center justify-center text-amber shrink-0">
-              <Star className="w-4 h-4 fill-amber" aria-hidden="true" />
+            <div className="w-8 h-8 rounded-lg bg-ink-800 border border-ink-600 flex items-center justify-center text-tl-primary shrink-0">
+              <Star className="w-4 h-4 text-mint-400" aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h2
                   id="my-pinned-posts-heading"
-                  className="font-sans text-sm sm:text-base font-extrabold text-white tracking-tight"
+                  className="font-sans text-section-title text-tl-primary tracking-tight"
                 >
                   My Pinned Posts
                 </h2>
-                <span className="px-2 py-0.5 rounded-full bg-surface-card border border-border-default font-mono text-[11px] font-bold text-amber tnum">
+                <span className="px-2 py-0.5 rounded-full bg-ink-800 border border-ink-600 font-mono text-[11px] font-semibold text-tl-secondary tabular-nums">
                   {counts.ALL}
                 </span>
               </div>
-              <p className="font-sans text-xs text-muted">
+              <p className="font-sans text-xs text-tl-secondary">
                 Saved Alpha Calls, Max Alpha setups &amp; Raid campaigns
               </p>
             </div>
@@ -202,10 +199,10 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
                       type="button"
                       data-testid={`pinned-filter-${opt.id.toLowerCase()}`}
                       onClick={() => setCategoryFilter(opt.id)}
-                      className={`h-7 px-2.5 rounded-md font-mono text-[11px] font-bold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                      className={`h-8 px-2.5 rounded-md font-mono text-[11px] font-semibold border transition-colors cursor-pointer tl-focus-ring ${
                         active
-                          ? 'bg-brand-bg border-brand text-brand'
-                          : 'bg-surface-card border-border-default text-muted hover:text-white'
+                          ? 'bg-ink-800 border-mint-500/60 text-mint-400'
+                          : 'bg-ink-900 border-ink-700 text-tl-secondary hover:text-tl-primary hover:border-ink-500'
                       }`}
                     >
                       {opt.label} ({opt.count})
@@ -219,13 +216,13 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
         {resolvedItems.length === 0 ? (
           <div
             data-testid="pinned-posts-empty"
-            className="rounded-lg bg-surface-card/70 border border-dashed border-border-default p-5 text-center space-y-3"
+            className="rounded-lg bg-ink-800/70 border border-dashed border-ink-600 p-5 text-center space-y-3"
           >
             <div className="space-y-1">
-              <p className="font-sans text-xs font-bold text-white uppercase tracking-wide">
+              <p className="font-sans text-xs font-semibold text-tl-primary uppercase tracking-wide">
                 No Pinned Posts Yet
               </p>
-              <p className="font-sans text-xs text-muted max-w-md mx-auto leading-relaxed">
+              <p className="font-sans text-xs text-tl-secondary max-w-md mx-auto leading-relaxed">
                 Click the star button on any Alpha Call, Max Alpha setup (Pro), or Raid campaign card to pin it here for quick tracking.
               </p>
             </div>
@@ -234,51 +231,55 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
                 {isMemberOrAbove && (
                   <Button
                     type="button"
+                    theme="ink"
                     variant="secondary"
                     size="sm"
                     onClick={() => onBrowseWorkspace('ALPHA')}
-                    className="h-8 px-3 text-xs font-mono font-bold gap-1.5"
+                    className="h-9 px-3 text-xs font-mono gap-1.5"
                   >
-                    <Target className="w-3.5 h-3.5 text-alpha-primary" />
+                    <Target className="w-3.5 h-3.5 text-tl-secondary" aria-hidden="true" />
                     <span>Browse Alpha Calls</span>
                   </Button>
                 )}
                 {isProTier && (
                   <Button
                     type="button"
+                    theme="ink"
                     variant="secondary"
                     size="sm"
                     onClick={() => onBrowseWorkspace('MAX_ALPHA')}
-                    className="h-8 px-3 text-xs font-mono font-bold gap-1.5"
+                    className="h-9 px-3 text-xs font-mono gap-1.5"
                   >
-                    <Zap className="w-3.5 h-3.5 text-alpha-primary" />
+                    <Zap className="w-3.5 h-3.5 text-tl-secondary" aria-hidden="true" />
                     <span>Browse Max Alpha</span>
                   </Button>
                 )}
                 <Button
                   type="button"
+                  theme="ink"
                   variant="secondary"
                   size="sm"
                   onClick={() => onBrowseWorkspace('SOCIAL')}
-                  className="h-8 px-3 text-xs font-mono font-bold gap-1.5"
+                  className="h-9 px-3 text-xs font-mono gap-1.5"
                 >
-                  <RadioTower className="w-3.5 h-3.5 text-raid-primary" />
+                  <RadioTower className="w-3.5 h-3.5 text-tl-secondary" aria-hidden="true" />
                   <span>Browse Raids</span>
                 </Button>
               </div>
             )}
           </div>
         ) : filteredItems.length === 0 ? (
-          <div className="rounded-lg bg-surface-card/70 border border-border-default p-4 text-center space-y-2">
-            <p className="font-sans text-xs text-muted">
+          <div className="rounded-lg bg-ink-800/70 border border-ink-600 p-4 text-center space-y-2">
+            <p className="font-sans text-xs text-tl-secondary">
               No pinned posts match this category filter.
             </p>
             <Button
               type="button"
+              theme="ink"
               variant="ghost"
               size="sm"
               onClick={() => setCategoryFilter('ALL')}
-              className="h-7 px-3 text-xs font-mono font-bold text-brand"
+              className="h-8 px-3 text-xs font-mono text-mint-400"
             >
               Show All ({counts.ALL})
             </Button>
@@ -308,23 +309,30 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
                     }
                   }
                 }}
-                className="group rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default hover:border-brand/50 px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-brand"
+                className="group rounded-lg bg-ink-800 hover:bg-ink-750 border border-ink-600 hover:border-mint-500/60 px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors cursor-pointer tl-focus-ring"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span
-                      className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-black uppercase shrink-0 ${item.badgeClass}`}
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[10px] font-semibold uppercase shrink-0 ${item.badgeClass}`}
                     >
-                      {item.badgeLabel}
+                      {item.displayKind === 'RAID' ? (
+                        <RadioTower className="w-2.5 h-2.5 text-tl-secondary" aria-hidden="true" />
+                      ) : item.displayKind === 'MAX_ALPHA' ? (
+                        <Zap className="w-2.5 h-2.5 text-tl-secondary" aria-hidden="true" />
+                      ) : (
+                        <Target className="w-2.5 h-2.5 text-tl-secondary" aria-hidden="true" />
+                      )}
+                      <span>{item.badgeLabel}</span>
                     </span>
-                    <span className="font-sans text-xs sm:text-sm font-bold text-white truncate">
+                    <span className="font-sans text-xs sm:text-sm font-semibold text-tl-primary truncate">
                       {item.title}
                     </span>
-                    <span className="font-mono text-xs font-bold text-brand shrink-0">
+                    <span className="font-mono text-xs font-semibold text-mint-400 shrink-0">
                       {item.subtitle}
                     </span>
                   </div>
-                  <div className="font-mono text-[11px] text-muted truncate tnum">
+                  <div className="font-mono text-[11px] text-tl-tertiary truncate tabular-nums">
                     {item.meta}
                   </div>
                 </div>
@@ -332,6 +340,7 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
                 <div className="flex items-center gap-1.5 shrink-0">
                   <Button
                     type="button"
+                    theme="ink"
                     variant="secondary"
                     size="sm"
                     onClick={(e) => {
@@ -342,7 +351,7 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
                         onOpenRaid(item.campaign.id);
                       }
                     }}
-                    className="h-8 px-2.5 text-[11px] font-mono font-bold gap-1"
+                    className="h-8 px-2.5 text-[11px] font-mono gap-1"
                     title={`Open in ${item.badgeLabel}`}
                   >
                     <span>Open</span>
@@ -350,6 +359,7 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
                   </Button>
                   <Button
                     type="button"
+                    theme="ink"
                     variant="ghost"
                     size="sm"
                     data-testid={`unpin-post-${item.id}`}
@@ -358,7 +368,7 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
                       e.stopPropagation();
                       onUnpin(item.storedKind, item.id);
                     }}
-                    className="h-8 w-8 p-0 border border-border-default hover:border-danger/60 text-muted hover:text-danger"
+                    className="h-8 w-8 p-0 border border-ink-600 hover:border-status-error/60 text-tl-secondary hover:text-status-error"
                     title={`Unpin ${item.title}`}
                   >
                     <PinOff className="w-3.5 h-3.5" />
@@ -374,10 +384,11 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
         <div className="pt-1 flex justify-end">
           <Button
             type="button"
+            theme="ink"
             variant="ghost"
             size="sm"
             onClick={() => setExpanded((v) => !v)}
-            className="h-7 px-2.5 text-xs font-mono font-bold text-brand hover:text-brand-bright"
+            className="h-8 px-2.5 text-xs font-mono text-mint-400"
           >
             {expanded ? 'Show fewer' : `Show all (${filteredItems.length})`}
           </Button>

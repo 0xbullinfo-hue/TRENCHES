@@ -77,6 +77,7 @@ export interface AuthContextValue {
   authSession: AuthSessionState;
   authChecking: boolean;
   hasExpiredProStake: boolean;
+  hasPublishedAlpha: boolean;
   verificationError: string | null;
   clearVerificationError: () => void;
   refreshAuthSession: () => Promise<AuthSessionState>;
@@ -248,6 +249,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authSession, setAuthSession] = useState<AuthSessionState>(DISCONNECTED_AUTH_SESSION);
   const [authChecking, setAuthChecking] = useState<boolean>(false);
   const [hasExpiredProStake, setHasExpiredProStake] = useState<boolean>(false);
+  const [hasPublishedAlpha, setHasPublishedAlpha] = useState<boolean>(false);
   const [verificationError, setVerificationError] = useState<string | null>(null);
   const clearVerificationError = useCallback(() => setVerificationError(null), []);
   const dismissalCtx = useOptionalVerificationDismissal();
@@ -358,6 +360,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 tier: 'guest',
                 membershipTier: 'free',
                 isAdmin: false,
+                stakedAmount: null,
+                tokenSymbol: null,
                 tierExpiresAt: null,
                 telegramConnected: false,
                 onboardingComplete: false,
@@ -563,6 +567,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setHasExpiredProStake(false);
         setAuthChecking(false);
         setAuthSession(DISCONNECTED_AUTH_SESSION);
+        if (!DEMO_ENABLED || demoPreset === 'live' || demoPreset === 'disconnected') {
+          if (abortControllerRef.current) {
+            abortControllerRef.current.abort();
+          }
+          const guestController = new AbortController();
+          abortControllerRef.current = guestController;
+          try {
+            if (pendingSessionClearRef.current) {
+              await pendingSessionClearRef.current;
+            }
+            const guestRes = await fetch('/api/auth/session', {
+              credentials: 'same-origin',
+              cache: 'no-store',
+              signal: guestController.signal,
+            });
+            const guestData = await guestRes.json().catch(() => null);
+            if (
+              (typeof generation !== 'number' || generation === requestGenerationRef.current) &&
+              !activeWalletRef.current
+            ) {
+              // Strictly extract public availability boolean; never treat 401/session JSON as authenticated
+              setHasPublishedAlpha(Boolean(guestData?.hasPublishedAlpha));
+            }
+          } catch {
+            // preserve false cleanly on abort/network error
+          }
+        }
         return DISCONNECTED_AUTH_SESSION;
       }
 
@@ -588,6 +619,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           tier: demoTier,
           membershipTier: demoMembershipTier,
           isAdmin: demoPreset === 'admin',
+          stakedAmount: null,
+          tokenSymbol: null,
           tierExpiresAt: null,
           telegramConnected: false,
           onboardingComplete: false,
@@ -603,6 +636,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const data = await res.json();
             const items = data.items || [];
             setAlphas(items);
+            setHasPublishedAlpha(
+              Array.isArray(items) &&
+                items.some(
+                  (it: AlphaItem) =>
+                    it.callType !== 'WATCHLIST' && (!it.publishStatus || it.publishStatus === 'PUBLISHED')
+                )
+            );
             setAdminAlphas(Array.isArray(data.adminItems) ? data.adminItems : isAdmin ? items : []);
             setCallers(data.callers || []);
             setPortfolio(data.portfolio || null);
@@ -655,6 +695,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return DISCONNECTED_AUTH_SESSION;
         }
 
+        setHasPublishedAlpha(Boolean(sessionData?.hasPublishedAlpha));
+
         const nextAuth = buildAuthSessionState({
           connectedWallet: targetWallet,
           walletConnected: true,
@@ -675,6 +717,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             sessionData?.entitlement?.tier ??
             sessionData?.tier ??
             null,
+          stakedAmount:
+            typeof sessionData?.stakedAmount === 'number'
+              ? sessionData.stakedAmount
+              : typeof sessionData?.entitlement?.proEligibility?.stakedTokens === 'number'
+              ? sessionData.entitlement.proEligibility.stakedTokens
+              : null,
+          tokenSymbol:
+            typeof sessionData?.tokenSymbol === 'string' ? sessionData.tokenSymbol : null,
           tierExpiresAt:
             sessionData?.tierExpiresAt ??
             sessionData?.entitlement?.proEligibility?.latestUnlockAt ??
@@ -762,6 +812,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               tier: 'guest',
               membershipTier: 'free',
               isAdmin: false,
+              stakedAmount: null,
+              tokenSymbol: null,
               tierExpiresAt: null,
               telegramConnected: false,
               onboardingComplete: false,
@@ -1022,6 +1074,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      setHasPublishedAlpha(Boolean(confirmData?.hasPublishedAlpha));
+
       const confirmedAuth = buildAuthSessionState({
         connectedWallet: addr,
         walletConnected: true,
@@ -1042,6 +1096,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           confirmData?.entitlement?.tier ??
           confirmData?.tier ??
           null,
+        stakedAmount:
+          typeof confirmData?.stakedAmount === 'number'
+            ? confirmData.stakedAmount
+            : typeof confirmData?.entitlement?.proEligibility?.stakedTokens === 'number'
+            ? confirmData.entitlement.proEligibility.stakedTokens
+            : null,
+        tokenSymbol:
+          typeof confirmData?.tokenSymbol === 'string' ? confirmData.tokenSymbol : null,
         tierExpiresAt:
           confirmData?.tierExpiresAt ??
           confirmData?.entitlement?.proEligibility?.latestUnlockAt ??
@@ -1381,6 +1443,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setApiError(null);
     setVerificationError(null);
     setHasExpiredProStake(false);
+    setHasPublishedAlpha(false);
     setAuthChecking(false);
     setAuthSession(DISCONNECTED_AUTH_SESSION);
     setNeedsSignature(false);
@@ -1401,6 +1464,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     authSession,
     authChecking,
     hasExpiredProStake,
+    hasPublishedAlpha,
     verificationError,
     clearVerificationError,
     refreshAuthSession,

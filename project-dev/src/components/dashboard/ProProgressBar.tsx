@@ -104,9 +104,9 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({ className, isPro
   // If loading and we don't have isPro, render subtle skeleton placeholder
   if (loading && gapToPro === null && !isPro) {
     return (
-      <div className={cn('p-4 rounded-xl bg-surface-card border border-border-default animate-pulse space-y-2', className)}>
-        <div className="h-4 w-48 bg-surface rounded" />
-        <div className="h-2.5 w-full bg-surface rounded-full" />
+      <div className={cn('p-4 rounded-xl bg-ink-850 border border-ink-700 animate-pulse space-y-2', className)}>
+        <div className="h-4 w-48 bg-ink-800 rounded" />
+        <div className="h-2.5 w-full bg-ink-800 rounded-full" />
       </div>
     );
   }
@@ -119,35 +119,35 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({ className, isPro
     <div
       data-testid="pro-progress-bar"
       className={cn(
-        'p-4 sm:p-5 rounded-xl bg-surface-card border border-border-default space-y-3 transition-colors',
-        unlocked || isPro ? 'border-brand/40 bg-brand-bg/20' : '',
+        'p-4 sm:p-5 rounded-xl bg-ink-850 border border-ink-700 space-y-3 transition-colors shadow-none',
+        unlocked || isPro ? 'border-mint-600/50' : '',
         className
       )}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {unlocked || isPro ? (
-            <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-mint-400 shrink-0" aria-hidden="true" />
           ) : (
-            <Lock className="w-4 h-4 text-muted shrink-0" />
+            <Lock className="w-4 h-4 text-tl-secondary shrink-0" aria-hidden="true" />
           )}
-          <span className="font-sans text-xs font-bold uppercase tracking-wider text-white">
+          <span className="font-sans text-xs font-semibold uppercase tracking-wider text-tl-primary">
             {unlocked || isPro ? 'PRO TIER UNLOCKED' : 'PRO TIER UNLOCK PROGRESS'}
           </span>
-          <span className="font-mono text-xs px-2 py-0.5 rounded bg-surface border border-border-default text-brand font-bold">
+          <span className="font-mono text-xs px-2 py-0.5 rounded bg-ink-800 border border-ink-600 text-mint-400 font-bold tabular-nums">
             <PercentValue value={percent} />
           </span>
         </div>
 
-        <div className="font-mono text-xs text-muted flex items-center gap-2 flex-wrap">
+        <div className="font-mono text-xs text-tl-secondary flex items-center gap-2 flex-wrap">
           {unlocked || isPro ? (
-            <span className="text-brand font-bold inline-flex items-center gap-1">
-              <Sparkles className="w-3 h-3" />
+            <span className="text-mint-400 font-semibold inline-flex items-center gap-1">
+              <Sparkles className="w-3 h-3" aria-hidden="true" />
               Maximum Alpha &amp; Instant Telegram Calls Active
             </span>
           ) : (
             <span>
-              <strong className="text-white font-bold">
+              <strong className="text-tl-primary font-bold">
                 <UsdAmount value={effectiveGap} />
               </strong>{' '}
               remaining of ${targetUsd} target
@@ -164,12 +164,12 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({ className, isPro
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label="Pro tier unlock progress"
-        className="w-full h-2.5 bg-surface rounded-full overflow-hidden border border-border-default"
+        className="w-full h-2.5 bg-ink-900 rounded-full overflow-hidden border border-ink-600"
       >
         <div
           className={cn(
             'h-full rounded-full transition-all duration-300',
-            unlocked || isPro ? 'bg-brand' : 'bg-brand-bright'
+            unlocked || isPro ? 'bg-mint-400' : 'bg-mint-500'
           )}
           style={{ width: `${percent}%` }}
         />
@@ -178,13 +178,13 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({ className, isPro
       {/* Footer guidance / Stake CTA */}
       {!(unlocked || isPro) && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
-          <p className="font-sans text-xs text-muted">
+          <p className="font-sans text-xs text-tl-secondary">
             Stake $250 of $H42 for 90 days on StakePoint to unlock instant Pro calls and full terminal access.
           </p>
           <Link
             href="/dashboard/stake"
             onClick={() => drawer?.closeDrawer()}
-            className="font-mono text-xs font-bold text-brand hover:text-brand-bright inline-flex items-center gap-1 shrink-0 self-start sm:self-auto transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+            className="font-mono text-xs font-semibold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 shrink-0 self-start sm:self-auto transition-colors tl-focus-ring rounded px-1"
           >
             <span>Stake to unlock Pro</span>
             <ArrowUpRight className="w-3.5 h-3.5" />

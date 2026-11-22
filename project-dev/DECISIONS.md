@@ -34,9 +34,15 @@
   - Clear any pending `returnTo` record on wallet disconnect or wallet switch so it can never transfer across wallets.
   - **Never automatically execute** the gated action (stake transaction, raid proof submission, reward claim, etc.) after redirecting back to the destination; the user must re-trigger the action explicitly.
 
-### D3 — Token Identity & Dynamic Configuration
-- **Rule:** Read and display the authoritative configured token symbol from stake configuration/API rather than hardcoding `TRN` anywhere (Part 5.1 `'25,000 TRN LOCKED · EXPIRES 12 MAR'` is a layout/copy format example only).
-- **Display Condition:** Display `$H42` only where confirmed by the active stake configuration/API (`$H42` / `GENESIS_MINT` telemetry). Never fabricate placeholder balances or unlock dates.
+### D3 — Token Identity & Dynamic Configuration (Confirmed Before Phase 3)
+- **Authoritative Strip Symbol (`GENESIS`):** [src/lib/config.ts](src/lib/config.ts) defines `TOKEN_SYMBOL = 'GENESIS'` and `TOKEN_DECIMALS = 6`, which `/api/stake/status` ([src/server/db.ts](src/server/db.ts)) returns as the canonical stake symbol and [src/server/entitlements.ts](src/server/entitlements.ts) uses to compute `proEligibility.stakedTokens`. Therefore **`GENESIS`** is the authoritative membership-strip token symbol. Keep existing server and DB token identity unchanged.
+- **Session Exposure & Formatting:** Expose `tokenSymbol` (`TOKEN_SYMBOL` = `'GENESIS'`) and actual decimal-normalized `stakedTokens` (`entitlement.proEligibility.stakedTokens` / `TOKEN_DECIMALS = 6`) through `/api/auth/session` and canonical `AuthSession` (`stakedAmount?: number | null`, `tokenSymbol?: string | null`). Use `tierExpiresAt` (`entitlement.proEligibility.latestUnlockAt`), confirmed as canonical Pro access expiry in [src/server/db.ts](src/server/db.ts) and [src/components/stake/CurrentStakeCard.tsx](src/components/stake/CurrentStakeCard.tsx).
+- **Honest Display Rule:** Preserve `$H42` only in existing branding/marketing contexts where intentionally used (e.g., Stake/Buy branding and Raid rewards). Never hardcode `TRN`, and never fabricate placeholder staked amounts or expiry dates. When real `stakedAmount` or `tierExpiresAt` is unavailable, render an honest abbreviated PRO membership strip label (`PRO ACTIVE · FULL ALPHA ACCESS`, or omit only the missing fragment).
+
+### D8 — Published Alpha Availability Signal (`hasPublishedAlpha`) (Confirmed Before Phase 3)
+- **Rule:** Add boolean `hasPublishedAlpha: boolean` derived server-side solely from whether at least one published non-`WATCHLIST` Alpha record exists (`publishStatus === 'PUBLISHED'`).
+- **Response Exposure & Unauthenticated HTTP Semantics:** Include `hasPublishedAlpha` in both unauthenticated `GET /api/auth/session` (`401`) and verified `GET /api/auth/session` (`200`) payloads without altering HTTP `401` semantics.
+- **Metadata Protection:** Never expose tickers, contract addresses, chains, theses, counts, or Max Alpha existence through this boolean. On client session refresh, safely read `hasPublishedAlpha` from session JSON without promoting a `401` response to an authenticated/verified state. Overview renders `New research has been published.` for unentitled users (`guest`, `free`, or unverified) only when `hasPublishedAlpha === true`, and collapses Block 2 completely when `hasPublishedAlpha === false`.
 
 ### D4 — Submission Chain Enum & Boundary Mapping
 - **Canonical Submission Values:** The submission domain and API accept strictly:

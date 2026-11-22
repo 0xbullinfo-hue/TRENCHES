@@ -27,42 +27,42 @@ export const UserCallHistoryPanel: React.FC<UserCallHistoryPanelProps> = ({
       id="account-activity"
       data-testid="user-call-history"
       aria-labelledby="user-call-history-heading"
-      className="rounded-xl bg-surface border border-border-default p-4 sm:p-5 space-y-4 flex flex-col justify-between"
+      className="rounded-xl bg-ink-850 border border-ink-700 p-4 sm:p-5 space-y-4 flex flex-col justify-between shadow-none"
     >
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2 pb-3 border-b border-border-default">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-ink-700">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-brand-bg border border-brand-border flex items-center justify-center text-brand shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-ink-800 border border-ink-600 flex items-center justify-center text-mint-400 shrink-0">
               <Activity className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
               <h2
                 id="user-call-history-heading"
-                className="font-sans text-sm sm:text-base font-extrabold text-white tracking-tight"
+                className="font-sans text-section-title text-tl-primary tracking-tight"
               >
                 Account Call History
               </h2>
-              <p className="font-sans text-xs text-muted">
+              <p className="font-sans text-xs text-tl-secondary">
                 Your personal wallet allocation &amp; claim log
               </p>
             </div>
           </div>
 
-          <span className="px-2 py-0.5 rounded-md bg-surface-card border border-border-default font-mono text-[10px] font-bold uppercase text-dim shrink-0">
+          <span className="px-2 py-0.5 rounded-md bg-ink-800 border border-ink-600 font-mono text-[10px] font-semibold uppercase text-tl-tertiary shrink-0">
             Personal
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 font-mono text-xs">
-          <div className="p-3 rounded-lg bg-surface-card border border-border-default space-y-0.5">
-            <div className="text-[11px] font-bold uppercase text-muted">Recorded Calls</div>
-            <div className="text-base font-black text-white tnum">
+          <div className="p-3 rounded-lg bg-ink-800 border border-ink-600 space-y-0.5">
+            <div className="text-[11px] font-semibold uppercase text-tl-secondary">Recorded Calls</div>
+            <div className="text-base font-bold text-tl-primary tabular-nums">
               {portfolio?.claimedCount ?? 0}
             </div>
           </div>
-          <div className="p-3 rounded-lg bg-surface-card border border-border-default space-y-0.5">
-            <div className="text-[11px] font-bold uppercase text-muted">Realized PnL</div>
-            <div className="text-base font-black text-brand tnum truncate">
+          <div className="p-3 rounded-lg bg-ink-800 border border-ink-600 space-y-0.5">
+            <div className="text-[11px] font-semibold uppercase text-tl-secondary">Realized PnL</div>
+            <div className="text-base font-bold text-mint-400 tabular-nums truncate">
               {portfolio?.totalRealizedPnl || '—'}
             </div>
           </div>
@@ -71,9 +71,9 @@ export const UserCallHistoryPanel: React.FC<UserCallHistoryPanelProps> = ({
         {history.length === 0 ? (
           <div
             data-testid="user-call-history-empty"
-            className="rounded-lg bg-surface-card/70 border border-dashed border-border-default p-4 text-center space-y-2.5"
+            className="rounded-lg bg-ink-800/70 border border-dashed border-ink-600 p-4 text-center space-y-2.5"
           >
-            <p className="font-sans text-xs text-muted leading-relaxed">
+            <p className="font-sans text-xs text-tl-secondary leading-relaxed">
               {connected
                 ? portfolio?.note || 'No personal call allocations or verified claims recorded for this wallet yet.'
                 : 'Connect and verify your wallet to track personal call allocations and realized history.'}
@@ -81,19 +81,20 @@ export const UserCallHistoryPanel: React.FC<UserCallHistoryPanelProps> = ({
             {onExploreAlpha && (
               <Button
                 type="button"
+                theme="ink"
                 variant="secondary"
                 size="sm"
                 onClick={onExploreAlpha}
-                className="h-8 px-3 text-xs font-mono font-bold gap-1.5"
+                className="h-9 px-3 text-xs font-mono gap-1.5"
               >
-                <Target className="w-3.5 h-3.5 text-alpha-primary" />
+                <Target className="w-3.5 h-3.5 text-tl-secondary" aria-hidden="true" />
                 <span>Explore Active Calls</span>
                 <ArrowUpRight className="w-3 h-3" />
               </Button>
             )}
           </div>
         ) : (
-          <div className="divide-y divide-border-default rounded-lg border border-border-default bg-surface-card/60 overflow-hidden">
+          <div className="divide-y divide-ink-700 rounded-lg border border-ink-600 bg-ink-800/70 overflow-hidden">
             {visibleRows.map((entry, idx) => (
               <div
                 key={`${entry.sig}-${idx}`}
@@ -101,19 +102,19 @@ export const UserCallHistoryPanel: React.FC<UserCallHistoryPanelProps> = ({
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-white">{entry.ticker}</span>
-                    <span className="px-1.5 py-0.5 rounded bg-surface border border-border-default text-2xs font-bold text-muted">
+                    <span className="font-bold text-tl-primary">{entry.ticker}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-ink-900 border border-ink-600 text-[10px] font-semibold text-tl-secondary">
                       {entry.chain}
                     </span>
-                    <span className="text-muted text-[11px] tnum">{entry.size}</span>
+                    <span className="text-tl-secondary text-[11px] tabular-nums">{entry.size}</span>
                   </div>
-                  <div className="text-[10px] text-dim tnum truncate">
+                  <div className="text-[10px] text-tl-tertiary tabular-nums truncate">
                     {new Date(entry.claimedAt).toLocaleDateString()} · {entry.sig.slice(0, 10)}
                   </div>
                 </div>
                 <span
-                  className={`font-bold text-xs shrink-0 tnum ${
-                    entry.pnlPositive ? 'text-brand' : 'text-danger'
+                  className={`font-bold text-xs shrink-0 tabular-nums ${
+                    entry.pnlPositive ? 'text-mint-400' : 'text-status-error'
                   }`}
                 >
                   {entry.pnl}
@@ -128,10 +129,11 @@ export const UserCallHistoryPanel: React.FC<UserCallHistoryPanelProps> = ({
         <div className="pt-1 flex justify-end">
           <Button
             type="button"
+            theme="ink"
             variant="ghost"
             size="sm"
             onClick={() => setExpanded((v) => !v)}
-            className="h-7 px-2.5 text-xs font-mono font-bold text-brand"
+            className="h-8 px-2.5 text-xs font-mono text-mint-400"
           >
             {expanded ? 'Show fewer' : `Show all (${history.length})`}
           </Button>

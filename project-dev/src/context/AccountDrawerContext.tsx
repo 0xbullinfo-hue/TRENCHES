@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { useGenesisBalance } from './GenesisContext';
@@ -96,10 +97,17 @@ export function AccountDrawerProvider({
   const activeWallet = authSession.walletConnected ? authSession.walletAddress : null;
   const walletSessionKey = activeWallet ? activeWallet.toLowerCase() : 'guest';
   const isLive = !demoEnabled || demoPreset === 'live';
-
-  // Sync onboarding dismissal flag from wallet-scoped storage on wallet changes
+  const activityGenerationRef = useRef(0);
+  const activeWalletRef = useRef<string | null>(activeWallet);
   useEffect(() => {
+    activeWalletRef.current = activeWallet;
+  }, [activeWallet]);
+
+  // Clear stale campaign notifications/activity immediately on wallet switch or disconnect
+  useEffect(() => {
+    activityGenerationRef.current += 1;
     queueMicrotask(() => {
+      setCampaignsSnapshot([]);
       setOnboardingDismissed(readOnboardingDismissed(activeWallet));
     });
   }, [activeWallet]);
@@ -110,37 +118,47 @@ export function AccountDrawerProvider({
       setTelegramConnected(false);
       return;
     }
+    const targetWallet = authSession.walletAddress;
     try {
       const res = await fetch('/api/verification/status', {
         credentials: 'same-origin',
         cache: 'no-store',
       });
+      if (activeWalletRef.current !== targetWallet) return;
       if (!res.ok) {
         setTelegramConnected(false);
         return;
       }
       const data = await res.json().catch(() => null);
+      if (activeWalletRef.current !== targetWallet) return;
       const isTgLinked = Boolean(
         data?.telegram?.connected || data?.telegram?.identity_status === 'connected'
       );
       setTelegramConnected(isTgLinked);
     } catch {
       // preserve false on failure rather than falling back to optimistic storage
-      setTelegramConnected(false);
+      if (activeWalletRef.current === targetWallet) {
+        setTelegramConnected(false);
+      }
     }
-  }, [authSession.cryptoVerified, authSession.walletConnected, isLive]);
+  }, [authSession.cryptoVerified, authSession.walletAddress, authSession.walletConnected, isLive]);
 
-  // Fetch user submission activity for pending actionable notification detection
+  // Fetch user submission activity for pending actionable notification detection (guarded against wallet switches)
   const refreshDrawerActivity = useCallback(async () => {
-    if (!activeWallet) {
+    const targetWallet = activeWallet;
+    const gen = ++activityGenerationRef.current;
+    if (!targetWallet) {
       setCampaignsSnapshot([]);
       return;
     }
     try {
-      const res = await fetch(`/api/campaigns?wallet=${encodeURIComponent(activeWallet)}`, {
+      const res = await fetch(`/api/campaigns?wallet=${encodeURIComponent(targetWallet)}`, {
         cache: 'no-store',
       });
       const json = await res.json().catch(() => null);
+      if (activityGenerationRef.current !== gen || activeWalletRef.current !== targetWallet) {
+        return;
+      }
       if (res.ok && json?.ok && Array.isArray(json.campaigns)) {
         setCampaignsSnapshot(json.campaigns);
       }
@@ -235,8 +253,7 @@ export function AccountDrawerProvider({
   const onboardingCompleted = Boolean(
     authSession.walletConnected &&
       authSession.cryptoVerified &&
-      isUnlocked &&
-      authSession.tier === 'pro'
+      (authSession.onboardingComplete || (isUnlocked && authSession.tier === 'pro'))
   );
   const onboardingDoneOrDismissed = onboardingDismissed || onboardingCompleted;
 

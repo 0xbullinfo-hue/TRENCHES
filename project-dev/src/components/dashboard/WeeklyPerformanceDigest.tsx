@@ -60,26 +60,26 @@ export const WeeklyPerformanceDigest: React.FC<WeeklyPerformanceDigestProps> = (
     <section
       data-testid="weekly-performance-digest"
       aria-labelledby="weekly-digest-heading"
-      className={cn('rounded-xl bg-surface border border-border-default p-5 sm:p-6 space-y-4', className)}
+      className={cn('rounded-xl bg-ink-850 border border-ink-700 p-4 sm:p-5 space-y-4 shadow-none', className)}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border-default">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-ink-700">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-surface-card border border-border-default flex items-center justify-center text-brand shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-ink-800 border border-ink-600 flex items-center justify-center text-mint-400 shrink-0">
             <BarChart3 className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 id="weekly-digest-heading" className="font-sans text-sm sm:text-base font-bold text-white">
+              <h2 id="weekly-digest-heading" className="font-sans text-section-title text-tl-primary">
                 Weekly performance digest
               </h2>
               {digest.isSanitized && (
-                <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-surface-card border border-border-default text-muted inline-flex items-center gap-1">
+                <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-ink-800 border border-ink-600 text-tl-secondary inline-flex items-center gap-1">
                   <Lock className="w-3 h-3" aria-hidden="true" />
                   Free preview
                 </span>
               )}
             </div>
-            <p className="font-sans text-xs text-muted">
+            <p className="font-sans text-xs text-tl-secondary">
               Calls closed in the last 7 days, from the public performance ledger.
             </p>
           </div>
@@ -87,7 +87,7 @@ export const WeeklyPerformanceDigest: React.FC<WeeklyPerformanceDigestProps> = (
 
         <Link
           href="/ledger"
-          className="font-mono text-xs text-brand hover:text-brand-bright inline-flex items-center gap-1 shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="font-mono text-xs text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 shrink-0 rounded px-1 tl-focus-ring"
         >
           <span>Full ledger</span>
           <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -110,7 +110,7 @@ export const WeeklyPerformanceDigest: React.FC<WeeklyPerformanceDigestProps> = (
       )}
 
       {loadState === 'unavailable' && (
-        <p className="font-sans text-xs text-muted" role="status">
+        <p className="font-sans text-xs text-tl-secondary" role="status">
           The digest couldn&apos;t be loaded right now. Check your connection and refresh the page.
         </p>
       )}
@@ -118,48 +118,48 @@ export const WeeklyPerformanceDigest: React.FC<WeeklyPerformanceDigestProps> = (
       {loadState === 'ready' && (
         <>
           <div className="grid grid-cols-3 gap-3 font-mono text-xs">
-            <div className="p-3 rounded-lg bg-surface-card border border-border-default space-y-1">
-              <div className="text-muted font-bold">Win rate</div>
-              <div className="text-lg font-black text-brand tnum">{digest.winRateFormatted}</div>
-              <div className="text-muted">
+            <div className="p-3 rounded-lg bg-ink-800 border border-ink-600 space-y-1">
+              <div className="text-tl-secondary font-semibold">Win rate</div>
+              <div className="text-lg font-bold text-mint-400 tabular-nums">{digest.winRateFormatted}</div>
+              <div className="text-tl-tertiary tabular-nums">
                 {digest.profitableCalls}W / {digest.losses}L
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-surface-card border border-border-default space-y-1">
-              <div className="text-muted font-bold">Top multiple</div>
-              <div className="text-lg font-black text-white tnum">
+            <div className="p-3 rounded-lg bg-ink-800 border border-ink-600 space-y-1">
+              <div className="text-tl-secondary font-semibold">Top multiple</div>
+              <div className="text-lg font-bold text-tl-primary tabular-nums">
                 {digest.topMultiplier !== null ? `${digest.topMultiplier.toFixed(2)}x` : '-'}
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-surface-card border border-border-default space-y-1">
-              <div className="text-muted font-bold">Resolved</div>
-              <div className="text-lg font-black text-white tnum">{digest.resolvedCalls}</div>
+            <div className="p-3 rounded-lg bg-ink-800 border border-ink-600 space-y-1">
+              <div className="text-tl-secondary font-semibold">Resolved</div>
+              <div className="text-lg font-bold text-tl-primary tabular-nums">{digest.resolvedCalls}</div>
             </div>
           </div>
 
           {digest.calls.length === 0 ? (
-            <p className="font-mono text-xs text-muted">No calls closed in the last 7 days.</p>
+            <p className="font-mono text-xs text-tl-secondary">No calls closed in the last 7 days.</p>
           ) : (
             <ol className="space-y-1.5" aria-label="Top closed calls this week">
               {digest.calls.map((c, idx) => (
                 <li
                   key={`${c.ticker}-${idx}`}
-                  className="p-2.5 rounded-lg bg-surface-card border border-border-default flex items-center justify-between gap-3 font-mono text-xs"
+                  className="p-2.5 rounded-lg bg-ink-800 border border-ink-600 flex items-center justify-between gap-3 font-mono text-xs"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-5 text-muted tnum">{idx + 1}.</span>
-                    <span className="font-bold text-white truncate">{c.ticker}</span>
-                    <span className="text-muted">{c.chain}</span>
+                    <span className="w-5 text-tl-tertiary tabular-nums">{idx + 1}.</span>
+                    <span className="font-bold text-tl-primary truncate">{c.ticker}</span>
+                    <span className="text-tl-secondary">{c.chain}</span>
                     {c.contractAddress && (
-                      <span className="text-muted truncate max-w-[120px] sm:max-w-xs" title={c.contractAddress}>
+                      <span className="text-tl-tertiary truncate max-w-[120px] sm:max-w-xs" title={c.contractAddress}>
                         {c.contractAddress.slice(0, 6)}...{c.contractAddress.slice(-4)}
                       </span>
                     )}
                   </div>
                   <span
                     className={cn(
-                      'px-2 py-0.5 rounded-md font-black shrink-0 tnum',
-                      c.outcome === 'PROFIT' ? 'text-brand' : 'text-danger'
+                      'px-2 py-0.5 rounded-md font-bold shrink-0 tabular-nums',
+                      c.outcome === 'PROFIT' ? 'text-mint-400' : 'text-status-error'
                     )}
                   >
                     {c.multiplierFormatted}
@@ -170,9 +170,9 @@ export const WeeklyPerformanceDigest: React.FC<WeeklyPerformanceDigestProps> = (
           )}
 
           {digest.isSanitized && (
-            <p className="font-sans text-xs text-muted">
+            <p className="font-sans text-xs text-tl-secondary">
               Tickers are masked in the free preview. Full details are on the{' '}
-              <Link href="/ledger" className="text-brand hover:text-brand-bright underline">
+              <Link href="/ledger" className="text-mint-400 hover:text-mint-300 underline tl-focus-ring rounded">
                 public ledger
               </Link>
               ; members see them here.

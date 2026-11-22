@@ -247,13 +247,21 @@ test('DashboardOverview renders simplified dynamic blocks (no relocated cards) w
           postedBy: 'admin',
         },
       ],
+      submissionNotifications: [
+        {
+          id: 'sub-overview-1',
+          campaignId: 'raid-overview-1',
+          campaignTitle: 'Active Community Raid',
+          status: 'AIRDROPPED',
+        },
+      ],
       onSelectTab: (tab) => tabCalls.push(tab),
     })
   );
 
   try {
     const text = view.container.textContent;
-    assert.ok(text.includes('MEMBER · STANDARD ALPHA ACCESS'));
+    assert.ok(text.includes('MEMBER ACTIVE · ALPHA CALLS UNLOCKED · PRO REQUIRED FOR MAX ALPHA'));
     assert.ok(text.includes('Buy $H42'));
     assert.ok(view.container.querySelector('[data-testid="overview-block-membership"]'));
     assert.ok(view.container.querySelector('[data-testid="overview-block-latest-alpha"]'));

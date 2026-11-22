@@ -46,6 +46,7 @@ export interface GenesisContextValue {
   authSession: AuthSessionState;
   authChecking: boolean;
   hasExpiredProStake: boolean;
+  hasPublishedAlpha: boolean;
   verificationError: string | null;
   clearVerificationError: () => void;
   refreshAuthSession: () => Promise<AuthSessionState>;

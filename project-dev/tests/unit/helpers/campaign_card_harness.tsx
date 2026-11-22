@@ -131,6 +131,7 @@ export function makeMockGenesisContext(
     authSession: overrides.authSession ?? defaultAuthSession,
     authChecking: false,
     hasExpiredProStake: false,
+    hasPublishedAlpha: false,
     verificationError: null,
     clearVerificationError: () => undefined,
     refreshAuthSession: async () => overrides.authSession ?? defaultAuthSession,

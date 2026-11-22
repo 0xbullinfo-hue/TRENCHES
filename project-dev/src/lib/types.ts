@@ -223,6 +223,8 @@ export interface AuthSession {
   tier: ClientDashboardTier;
   membershipTier: ClientMembershipTier;
   isAdmin: boolean;
+  stakedAmount?: number | null;
+  tokenSymbol?: string | null;
   tierExpiresAt: string | null;
   telegramConnected: boolean;
   onboardingComplete: boolean;

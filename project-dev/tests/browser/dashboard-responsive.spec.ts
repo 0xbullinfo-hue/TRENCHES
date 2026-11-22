@@ -442,7 +442,7 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
       await expect(page1.getByTestId('tab-alpha-feed')).toHaveCount(0);
       await expect(page1.getByTestId('tab-submit-alpha')).toHaveCount(0);
       await expect(page1.getByTestId('overview-membership-status')).toContainText(
-        'FREE · PUBLIC & RAIDS ACCESS · ADMIN'
+        'ADMIN ACCESS · FULL RESEARCH DESK ACCESS'
       );
 
       // Clicking Review Queue works for Free Admin

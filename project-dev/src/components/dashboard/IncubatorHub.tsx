@@ -86,6 +86,7 @@ export const IncubatorHub: React.FC = () => {
     authSession,
     authChecking,
     hasExpiredProStake,
+    hasPublishedAlpha,
     verificationError,
     connected,
     connectWallet,
@@ -974,15 +975,15 @@ export const IncubatorHub: React.FC = () => {
       )}
 
       {/* CONSISTENT LAB ANALYSIS DESTINATION HEADER */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border-default">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-ink-700">
         <div>
-          <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-dim mb-1">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-tl-tertiary mb-1">
             Lab Analysis / {WORKSPACE_TITLES[currentTab].title}
           </div>
-          <h2 className="font-sans text-xl sm:text-2xl font-black text-white tracking-tight">
+          <h2 className="font-sans text-workspace-title text-tl-primary tracking-tight">
             {WORKSPACE_TITLES[currentTab].title}
           </h2>
-          <p className="font-sans text-xs text-muted mt-0.5">
+          <p className="font-sans text-xs text-tl-secondary mt-0.5">
             {WORKSPACE_TITLES[currentTab].subtitle}
           </p>
         </div>
@@ -1021,6 +1022,10 @@ export const IncubatorHub: React.FC = () => {
           isVerifying={apiLoading || verificationState === 'VERIFYING'}
           verificationError={verificationError}
           hasExpiredProStake={hasExpiredProStake}
+          hasPublishedAlpha={hasPublishedAlpha}
+          submissionNotifications={
+            drawer?.actionableNotifications.filter((n) => !n.acknowledged) ?? []
+          }
           pendingSubmissionCount={
             drawer?.actionableNotifications.filter((n) => !n.acknowledged).length ?? 0
           }

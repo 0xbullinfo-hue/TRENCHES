@@ -115,7 +115,7 @@ async function mountUi(element) {
   };
 }
 
-test('Phase 2 [1/7]: Membership status strip renders all 6 canonical strings including Admin without stake dependency', () => {
+test('Phase 2 [1/7]: Membership status strip renders all canonical strings including Admin without fabricating stake dependency', () => {
   assert.equal(
     buildOverviewModel({
       authSession: {
@@ -152,7 +152,23 @@ test('Phase 2 [1/7]: Membership status strip renders all 6 canonical strings inc
         expiresAt: null,
       },
     }).membershipLabel,
-    'MEMBER · STANDARD ALPHA ACCESS'
+    'MEMBER ACTIVE · ALPHA CALLS UNLOCKED · PRO REQUIRED FOR MAX ALPHA'
+  );
+
+  assert.equal(
+    buildOverviewModel({
+      authSession: {
+        walletAddress: WALLET_A,
+        walletConnected: true,
+        cryptoVerified: true,
+        tier: 'pro',
+        stakedAmount: 25000,
+        tokenSymbol: 'GENESIS',
+        tierExpiresAt: '2026-03-12T00:00:00.000Z',
+        expiresAt: null,
+      },
+    }).membershipLabel,
+    'PRO ACTIVE · 25,000 GENESIS LOCKED · EXPIRES 12 MAR'
   );
 
   assert.equal(
@@ -165,7 +181,7 @@ test('Phase 2 [1/7]: Membership status strip renders all 6 canonical strings inc
         expiresAt: null,
       },
     }).membershipLabel,
-    'PRO MEMBER · FULL ALPHA ACCESS'
+    'PRO ACTIVE · FULL ALPHA ACCESS'
   );
 
   assert.equal(
@@ -190,12 +206,27 @@ test('Phase 2 [1/7]: Membership status strip renders all 6 canonical strings inc
         cryptoVerified: true,
         tier: 'guest',
         membershipTier: 'free',
+        expiresAt: null,
+      },
+      hasExpiredProStake: false,
+    }).membershipLabel,
+    'NOT PRO · STAKE TO UNLOCK ALPHA FEED'
+  );
+
+  assert.equal(
+    buildOverviewModel({
+      authSession: {
+        walletAddress: WALLET_A,
+        walletConnected: true,
+        cryptoVerified: true,
+        tier: 'guest',
+        membershipTier: 'free',
         isAdmin: true,
         expiresAt: null,
       },
       hasExpiredProStake: false,
     }).membershipLabel,
-    'FREE · PUBLIC & RAIDS ACCESS · ADMIN'
+    'ADMIN ACCESS · FULL RESEARCH DESK ACCESS'
   );
 
   assert.equal(
@@ -211,7 +242,7 @@ test('Phase 2 [1/7]: Membership status strip renders all 6 canonical strings inc
       },
       hasExpiredProStake: false,
     }).membershipLabel,
-    'PRO MEMBER · FULL ALPHA ACCESS · ADMIN'
+    'ADMIN ACCESS · FULL RESEARCH DESK ACCESS'
   );
 });
 
@@ -262,6 +293,14 @@ test('Phase 2 [2/7]: Overview persistent block count adapts dynamically (1, 2, o
         authSession: memberSession,
         alphas: [alphaItem],
         campaigns: [activeCamp],
+        submissionNotifications: [
+          {
+            id: 'sub-evt-1',
+            campaignId: activeCamp.id,
+            campaignTitle: activeCamp.title,
+            status: 'AIRDROPPED',
+          },
+        ],
       })
     )
   );

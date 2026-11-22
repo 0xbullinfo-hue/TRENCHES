@@ -22,6 +22,7 @@ export interface OnboardingChecklistProps {
   // Optional test/dependency injection overrides
   walletAddress?: string;
   isWalletConnected?: boolean;
+  isVerified?: boolean;
   isUnlockedOverride?: boolean;
 }
 
@@ -33,14 +34,17 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   onDismissComplete,
   walletAddress,
   isWalletConnected,
+  isVerified,
   isUnlockedOverride,
 }) => {
   const context = React.useContext(GenesisContext);
   const connected = isWalletConnected ?? context?.connected ?? false;
   const activeWallet = walletAddress ?? context?.publicKeyBase58 ?? '';
   const isUnlocked = isUnlockedOverride ?? context?.isUnlocked ?? false;
-  const isPro = context?.tier?.id === 'PRO';
-  const isMember = context?.tier?.id === 'LAB_MEMBER' || isUnlocked;
+  const cryptoVerified =
+    isVerified ?? context?.authSession?.cryptoVerified ?? Boolean(connected && isUnlocked);
+  const isPro = Boolean(cryptoVerified && context?.tier?.id === 'PRO');
+  const isMember = Boolean(cryptoVerified && (context?.tier?.id === 'LAB_MEMBER' || isUnlocked));
 
   const [dismissed, setDismissed] = useState<boolean>(true);
 
@@ -61,11 +65,11 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
     return null;
   }
 
-  // 4 steps determination:
-  const step1Done = true;
+  // 4 steps determination (never report wallet verification completed before cryptoVerified === true):
+  const step1Done = Boolean(connected && cryptoVerified);
   const step2Done = isMember || isPro;
   const step3Done = isPro;
-  const step4Done = isUnlocked;
+  const step4Done = Boolean(cryptoVerified && isUnlocked);
 
   const completedCount = [step1Done, step2Done, step3Done, step4Done].filter(Boolean).length;
 
@@ -85,25 +89,25 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
     <div
       data-testid="onboarding-checklist"
       className={cn(
-        'p-5 sm:p-6 rounded-xl bg-surface border border-brand/40 space-y-4 transition-all shadow-sm',
+        'p-5 sm:p-6 rounded-xl bg-ink-850 border border-ink-700 space-y-4 transition-colors shadow-none',
         className
       )}
     >
-      <div className="flex items-start justify-between gap-3 pb-3 border-b border-border-default">
+      <div className="flex items-start justify-between gap-3 pb-3 border-b border-ink-700">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-surface-card border border-brand/40 flex items-center justify-center text-brand shrink-0">
-            <Sparkles className="w-4 h-4" />
+          <div className="w-8 h-8 rounded-lg bg-ink-800 border border-ink-600 flex items-center justify-center text-mint-400 shrink-0">
+            <Sparkles className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="font-sans text-sm sm:text-base font-bold uppercase tracking-wider text-white">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="font-sans text-section-title uppercase tracking-wide text-tl-primary">
                 Getting Started in TrenchLabs HQ
               </h2>
-              <span className="font-mono text-xs px-2 py-0.5 rounded bg-surface-card border border-border-default text-brand font-bold">
+              <span className="font-mono text-xs px-2 py-0.5 rounded bg-ink-800 border border-ink-600 text-mint-400 font-semibold tabular-nums">
                 {completedCount} of 4 Complete
               </span>
             </div>
-            <p className="font-sans text-xs text-muted">
+            <p className="font-sans text-xs text-tl-secondary">
               Complete these 4 steps to get the full research, signal alert, and incubator experience.
             </p>
           </div>
@@ -111,10 +115,11 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
 
         <Button
           type="button"
+          theme="ink"
           variant="ghost"
           size="sm"
           onClick={handleDismiss}
-          className="w-7 h-7 p-0 text-muted hover:text-white"
+          className="w-8 h-8 p-0 text-tl-secondary hover:text-tl-primary"
           title="Dismiss onboarding checklist"
           aria-label="Dismiss onboarding checklist"
         >
@@ -125,27 +130,35 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
       {/* 4 Steps Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
         {/* Step 1 */}
-        <div className="p-3.5 rounded-lg bg-surface-card border border-border-default space-y-2">
+        <div className="p-3.5 rounded-lg bg-ink-800 border border-ink-600 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-muted font-bold">STEP 1</span>
-            <CheckCircle2 className="w-4 h-4 text-brand" />
+            <span className="text-tl-secondary font-semibold">STEP 1</span>
+            {step1Done ? (
+              <CheckCircle2 className="w-4 h-4 text-mint-400" aria-hidden="true" />
+            ) : (
+              <Circle className="w-4 h-4 text-tl-tertiary" aria-hidden="true" />
+            )}
           </div>
-          <div className="font-bold text-white font-sans text-xs">Connect Solana Wallet</div>
-          <p className="font-sans text-xs text-muted">Wallet successfully authenticated.</p>
+          <div className="font-semibold text-tl-primary font-sans text-xs">Connect Solana Wallet</div>
+          <p className="font-sans text-xs text-tl-secondary">
+            {step1Done
+              ? 'Wallet connected and server-verified.'
+              : 'Wallet connected — sign once in Overview to verify.'}
+          </p>
         </div>
 
         {/* Step 2 */}
-        <div className="p-3.5 rounded-lg bg-surface-card border border-border-default space-y-2">
+        <div className="p-3.5 rounded-lg bg-ink-800 border border-ink-600 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-muted font-bold">STEP 2</span>
+            <span className="text-tl-secondary font-semibold">STEP 2</span>
             {step2Done ? (
-              <CheckCircle2 className="w-4 h-4 text-brand" />
+              <CheckCircle2 className="w-4 h-4 text-mint-400" aria-hidden="true" />
             ) : (
-              <Circle className="w-4 h-4 text-muted" />
+              <Circle className="w-4 h-4 text-tl-tertiary" aria-hidden="true" />
             )}
           </div>
-          <div className="font-bold text-white font-sans text-xs">Hold ~$20 in $H42</div>
-          <p className="font-sans text-xs text-muted">
+          <div className="font-semibold text-tl-primary font-sans text-xs">Hold ~$20 in $H42</div>
+          <p className="font-sans text-xs text-tl-secondary">
             {step2Done ? 'Member tier holding verified.' : 'Required for standard alpha access.'}
           </p>
           {!step2Done && (
@@ -153,7 +166,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
               href={BUY_LINKS.pump}
               target="_blank"
               rel="noreferrer"
-              className="font-bold text-brand hover:text-brand-bright inline-flex items-center gap-1 mt-1 text-xs rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+              className="font-semibold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 mt-1 text-xs rounded tl-focus-ring"
             >
               <span>Get $H42</span>
               <ExternalLink className="w-3 h-3" />
@@ -162,23 +175,23 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
         </div>
 
         {/* Step 3 */}
-        <div className="p-3.5 rounded-lg bg-surface-card border border-border-default space-y-2">
+        <div className="p-3.5 rounded-lg bg-ink-800 border border-ink-600 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-muted font-bold">STEP 3</span>
+            <span className="text-tl-secondary font-semibold">STEP 3</span>
             {step3Done ? (
-              <CheckCircle2 className="w-4 h-4 text-brand" />
+              <CheckCircle2 className="w-4 h-4 text-mint-400" aria-hidden="true" />
             ) : (
-              <Circle className="w-4 h-4 text-muted" />
+              <Circle className="w-4 h-4 text-tl-tertiary" aria-hidden="true" />
             )}
           </div>
-          <div className="font-bold text-white font-sans text-xs">Stake for Pro ($250)</div>
-          <p className="font-sans text-xs text-muted">
+          <div className="font-semibold text-tl-primary font-sans text-xs">Stake for Pro ($250)</div>
+          <p className="font-sans text-xs text-tl-secondary">
             {step3Done ? 'Pro tier unlocked (instant calls).' : 'Stake $H42 on StakePoint.'}
           </p>
           {!step3Done && (
             <Link
               href="/dashboard/stake"
-              className="font-bold text-brand hover:text-brand-bright inline-flex items-center gap-1 mt-1 text-xs rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+              className="font-semibold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 mt-1 text-xs rounded tl-focus-ring"
             >
               <span>Stake on StakePoint</span>
               <ArrowRight className="w-3 h-3" />
@@ -187,23 +200,24 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
         </div>
 
         {/* Step 4 */}
-        <div className="p-3.5 rounded-lg bg-surface-card border border-border-default space-y-2">
+        <div className="p-3.5 rounded-lg bg-ink-800 border border-ink-600 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-muted font-bold">STEP 4</span>
+            <span className="text-tl-secondary font-semibold">STEP 4</span>
             {step4Done ? (
-              <CheckCircle2 className="w-4 h-4 text-brand" />
+              <CheckCircle2 className="w-4 h-4 text-mint-400" aria-hidden="true" />
             ) : (
-              <Circle className="w-4 h-4 text-muted" />
+              <Circle className="w-4 h-4 text-tl-tertiary" aria-hidden="true" />
             )}
           </div>
-          <div className="font-bold text-white font-sans text-xs">Explore Curated Alpha</div>
-          <p className="font-sans text-xs text-muted">Review trade milestones, CAs &amp; TP/SL.</p>
+          <div className="font-semibold text-tl-primary font-sans text-xs">Explore Curated Alpha</div>
+          <p className="font-sans text-xs text-tl-secondary">Review trade milestones, CAs &amp; TP/SL.</p>
           <Button
             type="button"
+            theme="ink"
             variant="ghost"
             size="sm"
             onClick={onExploreCalls}
-            className="p-0 h-auto font-bold text-brand hover:text-brand-bright inline-flex items-center gap-1 text-xs text-left"
+            className="p-0 h-auto font-semibold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 text-xs text-left"
           >
             <span>Browse Calls &rarr;</span>
           </Button>

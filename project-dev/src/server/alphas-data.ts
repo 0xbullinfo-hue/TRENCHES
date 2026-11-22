@@ -485,6 +485,19 @@ export function resolveDestinations(r: {
   return ['ALPHA'];
 }
 
+/**
+ * Boolean-only check indicating whether at least one published non-WATCHLIST
+ * Alpha record exists. Never exposes titles, tickers, CAs, chains, or Max Alpha metadata.
+ */
+export async function hasPublishedAlphaRecords(preloaded?: AlphaRecord[]): Promise<boolean> {
+  try {
+    const registry = preloaded ?? (await loadCallsRegistry());
+    return registry.some((r) => resolvePublishStatus(r) === 'PUBLISHED' && getCallType(r) !== 'WATCHLIST');
+  } catch {
+    return false;
+  }
+}
+
 /** Project registry onto a viewer's tier, masking anything above it, sorting pinned calls first. */
 export async function alphasForTier(
   tier: TierId,

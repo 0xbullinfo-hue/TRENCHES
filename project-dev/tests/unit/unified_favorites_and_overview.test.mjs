@@ -332,6 +332,14 @@ test('DashboardOverview shows entitlement-safe dynamic blocks, protects Max Alph
       telegramConnected: false,
       alphas: sampleAlphas,
       campaigns: sampleCampaigns,
+      customNotice: {
+        id: 'evt-max-leak-guard',
+        title: 'Max Alpha Call Updated',
+        message: 'Vault Apex MAX_ALPHA entry updated.',
+        targetTab: 'ALPHA_FEED',
+        targetFeed: 'MAX_ALPHA',
+        tone: 'info',
+      },
       onCopyGenesisCa: () => {},
       copiedGenesisCa: false,
     })

@@ -76,6 +76,8 @@ test('Phase 1 [1/10]: Canonical AuthSessionState fails closed and resolves Dashb
     tier: 'guest',
     membershipTier: 'free',
     isAdmin: false,
+    stakedAmount: null,
+    tokenSymbol: null,
     tierExpiresAt: null,
     telegramConnected: false,
     onboardingComplete: false,

@@ -10,6 +10,8 @@ import {
   MAX_TIMESTAMP_DRIFT_MS,
 } from '@/server/auth';
 import { resolveDashboardTier } from '@/lib/auth/sessionState';
+import { TOKEN_SYMBOL } from '@/lib/config';
+import { hasPublishedAlphaRecords } from '@/server/alphas-data';
 import { resolveWalletEntitlement } from '@/server/entitlements';
 import { getTelegramMember } from '@/server/db';
 import { KV_CONFIGURED, kvLock } from '@/server/kv';
@@ -29,7 +31,10 @@ async function readSessionTelegramStatus(wallet: string): Promise<boolean> {
 }
 
 export async function GET(req: NextRequest) {
-  const session = await getAuthSession(req);
+  const [session, hasPublishedAlpha] = await Promise.all([
+    getAuthSession(req),
+    hasPublishedAlphaRecords(),
+  ]);
   if (!session) {
     return NextResponse.json(
       {
@@ -40,10 +45,13 @@ export async function GET(req: NextRequest) {
         membershipTier: 'free',
         dashboardTier: 'guest',
         isAdmin: false,
+        stakedAmount: null,
+        tokenSymbol: TOKEN_SYMBOL,
         tierExpiresAt: null,
         telegramConnected: false,
         onboardingComplete: false,
         expiresAt: null,
+        hasPublishedAlpha,
       },
       { status: 401, headers: { 'Cache-Control': 'no-store' } }
     );
@@ -53,6 +61,10 @@ export async function GET(req: NextRequest) {
   const dashboardTier = resolveDashboardTier({
     entitlementTier: entitlement.membershipTier,
   });
+  const stakedAmount =
+    entitlement.proEligibility.stakedTokens > 0
+      ? entitlement.proEligibility.stakedTokens
+      : null;
 
   return NextResponse.json(
     {
@@ -63,11 +75,14 @@ export async function GET(req: NextRequest) {
       membershipTier: entitlement.membershipTier,
       dashboardTier,
       isAdmin: entitlement.isAdmin,
+      stakedAmount,
+      tokenSymbol: TOKEN_SYMBOL,
       tierExpiresAt: entitlement.proEligibility.latestUnlockAt ?? null,
       telegramConnected,
       onboardingComplete: false,
       expiresAt: session.expiresAt ?? null,
       hasExpiredProStake: entitlement.proEligibility.isExpired,
+      hasPublishedAlpha,
       entitlement,
     },
     { headers: { 'Cache-Control': 'no-store' } }
@@ -135,12 +150,19 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ ok: false, error: 'Sessions are not configured' }, { status: 503 });
   }
-  const entitlement = await resolveWalletEntitlement(wallet);
-  const telegramConnected = await readSessionTelegramStatus(wallet);
+  const [entitlement, telegramConnected, hasPublishedAlpha] = await Promise.all([
+    resolveWalletEntitlement(wallet),
+    readSessionTelegramStatus(wallet),
+    hasPublishedAlphaRecords(),
+  ]);
   const parsedToken = verifySessionTokenWithExpiry(token);
   const dashboardTier = resolveDashboardTier({
     entitlementTier: entitlement.membershipTier,
   });
+  const stakedAmount =
+    entitlement.proEligibility.stakedTokens > 0
+      ? entitlement.proEligibility.stakedTokens
+      : null;
 
   const res = NextResponse.json(
     {
@@ -152,11 +174,14 @@ export async function POST(req: NextRequest) {
       membershipTier: entitlement.membershipTier,
       dashboardTier,
       isAdmin: entitlement.isAdmin,
+      stakedAmount,
+      tokenSymbol: TOKEN_SYMBOL,
       tierExpiresAt: entitlement.proEligibility.latestUnlockAt ?? null,
       telegramConnected,
       onboardingComplete: false,
       expiresAt: parsedToken?.expiresAt ?? null,
       hasExpiredProStake: entitlement.proEligibility.isExpired,
+      hasPublishedAlpha,
       entitlement,
     },
     { headers: { 'Cache-Control': 'no-store' } }
