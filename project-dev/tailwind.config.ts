@@ -58,14 +58,13 @@ const config: Config = {
           text: "#FFEDD5",
         },
 
-        // Borders & Semantics
+        // Borders & Semantics (existing tokens preserved during additive Phase 1)
         border: {
           DEFAULT: "#252D38",
           default: "#252D38",
           hover: "#34404F",
         },
         line: "#252D38",
-        ink: "#F8FAFC",
         muted: "#9AA3B2",
         dim: "#64748B",
         amber: "#F59E0B",
@@ -73,6 +72,50 @@ const config: Config = {
         danger: {
           DEFAULT: "#F6465D",
           solid: "#B42338",
+        },
+
+        // Definitive Master Patch v1.0 (Part 3.2): Ink Navy surfaces (`bg-ink-950` .. `border-ink-500`)
+        // `DEFAULT` stays `#F8FAFC` for legacy `text-ink` consumers until Phase 11 cleanup.
+        ink: {
+          DEFAULT: "#F8FAFC",
+          950: "#060D17",
+          900: "#0A1628",
+          850: "#0D1B30",
+          800: "#101F38",
+          750: "#142640",
+          700: "#1A2E4D",
+          600: "#243B5C",
+          500: "#3A5170",
+        },
+
+        // Definitive Master Patch v1.0 (Part 3.2): Mint Green palette
+        mint: {
+          50: "#E8FFF7",
+          100: "#C4FFE9",
+          200: "#9BFAD5",
+          300: "#6FF0BE",
+          400: "#4BE5A8",
+          500: "#2BD696",
+          600: "#1DB47C",
+          700: "#169165",
+          800: "#0F6E4D",
+          900: "#094B34",
+        },
+
+        // Ink Navy x Mint Green semantic text & status tokens (Part 3.2)
+        tl: {
+          primary: "#E0F5EC",
+          accent: "#4BE5A8",
+          secondary: "#8DB8A8",
+          tertiary: "#6A9686",
+          disabled: "#3F5A50",
+          inverse: "#0A1628",
+        },
+        status: {
+          success: "#4BE5A8",
+          warning: "#F5B850",
+          error: "#F87171",
+          info: "#5BA9E8",
         },
       },
       boxShadow: {
@@ -110,6 +153,13 @@ const config: Config = {
         "2xs": ["11px", { lineHeight: "14px" }],
         xs: ["12px", { lineHeight: "16px" }],
         sm: ["13px", { lineHeight: "20px" }],
+        "workspace-title": ["24px", { lineHeight: "32px", letterSpacing: "-0.02em", fontWeight: "700" }],
+        "section-title": ["16px", { lineHeight: "24px", letterSpacing: "-0.01em", fontWeight: "600" }],
+        "research-body": ["14px", { lineHeight: "22px", fontWeight: "400" }],
+        "research-meta": ["12px", { lineHeight: "16px", fontWeight: "500" }],
+      },
+      maxWidth: {
+        terminal: "1360px",
       },
     },
   },

@@ -37,6 +37,39 @@
 
   /* Status */
   --status-danger: #F6465D;
+
+  /* ── Definitive Master Patch v1.0 (Part 3.2): Ink Navy x Mint Green Additive Tokens ── */
+  --ink-950: #060D17;
+  --ink-900: #0A1628;
+  --ink-850: #0D1B30;
+  --ink-800: #101F38;
+  --ink-750: #142640;
+  --ink-700: #1A2E4D;
+  --ink-600: #243B5C;
+  --ink-500: #3A5170;
+
+  --mint-50: #E8FFF7;
+  --mint-100: #C4FFE9;
+  --mint-200: #9BFAD5;
+  --mint-300: #6FF0BE;
+  --mint-400: #4BE5A8;
+  --mint-500: #2BD696;
+  --mint-600: #1DB47C;
+  --mint-700: #169165;
+  --mint-800: #0F6E4D;
+  --mint-900: #094B34;
+
+  --tl-text-primary: #E0F5EC;
+  --tl-text-accent: #4BE5A8;
+  --tl-text-secondary: #8DB8A8;
+  --tl-text-tertiary: #6A9686;
+  --tl-text-disabled: #3F5A50;
+  --tl-text-inverse: #0A1628;
+
+  --tl-status-success: #4BE5A8;
+  --tl-status-warning: #F5B850;
+  --tl-status-error: #F87171;
+  --tl-status-info: #5BA9E8;
 }
 
 @layer base {
@@ -93,6 +126,24 @@
   .chip,
   .chip-active {
     @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-brand;
+  }
+  .tl-focus-ring {
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-mint-400 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900;
+  }
+  .tl-card {
+    @apply bg-ink-850 border border-ink-700 rounded-xl shadow-none;
+  }
+  .tl-input {
+    @apply bg-ink-850 border border-ink-600 text-tl-primary placeholder:text-tl-tertiary focus:border-mint-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint-400 shadow-none;
+  }
+  .tl-btn-primary {
+    @apply bg-mint-400 text-ink-900 hover:bg-mint-300 font-semibold shadow-none tl-focus-ring;
+  }
+  .tl-btn-secondary {
+    @apply bg-ink-800 border border-ink-600 text-tl-primary hover:border-mint-500 hover:bg-ink-750 font-semibold shadow-none tl-focus-ring;
+  }
+  .tl-btn-ghost {
+    @apply bg-transparent text-tl-secondary hover:bg-ink-800 hover:text-tl-primary font-semibold shadow-none tl-focus-ring;
   }
 }
 

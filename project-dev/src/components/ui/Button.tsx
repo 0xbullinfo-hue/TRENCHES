@@ -1,24 +1,38 @@
 import React, { forwardRef } from 'react';
 import { cn } from './cn';
+import { INK_BUTTON_RECIPES } from '@/lib/theme/inkTokens';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
-export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ButtonSize = 'sm' | 'md' | 'lg' | 'hero';
+export type ButtonSurfaceTheme = 'legacy' | 'ink';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  theme?: ButtonSurfaceTheme;
   loading?: boolean;
 }
 
 export function getButtonClass({
   variant = 'primary',
   size = 'md',
+  theme = 'legacy',
   className,
 }: {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  theme?: ButtonSurfaceTheme;
   className?: string;
 } = {}): string {
+  if (theme === 'ink') {
+    return cn(
+      INK_BUTTON_RECIPES.base,
+      INK_BUTTON_RECIPES.sizes[size],
+      INK_BUTTON_RECIPES.variants[variant],
+      className
+    );
+  }
+
   const base =
     'inline-flex items-center justify-center font-semibold rounded-lg transition-colors duration-150 select-none disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
 
@@ -26,6 +40,7 @@ export function getButtonClass({
     sm: 'h-8 px-3 text-xs gap-1.5',
     md: 'h-10 px-4 text-xs gap-2',
     lg: 'h-12 px-6 text-sm gap-2.5',
+    hero: 'h-12 sm:h-14 px-6 sm:px-7 text-sm sm:text-base gap-2.5',
   };
 
   const variants: Record<ButtonVariant, string> = {
@@ -44,6 +59,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       className,
       variant = 'primary',
       size = 'md',
+      theme = 'legacy',
       loading = false,
       disabled,
       children,
@@ -58,7 +74,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={disabled || loading}
         aria-busy={loading ? true : undefined}
-        className={getButtonClass({ variant, size, className })}
+        className={getButtonClass({ variant, size, theme, className })}
         {...props}
       >
         {loading ? (

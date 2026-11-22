@@ -1,154 +1,145 @@
-# TRENCHLABS — Phase Zero Preflight Findings
+# TRENCHLABS — Phase 0 Audit & Baseline (`DEFINITIVE MASTER PATCH v1.0`)
 
 **Date:** 2026-11-22  
-**Scope:** Pre-implementation audit for TRENCHLABS Dashboard V2.0 Master Implementation Specification, Amendment 03, and Amendment 04 (`Implementation Closure Addendum`).  
-**Status:** Preflight complete; blocked on missing upstream specification documents (`Master Implementation Specification` and `Amendment 03`) before Phase 1–4 code changes begin.
+**Authoritative Spec:** [docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md](docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md) *(Reconstructed working copy — Parts 0–14; supersedes Master Spec V2.0, Amendment 03, and Amendment 04)*  
+**Application Root:** `c:\Users\1\repos\Trench_Lab\project-dev`  
+**Repository:** `0xbullinfo-hue/TRENCHES`  
+**Phase Status:** Phase 0 Complete — paused before Phase 1 pending review
 
 ---
 
-## 1. Repository Branch & Working Tree
+## 1. Branch, SHA, and Working-Tree Baseline
 
-- **Repository root:** `c:\Users\1\repos\Trench_Lab`
-- **Application root:** `c:\Users\1\repos\Trench_Lab\project-dev`
-- **Active branch:** `fix/hobby-deployment-cron-stakepoint` at commit `0713417` (`fix(audit): harden auth replay/bindings, unlock ledger reads, and polish terminal UI/UX`)
-- **Branch relation:** Ahead of `main` (`a8088a7`) and `origin/main` (`30b76df`); `0713417` is the latest commit across local and remote branches.
-- **Working tree:** Clean prior to creating `PRE_FLIGHT.md` and `DECISIONS.md`.
-- **Baseline checks (verified before any edits):**
-  - `npm run typecheck` (`tsc --noEmit`): **0 errors**
-  - `npm run lint` (`eslint src`): **0 errors / 0 warnings**
-  - `npm test`: **378 / 378 passing**
-
----
-
-## 2. Current Authentication & Wallet Verification Flow
-
-### Client Contexts
-- `src/context/WalletContext.tsx`:
-  - Wraps `@solana/wallet-adapter-react` (`PhantomWalletAdapter`, `SolflareWalletAdapter`, `TrustWalletAdapter`, Wallet Standard auto-detect) and local development demo presets (`disconnected | '0' | '1m' | 'admin' | 'live'`).
-  - Persists `trenchlabs_demo_preset_v1` and `trenchlabs_bound_evm_v2` in `localStorage`, and clears `trenchlabs_access_v1` in `sessionStorage` on connect/disconnect.
-  - Computes a client-side fallback `tier` via `tierFor(balance)` alongside `serverTier` and `isAdmin`.
-- `src/context/AuthContext.tsx`:
-  - Maintains `verificationState` (`DISCONNECTED | CONNECTED_UNVERIFIED | VERIFYING | VERIFIED | VERIFICATION_FAILED | INSUFFICIENT_MEMBERSHIP`), `needsSignature`, `alphas`, `adminAlphas`, `favorites`, `requestUnlockSignature`, and `signRequestHeaders`.
-  - **Cross-device / session hydration gap:** `getAccessHeaders(false)` relies on `sessionStorage.getItem('trenchlabs_access_v1')` (4-minute cache). If `sessionStorage` lacks that entry (e.g., new browser session or another device/tab where the `trench_session` cookie is still valid, or on page reload after 4 minutes), `AuthContext` does **not** first query `GET /api/auth/session`; instead it treats the wallet as `CONNECTED_UNVERIFIED` (`needsSignature = true`).
-  - **Verification failure handling gap:** In `requestUnlockSignature()`, wallet signature rejection sets `verificationState = 'CONNECTED_UNVERIFIED'` without setting the required inline rejection message (`"Verification cancelled. Sign the message to verify your wallet."`). Also, after `POST /api/auth/session` succeeds, `requestUnlockSignature()` calls `fetchAlphasFromBackend(true)`, which maps HTTP `403 ACCESS_DENIED_ZERO_BALANCE` to `verificationState = 'INSUFFICIENT_MEMBERSHIP'` rather than keeping a distinct server-confirmed `cryptoVerified: true` flag separate from `tier` entitlement.
-- `src/context/GenesisContext.tsx`:
-  - Combines `WalletContextValue` and `AuthContextValue` into `GenesisContext` (`useGenesisBalance()`).
-- `src/hooks/useWalletGuard.ts`:
-  - Calls `DELETE /api/auth/session` on a live `connected -> disconnected` wallet transition.
-- `src/lib/auth/sessionGate.ts`:
-  - `canFetchSessionEndpoints()` gates session-authenticated fetches on `connected && publicKeyBase58 && !needsSignature && (verificationState === 'VERIFIED' || verificationState === 'INSUFFICIENT_MEMBERSHIP') && (!demoEnabled || demoPreset === 'live')`.
-- `src/lib/campaigns/useCampaignSubmission.ts` & `src/components/campaigns/CampaignCard.tsx`:
-  - Independently query `GET /api/auth/session` per card and render inline `Authenticate` / `Retry Auth` buttons inside Raid cards instead of relying on centralized canonical auth + Overview verification.
-
-### Server Auth
-- `src/server/auth.ts`:
-  - Signs and verifies HMAC-SHA256 HTTP-only cookie `trench_session` (`SESSION_COOKIE_NAME`, `SESSION_MAX_AGE_SEC = 86400`, payload `${wallet}|${exp}`).
-  - `verifySessionToken(token)` currently returns `{ wallet: string } | null` and drops `exp` (no `expiresAt` exposed).
-  - `getAuthSession(req)` validates cookie first, then falls back to `verifyWalletAuth(req)` signed request headers (`x-wallet`, `x-timestamp`, `x-signature`), returning `{ wallet, tier }` (`'free' | 'member' | 'pro' | 'unknown'`). It does not return `cryptoVerified` or `expiresAt`, nor distinguish `'admin'` in `AuthSession.tier`.
+- **Feature branch:** `feat/alpha-research-ux`
+- **Local base branch & full SHA:** `fix/hobby-deployment-cron-stakepoint` @ `70fdcb3831367b201b46c8bebcdffa4b70ca54dd` (`70fdcb3`)
+- **Remote base branch SHA (`origin/fix/hobby-deployment-cron-stakepoint`):** `07134177103db3faf980db3b7102098f7d45933f` (`0713417`) — checked via `git ls-remote origin`.
+- **`origin/main` SHA:** `30b76df6a84349f9cf7fcf6bc5347189af6ca903` (local `main` at `a8088a7`); PR #4 `refs/pull/4/head` at `5ac0c69fc270cfa35eea28edfd8206cb38cc038f`.
+- **Preserved Amendment 04 commits on `feat/alpha-research-ux` (above `0713417`):**
+  1. `fe4a3e0` — Phase 1: Auth & Navigation Foundation
+  2. `857bc00` — Phase 2: Overview Simplification & Account Drawer
+  3. `e10b1f1` — Phase 3: Stake Single CTA, Tx Safety & Raids Guest Flow
+  4. `0d39118` — Phase 4: E2E & Full Regression Validation
+  5. `70fdcb3` — Post-review tab sync, Account Drawer SPA reload fix & unverified Admin gate fix
+- **Preserved pre-existing uncommitted artifacts (0 changes to `src/` or existing tests before Phase 0):**
+  - Modified tracked runtime files: `project-dev/data/campaign_submissions.json`, `project-dev/data/campaigns.json`
+  - Untracked runtime/test outputs: `project-dev/data/campaign_submissions.json` runtime dir (`data/campaign_side_effects/`, `data/submission_reservations/`, `data/submissions_by_challenge/`, `data/*.lock.gen`), `project-dev/test-results/`, `project-dev/tests/browser/screenshots/`
+- **New Phase 0 documentation artifact:** `project-dev/docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md`
 
 ---
 
-## 3. Existing Authenticated Status Endpoints
+## 2. Baseline Verification Results (Recorded at `70fdcb3` Prior to Phase 1)
 
-- **`GET /api/auth/session`** (`src/app/api/auth/session/route.ts`):
-  - Validates session via `getAuthSession(req)`.
-  - Returns `401 { authenticated: false }` if missing/invalid.
-  - Returns `200 { authenticated: true, wallet: session.wallet, tier: entitlement.tier, entitlement }` via `resolveWalletEntitlement(session.wallet)`.
-  - **`POST /api/auth/session`**: Validates ed25519 signature over `TrenchLabs Access|POST|/api/auth/session|${ts}` with 5-minute drift and single-use replay protection (`kvLock` in production / `seenSessionSigs` map in dev), sets `trench_session` cookie, returns `{ ok: true, wallet, tier, entitlement }`.
-  - **`DELETE /api/auth/session`**: Clears `trench_session` cookie.
-  - **Gaps against Amendment 04 §4:** Neither `GET` nor `POST /api/auth/session` returns explicit `cryptoVerified`, `expiresAt`, or a canonical client tier (`"guest" | "member" | "pro" | "admin"` — currently `resolveWalletEntitlement` returns `tier: 'pro'` with `isAdmin: true` for the admin wallet, and `tier: 'free'`/`'unknown'` for non-holding/oracle-outage cases).
-- **`GET /api/verification/status`** (`src/app/api/verification/status/route.ts`):
-  - Session-authenticated Telegram & entitlement status endpoint returning `{ ok, entitlement, telegram, actions, wallet, tier, can_connect, target_tier }`.
+| Script | Command / Scope | Observed Result | Notes |
+|---|---|---|---|
+| `npm run lint` | `eslint src` | PASS (0 errors, 0 warnings) | Verified post-`70fdcb3` |
+| `npm run typecheck` | `tsc --noEmit` | PASS (0 errors) | Verified post-`70fdcb3` |
+| `npm test` | `node --import tsx --test tests/unit/*.test.mjs tests/auth.test.mjs tests/ratelimit.test.mjs tests/telegram.test.mjs tests/tiers_and_verification.test.mjs tests/wallet.test.mjs` | PASS (400 passed, 0 failed, 0 skipped) | Verified post-`70fdcb3` |
+| `npm run test:integration` | `--test-concurrency=1 tests/integration/*.test.mjs` | PASS (131 passed, 0 failed, 0 skipped) | Real Redis & security suites |
+| `npm run test:e2e` | `tests/acceptance_criteria.test.mjs tests/stakepoint.test.mjs` vs `127.0.0.1:3000` | PASS (20 passed, 0 failed, 0 skipped) | Dev server `http://localhost:3000` |
+| `npm run test:browser` | `playwright test` (`PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000`) | PASS (23 passed, 0 failed, 0 skipped) | **Note:** `playwright.config.ts` defaults `baseURL` to `http://127.0.0.1:3008` when `PLAYWRIGHT_BASE_URL` is unset |
+| `npm run build` | `next build --webpack` | PASS (exit 0) | Clean static + dynamic App Router build |
+| Accessibility (`@axe-core/playwright`) | Part 11.4 requirement | MISSING | `@axe-core/playwright` not installed in `package.json` devDependencies yet |
 
----
-
-## 4. Dashboard Contexts & Navigation Guards
-
-- **Providers:** `src/app/providers.tsx` mounts `ConnectionProvider` -> `WalletProvider` -> `WalletModalProvider` -> `WalletGuardBootstrap` -> `GenesisProvider`.
-- **Navigation Context:** `src/components/dashboard/DashboardNavigationContext.tsx` (mounted in `src/app/(terminal)/dashboard/layout.tsx`) manages `activeWorkspace`:
-  - Currently supports `'OVERVIEW' | 'ALPHA' | 'MAX_ALPHA' | 'SOCIAL' | 'STAKE' | 'ADMIN'` (legacy `?tab=WATCHLIST` maps to `OVERVIEW`).
-  - Syncs `?tab=` query param and `/dashboard/stake` pathname.
-  - Does **not** yet reflect Amendment 04 destination keys (`ALPHA_FEED`, `RAIDS`, `SUBMIT_ALPHA`, `STAKE`).
-- **Sidebar & Header:**
-  - `src/components/dashboard/DashboardSidebar.tsx`: renders `Overview`, `Alpha Calls`, `Max Alpha`, `Raid`, `Stake`, and `Admin` (admin only).
-  - `src/components/TerminalHeader.tsx`: has search trigger (`Cmd/Ctrl+K`), `Dashboard` link, `Community`, and wallet connect/switch/disconnect buttons. No top header avatar or Account Drawer exists yet.
-- **Current Guards & Decentralized Verification Prompts:**
-  - `src/components/dashboard/IncubatorHub.tsx`:
-    - When `!connected`, immediately short-circuits and renders `<LockedTerminal />` across the entire dashboard (preventing guest access to Overview, Raids, and disconnected Stake).
-    - Renders a verification banner outside Overview (`currentTab !== 'OVERVIEW'`) when `needsSignature` or `CONNECTED_UNVERIFIED` / `VERIFICATION_FAILED`.
-    - Inside `STAKE`, renders a `Verify Wallet to Load & Confirm Stakes` banner (`VERIFY WALLET` button) instead of intercepting and redirecting unverified users to Overview before Stake mounts.
-  - `src/components/dashboard/MembershipRestrictionScreen.tsx`: renders a `VERIFY WALLET OWNERSHIP` button inside `ALPHA` / `MAX_ALPHA` when `needsVerification` is true.
-  - `src/components/campaigns/CampaignCard.tsx`: renders inline `Authenticate` / `Retry Auth` buttons when `!isServerSessionAuthenticated`.
-  - `src/app/(terminal)/dashboard/stake/page.tsx`: SSR page reads `trench_session` cookie and redirects to `/dashboard?tab=STAKE` if absent/invalid, otherwise mounts `<StakeClientView>` directly (note: does not verify client wallet match if switched or unverified in client context).
+**Baseline screenshots captured:**
+- `phase0-baseline-desktop.png` (1440×900 `/dashboard` Guest)
+- `phase0-baseline-mobile.png` (375×812 `/dashboard` Guest)
+- `phase0-baseline-landing.png` (1440×900 `/`)
+- User-uploaded preview screenshot inspected: `media_1795363544656_3ec30f2e.png`
 
 ---
 
-## 5. StakePoint & Telegram State Sources
+## 3. Sidebar Responsiveness & Navigation Root-Cause Audit
 
-### StakePoint
-- **Config:** `src/lib/stakepoint/config.ts` (`resolveStakePointConfig`) checks `NEXT_PUBLIC_STAKEPOINT_PROGRAM_ID` (or `STAKEPOINT_PROGRAM_ID`) and `NEXT_PUBLIC_STAKEPOINT_POOL_ID`. In current `.env.local`, both are unset (`status: 'BLOCKED'`).
-- **Server Verification & Entitlements:**
-  - `src/server/stakepoint.ts` (`verifyAndRecordStakePointPosition`) verifies Solana transaction signatures against RPC, program ID, pool ID, vault linkage, `$H42` mint, USD value (`$250`), 90-day lock, and replay protection.
-  - `src/server/entitlements.ts` (`resolveWalletEntitlement`, `resolveUserEntitlement`) evaluates on-chain `$H42` balance (`$20` -> `member`), active StakePoint stakes (`$250` & 90d -> `pro`), `ADMIN_WALLET`, and fails closed to `'unknown'` on oracle/RPC outage.
-  - `src/app/api/stake/status/route.ts` (`GET`) and `src/app/api/stake/confirm/route.ts` (`POST`) enforce `getAuthSession(req)`.
-- **Current Stake UI:**
-  - `src/components/stake/StakeClientView.tsx` + `src/components/stake/StakeForm.tsx` + `src/components/stake/DashboardStakingCard.tsx`:
-  - `StakeForm.tsx` uses a USD input (`#usd-amount`), external link to `stakepoint.app`, and a manual `tx_signature` verification form (`Verify Stake` -> `POST /api/stake/confirm`). There is no single `[LOCK TOKENS]` transaction action yet.
+Inspected across `DashboardSidebar.tsx`, `DashboardNavigationContext.tsx`, `IncubatorHub.tsx`, `TerminalHeader.tsx`, `AccountDrawer.tsx`, and live Chromium Playwright probes against `http://127.0.0.1:3000/dashboard` (Desktop Expanded, Desktop Collapsed, Admin Preset, Back/Forward, Reload, Mobile `375×812`).
 
-### Telegram
-- **Server Persistence:** `src/server/db.ts` (`telegram_members`, `verification_sessions`, `telegram_link_codes`), `src/server/telegram.ts`.
-- **API Endpoints:** `/api/verification/status` (`GET`), `/api/verification/session` (`POST`), `/api/verification/notifications` (`POST`), `/api/telegram/link` (`GET`/`POST`/`DELETE`), `/api/telegram/webhook` (`POST`).
-- **Client UI:** `src/components/telegram/TelegramVerificationCard.tsx`, `src/components/telegram/TelegramStatusBanner.tsx`, `src/components/telegram/TelegramConnectButton.tsx`, `src/components/dashboard/TelegramAlerts.tsx`.
-- **Note:** Currently `TelegramVerificationCard` lives inside `DashboardOverview` (`overview-connected-services`), whereas Amendment 04 §7.4 relocates Telegram settings into the `Notifications` tab of the Account Drawer.
+### Observed Root Causes
 
----
+1. **Wrong Workspace Taxonomy & Split Top-Level Items (`DashboardSidebar.tsx:38-53`, `DashboardNavigationContext.tsx:27-55`, `IncubatorHub.tsx:63-94`):**
+   - Sidebar defines 6 default entries (`Overview`, `Alpha Calls`, `Max Alpha`, `Raid`, `Stake`, `Submit Alpha`) plus `Admin` instead of Part 4.1's 6 canonical items (`Overview`, `Alpha Feed`, `Submit Alpha`, `Raids`, `Stake`, `Review Queue` [Admin only]).
+   - `Max Alpha` is a standalone sidebar tab instead of an inner tab inside `Alpha Feed`, and `Review Queue` does not exist yet (standalone `Admin` sits in its place with call count instead of `SUBMITTED`-only badge).
+   - Canonical URLs emit legacy `?tab=ALPHA`, `?tab=MAX_ALPHA`, `?tab=SOCIAL`, `?tab=ADMIN` instead of `?tab=ALPHA_FEED&feed=ALPHA`, `?tab=ALPHA_FEED&feed=MAX_ALPHA`, `?tab=RAIDS`, `?tab=REVIEW_QUEUE`.
 
-## 6. Legacy & Current Browser Storage Keys
+2. **Unauthorized Menu Items Shown With Lock Icons Instead of Hidden (`DashboardSidebar.tsx:79-102, 183-189`, `IncubatorHub.tsx:821-843`, user screenshot `media_1795363544656_3ec30f2e.png`):**
+   - Guest/Free/Member users see `Alpha Calls 🔒`, `Max Alpha PRO 🔒`, and `Submit Alpha 🔒` in the sidebar. Clicking them renders `MembershipRestrictionScreen`, creating confusing dead-ends instead of hiding unauthorized entries per Part 1 Rule 4 & Part 4.1.
+   - Connected-but-unverified users clicking `Stake` or entitled gated sidebar items are immediately bounced back to `?tab=OVERVIEW` (`IncubatorHub.tsx:249-280`), making clicks appear ignored when verification UI on Overview isn't noticed.
 
-- **Legacy Verification Keys (Amendment 04 §11):**
-  - `trenches_verified*` and `trenches_verify_dismissed*` have **0 references** in `src/`. Bootstrap cleanup must still remove any `localStorage` keys starting with `trenches_verified` or `trenches_verify_dismissed` without touching unrelated keys.
-- **Active Storage Keys in `src/`:**
-  - `sessionStorage`:
-    - `trenchlabs_access_v1` (`src/context/AuthContext.tsx`, `src/context/WalletContext.tsx`)
-    - `trench_tg_banner_dismissed[:wallet]` (`src/components/telegram/TelegramStatusBanner.tsx`)
-  - `localStorage`:
-    - `trenchlabs_wallet` (`src/app/providers.tsx`)
-    - `trenchlabs_demo_preset_v1`, `trenchlabs_bound_evm_v2` (`src/context/WalletContext.tsx`)
-    - `trenchlabs_favorites_v1[:addr]`, `trenchlabs_watchlist_v4[:addr]`, `trenchlabs_favorites_server_migrated_v1[:addr]` (`src/context/AuthContext.tsx`)
-    - `trenchlabs_onboarding_dismissed_v1[:wallet]` (`src/components/dashboard/OnboardingChecklist.tsx`)
-    - `trenchlabs_social_initiation_v1` (`src/components/campaigns/SocialInitiationCard.tsx`, `src/components/campaigns/CampaignSection.tsx`)
-    - `trenchlabs_tg_linked_v1[:wallet]` (`src/components/dashboard/TelegramAlerts.tsx`)
-    - `trench_dashboard_sidebar_collapsed` (`src/components/dashboard/DashboardSidebar.tsx`)
+3. **Hydration Flash & Two Competing Navigation Sources (`DashboardNavigationContext.tsx:75-106`, `IncubatorHub.tsx:142-206`):**
+   - `DashboardNavigationProvider` initializes `useState<DashboardWorkspace>('OVERVIEW')` and syncs URL inside a deferred `useEffect(() => { queueMicrotask(syncFromUrl); ... })`. Live Playwright check on reload at `/dashboard?tab=ALPHA` measured `afterReloadActive: "tab-overview"` before asynchronously flipping to `"tab-alpha"` (~300–500 ms later).
+   - `IncubatorHub.tsx` also maintains duplicate `fallbackTab` and `readTabFromUrl` logic alongside `DashboardNavigationContext`. Back/forward works via `popstate`, but `ALPHA` vs `MAX_ALPHA` feed state is not unified under `ALPHA_FEED&feed=...`.
+
+4. **Fixed `NEXTJS-PORTAL` Overlay Intercepts Desktop `Collapse` Button (`DashboardSidebar.tsx:327-340`, `phase0-baseline-desktop.png`, live `elementFromPoint` check):**
+   - Live browser hit-testing on `[data-testid="sidebar-collapse-toggle"]` (`x=12, y=849, w=223, h=40`) returned `{ intercepted: true, hitTag: "NEXTJS-PORTAL" }` — the fixed Next.js DevTools `(N)` badge at bottom-left covers the left chevron area of `Collapse` (also visibly overlapping `< Collapse` in `media_1795363544656_3ec30f2e.png`). Giving footer/collapse controls bottom clearance in dev or repositioning avoids pointer interception on collapsed/expanded desktop views.
+
+5. **Sticky Collapsed Sidebar Scroll Drift (`DashboardSidebar.tsx:285`, `DashboardNavigationContext.tsx:118`):**
+   - Calling `window.scrollTo({ top: 0, behavior: 'smooth' })` inside `selectWorkspace` while `<aside>` sits sticky (`md:sticky md:top-20 md:h-[calc(100vh-5rem)]`) caused `tab-alpha` bounding rect `y: -174` during rapid collapsed-sidebar Playwright navigation.
+
+6. **Mobile Drawer Lacks Dialog Semantics & Focus Trap (`DashboardSidebar.tsx:274-303`, live `375×812` probe):**
+   - Opening the mobile sidebar drawer (`#dashboard-sidebar`) sets `body.style.overflow = 'hidden'`, closes cleanly on item click and `Escape`, and returns focus to `mobile-nav-trigger` *when the trigger had focus*. However:
+     - `<aside id="dashboard-sidebar">` has `drawerRole: null` (missing `role="dialog"` / `aria-modal="true"` on mobile).
+     - `focusInsideDrawerAfterTabs` was `false` (12 `Tab` presses escaped the mobile drawer into background page elements; no focus trap or initial focus into the drawer on open).
 
 ---
 
-## 7. Existing Tests Covering Affected Features
+## 4. Design System & Screenshot Conflict Analysis (`Part 3` & `Part 7` vs Current Code)
 
-- **Auth, Session & Entitlements:**
-  - `tests/auth.test.mjs`, `tests/tiers_and_verification.test.mjs`, `tests/wallet.test.mjs`
-  - `tests/unit/auth.test.mjs`, `tests/unit/entitlements.test.mjs`, `tests/unit/stake_form_and_auth_fixes.test.mjs`
-  - `tests/integration/security_api_integration.test.mjs`
-- **Dashboard Navigation, Overview & Relocated Panels:**
-  - `tests/unit/dashboard_redesign.test.mjs` (explicitly asserts `DashboardOverview` welcome/tiles/shortcuts/secondary tools and `DashboardSidebar` 5 workspaces + Admin)
-  - `tests/unit/dashboard_workflows_e2e.test.mjs`
-  - `tests/unit/unified_favorites_and_overview.test.mjs` (explicitly asserts `DashboardOverview` alerts, `MyPinnedPosts`, `UserCallHistoryPanel`, secondary tools)
-  - `tests/unit/onboarding_checklist.test.mjs`, `tests/unit/pro_progress_bar.test.mjs`, `tests/unit/weekly_digest.test.mjs`
-  - `tests/unit/navigation_and_interactions.test.mjs`, `tests/unit/admin_and_filter_isolation.test.mjs`, `tests/unit/dashboard_tabs_and_classification.test.mjs`
-  - `tests/unit/launch_lock.test.mjs`, `tests/unit/soft-launch-cta.test.mjs`, `tests/unit/v16_launch_readiness.test.mjs` (check `LockedTerminal.tsx`, `DashboardOverview.tsx`, `StakeForm.tsx`, `StakeClientView.tsx`)
-- **StakePoint & Telegram:**
-  - `tests/stakepoint.test.mjs`, `tests/unit/stakepoint_adapter.test.mjs`, `tests/unit/stake_status_timeline.test.mjs`
-  - `tests/telegram.test.mjs`, `tests/unit/telegram_verification_card.test.mjs`, `tests/unit/uiux_playbook_modules.test.mjs`, `tests/integration/telegram_end_to_end_flow.test.mjs`
-- **Raids & Browser E2E:**
-  - `tests/unit/social_raid_submission_ux.test.mjs`, `tests/unit/campaigns_and_rewards.test.mjs`, `tests/unit/campaign_card_component.test.mjs`
-  - `tests/browser/dashboard-responsive.spec.ts`, `tests/browser/social-posts-e2e.spec.ts`
+Inspected `src/app/globals.css`, `tailwind.config.ts`, `src/lib/theme/roles.ts`, `src/components/ui/Button.tsx`, `src/components/HeroTerminal.tsx`, `src/app/(public)/page.tsx`, `phase0-baseline-landing.png`, `phase0-baseline-desktop.png`, and `media_1795363544656_3ec30f2e.png`.
+
+| Area | Current Implementation | Definitive Master Patch v1.0 (`Part 3` & `Part 7`) |
+|---|---|---|
+| **Palette surfaces** | Charcoal `#0A0E13`, `#11161D`, `#161C24`, `#1C232D` (`globals.css`, `tailwind.config.ts`) | Ink Navy `950..500`: `#060D17`, `#0A1628`, `#0D1B30`, `#101F38`, `#142640`, `#1A2E4D`, `#243B5C`, `#3A5170` |
+| **Brand / Accent** | Bright emerald `#34D399` / `#6EE7B7` + category purple (`#A78BFA`) + raid orange (`#FB923C`) | Restrained Mint `50..900` (`#4BE5A8` / `#2BD696` / `#1DB47C` / `#169165`); single dominant mint per view |
+| **Text tokens** | `#F8FAFC`, `#9AA3B2`, `#64748B` | Primary `#E0F5EC`, accent `#4BE5A8`, secondary `#8DB8A8`, tertiary `#6A9686`, disabled `#3F5A50`, inverse `#0A1628` |
+| **Header CTAs** | `TerminalHeader`: solid bright-green `COMMUNITY` + solid bright-green `CONNECT` side by side | Compact header; ghost/low-emphasis header `CONNECT` button; no competing bright-green CTAs |
+| **Landing Hero** | `"A research platform for on-chain communities"`, bright-green glowing beaker cat, 2 solid emerald CTAs visible at fold (`JOIN COMMUNITY` + `JOIN THE SOFT LAUNCH`), plus 4 trust metric tiles | `"Curated alpha. Researched, not shilled."`, Ink Navy surface, mascot in locked palette without neon glow/gradients, max **1** hero mint CTA, exact 9-section order + policy trust strip (`100% desk reviewed`, `0 paid listings`, `100% traceable provenance`) + mandatory risk disclaimer |
+| **Locked Sidebar Items** | Purple `PRO` pills + Lock icons (`#A78BFA`), orange Raid counters (`#FB923C`) | Hide unauthorized entries completely; neutral Ink sidebar with Mint accent only on active item / key action |
 
 ---
 
-## 8. Blocking Preflight Findings (Missing Upstream Specifications)
+## 5. Part 10.4 Complete File Inventory & Migration Map
 
-Amendment 04 states that it supplements **TRENCHLABS Dashboard V2.0 Master Implementation Specification** and **Amendment 03**, and requires preserving *"the agreed architecture, navigation, membership rules, centralised verification design, Overview simplification, Account Drawer relocation or Stake simplification."* Neither the Master Implementation Specification nor Amendment 03 is present in the repository or user workspace. Under `AGENTS.md` (zero assumptions / zero invented contracts), the following Amendment 03 / Master Spec details must be supplied before Phases 1–4 begin:
+| Expected Path (`Part 10`) | Actual Path in Repo | State | Current Responsibility | Proposed Action (`Phase`) | Risk / Preservation Notes |
+|---|---|---|---|---|---|
+| `src/components/dashboard/DashboardSidebar.tsx` | `src/components/dashboard/DashboardSidebar.tsx` | `EXISTS` | 6+1 sidebar items, lock badges, collapse toggle, mobile slide-out drawer | Refactor to 6 canonical workspaces, role-based hiding, `SUBMITTED` Review Queue badge, dialog/focus-trap (`Phase 2`) | Preserve collapsed mode & mobile scroll lock; prevent footer overlap |
+| `src/components/dashboard/DashboardNavigationContext.tsx` | `src/components/dashboard/DashboardNavigationContext.tsx` | `EXISTS` | `?tab=` workspace state + `SearchParamsTabSync` | Add `Workspace`, `AlphaFeedTab`, `normalizeLegacyWorkspace`, canonical `?tab=ALPHA_FEED&feed=...` + synchronous URL init (`Phase 2`) | Eliminate dual state in `IncubatorHub`; keep back/forward/refresh sync |
+| `src/components/dashboard/DashboardOverview.tsx` | `src/components/dashboard/DashboardOverview.tsx` | `EXISTS` | Overview Blocks 0–4 via `overviewModel.ts` | Align membership strip copy/dynamic values, greeting cleanliness, Latest Alpha unentitled fallback copy, event-ID notice dismissal (`Phase 3`) | Preserve existing Block 0 verification error/dismissal flow |
+| `src/components/dashboard/IncubatorHub.tsx` | `src/components/dashboard/IncubatorHub.tsx` | `EXISTS` | Orchestrates all tabs, Alpha feeds, Stake status, Raids, Admin mount | Split Alpha Feed (`ALPHA` / `MAX_ALPHA` inner tabs), mount `SubmitAlphaWorkspace` & `ReviewQueueWorkspace`, remove `fallbackTab` (`Phases 2–8`) | Preserve Stake fetch, call filters isolation, and modal/drawer state |
+| `src/components/dashboard/AlphaCallCard.tsx` | `src/components/dashboard/AlphaCallCard.tsx` | `EXISTS` | Multi-chain Alpha call card with Copy CA, Watchlist, outcome badges | Align to concise research card recipe + Ink/Mint styling + `TrenchLabs Research` default attribution (`Phase 5`) | Respect `SOURCE_CONTRIBUTOR_ATTRIBUTION_ENABLED`; no fake metrics |
+| `src/components/dashboard/AlphaInspectorModal.tsx` | `src/components/dashboard/AlphaInspectorModal.tsx` | `EXISTS` | Modal call inspector with CA, TP/SL, market data, admin quick edits | Refactor / supersede user-facing inspect flow with responsive `AlphaResearchDrawer` (`Thesis`, `Token`, `Meta`, lazy chart) (`Phase 5`) | Keep admin editor edit hooks & per-token `marketDataSource` intact |
+| `src/components/dashboard/WorkspaceFilterBar.tsx` | `src/components/dashboard/WorkspaceFilterBar.tsx` | `EXISTS` | Search, chain pills, status filters, sort, grid/table mode | Refactor into compact `Search \| Chain \| Sort \| Filters` toolbar (`Newest`, `Ticker A–Z`, `Status`, `Market cap`) per `AlphaFeedTab` (`Phase 5`) | Keep Alpha & Max Alpha filters strictly isolated |
+| Actual dashboard header | `src/components/TerminalHeader.tsx` | `RENAMED` | Sticky bar with Search, Dashboard, Community, Ghost/Outline Wallet, Avatar trigger | Style `CONNECT` as restrained ghost action + Ink Navy × Mint tokens (`Phases 1–3`) | Preserve `account-drawer-trigger`, `header-wallet-control`, CommandPalette trigger |
+| Actual public header | `src/components/PublicHeader.tsx` | `EXISTS` | Landing + Ledger sticky nav, section spy, mobile menu | Align to Ink/Mint compact 64px nav without competing emerald CTA (`Phases 1, 7`) | Preserve `/ledger` & responsive navigation |
+| `src/components/stake/StakeClientView.tsx` | `src/components/stake/StakeClientView.tsx` | `EXISTS` | Verified Stake form wrapper, current stake & timeline | Refine Ink/Mint surface hierarchy & remove duplicate/decorative staking panels (`Phase 4`) | Preserve `StakeRouteGuard`, lock/unlock/cooldown & entitlement refresh |
+| `src/components/stake/DashboardStakingCard.tsx` | `src/components/stake/DashboardStakingCard.tsx` | `EXISTS` | StakePoint pool summary & tier comparison card | Remove duplicate/decorative APY/TVL clutter in Stake per Part 5.4 while preserving verified StakePoint integration (`Phase 4`) | Verify `stakepoint.test.mjs` compatibility carefully |
+| `src/components/campaigns/CampaignSection.tsx` | `src/components/campaigns/CampaignSection.tsx` | `EXISTS` | Raid campaign feed, initiation card, filter & proof submission | Align filters to `ALL \| AVAILABLE \| COMPLETED`, add `PENDING REVIEW` vs `APPROVED`, Ink/Mint polish (`Phase 10`) | Preserve challenge, proof, anti-replay, reward & guest `returnTo` flows |
+| `src/components/admin/AdminWorkspace.tsx` | `src/components/admin/AdminWorkspace.tsx` | `EXISTS` | Admin Call Editor, Content lifecycle (`PUBLISHED/DRAFT/ARCHIVED`), `AdminCampaignManager` | Embed existing Call Editor & Campaigns inside `ReviewQueueWorkspace` (`CONTENT`, `CAMPAIGNS`) + add prefill from `SHORTLISTED` submission (`Phases 8–9`) | Never publish outside Call Editor; preserve `getAdminHeaders` |
+| `src/contexts/AuthContext.tsx` | `src/context/AuthContext.tsx` | `RENAMED` | Server session bootstrap, `requestUnlockSignature`, alphas/favorites | Consolidate with `AuthSession` fields (`telegramConnected`, `onboardingComplete`, `tierExpiresAt`) (`Phase 2`) | Directory is `src/context/` (singular), keep exports & consumers unbroken |
+| `src/contexts/GenesisContext.tsx` | `src/context/GenesisContext.tsx` | `RENAMED` | Combined `WalletContext` + `AuthContext` facade (`useGenesisBalance`) | Surface canonical `AuthSession` fields across workspaces (`Phase 2`) | Preserve `useGenesisBalance()` hook API for existing tests |
+| `src/contexts/WalletContext.tsx` | `src/context/WalletContext.tsx` | `RENAMED` | Solana wallet adapters, demo presets, EVM binding | Ensure clean disconnect/switch cache invalidation alongside `AuthContext` (`Phase 2`) | Never promote `isAdmin`/`PRO` without server `cryptoVerified` |
+| `src/lib/types.ts` | `src/lib/types.ts` | `EXISTS` | Core `AlphaItem`, `Campaign`, `Chain`, `CampaignSubmission` types | Add canonical `AuthSession` alongside `AlphaSubmission` / event types (`Phase 2, 6`) | Preserve all existing `AlphaItem` & `Campaign` fields |
+| `src/server/db.ts` | `src/server/db.ts` | `EXISTS` | Main KV + file DB (`stakes`, `telegram_members`, `ledger_entries`, locking/fencing) | Safely extend schema/migrations & locking helpers for `alpha_submissions` + idempotency records (`Phase 6`) | Preserve `ALLOW_FILE_PERSISTENCE` & Upstash KV locking semantics |
+| `src/server/alphas-data.ts` | `src/server/alphas-data.ts` | `EXISTS` | Alpha calls registry (`withRegistryLock`, lifecycle, destinations) | Extend with `sourceSubmissionId` + append-only lifecycle events + atomic publish uniqueness guard (`Phases 5, 6, 9`) | Preserve `PUBLISHED`/`DRAFT`/`ARCHIVED` & multi-destination logic |
+| `src/app/api/alphas/route.ts` | `src/app/api/alphas/route.ts` | `EXISTS` | Alpha GET/POST/PATCH/DELETE, Telegram fan-out, market hydration | Extend `POST` (and publish path) to persist `sourceSubmissionId` & atomically transition submission -> `PUBLISHED` (`Phase 9`) | Guard against partial publish failure & duplicate publication |
+| `src/app/globals.css` | `src/app/globals.css` | `EXISTS` | Current root palette vars, dark scrollbars, wallet-adapter CSS | Add Ink Navy × Mint Green CSS vars alongside existing vars (`Phase 1`), restyle wallet-adapter modal in Phase 1/11 | Do not drop legacy vars until Phase 11 audit |
+| `tailwind.config.ts` | `tailwind.config.ts` | `EXISTS` | Current `canvas`/`surface`/`brand`/`alpha`/`raid` Tailwind tokens | Extend `colors` with `ink-*` (`950..500`), `mint-*` (`50..900`), semantic Ink text/status aliases (`Phase 1`) | Keep existing classes compiling until all screens migrate |
+| `src/lib/chains.ts` | — | `MISSING` | Chain validation currently split (`src/lib/ledger/format.ts` & `src/lib/config.ts`) | Create `SUPPORTED_CHAINS` + canonical validator delegating to `validateContractAddress` (`Phase 6`) | Prevent divergent chain/address rules |
+| `src/lib/verification-gate.ts` | `src/lib/auth/verificationRouting.ts` (+ `returnNavigation.ts`) | `RENAMED` | Approved wallet-scoped `returnTo` storage, dismissal clearing, redirect helper | Add/alias canonical `src/lib/verification-gate.ts` supporting Part 4.2/4.6 canonical workspaces (`Phase 2`) | Preserve strict destination allowlist & 1-use consumption |
+| `src/lib/alpha-submissions.ts` | — | `MISSING` | Submission domain validation & types do not exist yet | Create types, ticker/URL/note validators, canonical key helper (`Phase 6`) | Reject `javascript:`, `data:`, non-HTTPS websites, unsafe redirects |
+| Server submission service | — | `MISSING` | User Alpha submission service does not exist yet | Create `src/server/alpha-submissions.ts` using `db.ts` locking/KV primitives (`Phase 6`) | Enforce 30d cooldown, atomic dedup, 24h idempotency, reconciliation |
+| Submission API routes | — | `MISSING` | No `/api/alpha-submissions` endpoints exist yet | Create `/api/alpha-submissions` (`GET`/`POST`), `/[id]/respond`, `/lookup`, `/api/admin/alpha-submissions` (`GET`), `/[id]` (`PATCH`) (`Phase 6`) | Rate limits (`429 + Retry-After`), signed admin auth, 8KB payload cap |
+| `src/components/account/AccountDrawer.tsx` | `src/components/account/AccountDrawer.tsx` | `EXISTS` | 5-tab Account Drawer + `AccountDrawerContext.tsx` | Align focus trap/ARIA/Ink-Mint styling & contextual pending notice routing (`Phase 3`) | Keep `CONTENT`, `HISTORY`, `NOTIFICATIONS`, `WALLET`, `GETTING STARTED` intact |
+| `src/components/dashboard/AlphaResearchDrawer.tsx` | — | `MISSING` (currently `AlphaInspectorModal.tsx`) | No dedicated right/mobile research drawer exists yet | Create responsive `AlphaResearchDrawer` (`Thesis`, `Token`, `Meta`, lazy chart) (`Phase 5`) | Admin editor can retain `AlphaInspectorModal` or share safely |
+| `src/components/dashboard/SubmitAlphaWorkspace.tsx` | — | `MISSING` (placeholder in `IncubatorHub.tsx:1286`) | Only 3-line static placeholder text for PRO users | Build full PRO form (`SUBMIT FOR REVIEW`) + read-only contract lookup preview (`Phase 7`) | Graceful lookup fallback; never expose private/other-user data |
+| `src/components/dashboard/SubmissionStatus.tsx` | — | `MISSING` | Private submission tracker does not exist yet | Build own-submission list, timeline, and `MORE_INFO_REQUIRED` reply control (`Phase 7`) | Strict user-scoped view only |
+| `src/components/admin/ReviewQueueWorkspace.tsx` | — | `MISSING` (currently `AdminWorkspace.tsx`) | Only Content/Editor/Campaigns tabs exist | Create Admin Review Queue (`SUBMISSIONS`, `CONTENT`, `CAMPAIGNS`), filters/counts, detail view, Prepare Publication hand-off (`Phases 8–9`) | Never publish directly from queue without Call Editor |
+| `scripts/seed-submissions.ts` | — | `MISSING` | No submission fixture script exists | Add deterministic local/test-only fixture script (`Phase 6`) | Never auto-run in production |
 
-1. **Navigation architecture & `SUBMIT_ALPHA` workspace:** Exact sidebar items, labels, `?tab=` backward compatibility (`ALPHA_FEED` vs `ALPHA`/`MAX_ALPHA`, `RAIDS` vs `SOCIAL`, `SUBMIT_ALPHA`), and the full specification (form fields, backend endpoint/storage schema, Admin review workflow, and notification trigger) for PRO `SUBMIT_ALPHA`.
-2. **Overview simplification details (Amendment 03):** Guest experience (replacing `<LockedTerminal />` wall), Block 0 verification banner copy/button label, Block 2 (`Latest Alpha teaser`) layout/masking/CTA, Block 3 (`Raids Available teaser`) layout/CTA, and Block 4 (`optional contextual notice`) trigger conditions and wording.
-3. **Account Drawer details (Amendment 03):** Top header avatar component (guest vs connected states), drawer trigger/layout, `Getting Started` onboarding checklist steps and completion persistence, and exact source(s) of `"actionable submission-status notification"` that default-open `HISTORY`.
-4. **Stake `[LOCK TOKENS]` transaction flow:** Whether `[LOCK TOKENS]` executes an on-chain StakePoint instruction (and if so, the StakePoint program/pool/instruction IDL contract) or triggers the existing StakePoint confirmation flow (noting `.env.local` currently has `NEXT_PUBLIC_STAKEPOINT_PROGRAM_ID` and `NEXT_PUBLIC_STAKEPOINT_POOL_ID` empty, keeping StakePoint `BLOCKED` per `AGENTS.md`).
+---
+
+## 6. High-Level Part 14 Gap Summary
+
+- **Design System (Part 3 & Part 7):** Current styling uses `#0A0E13` + `#34D399` emerald + neon glow hero mascot + 7 landing sections + wrong hero headline + dual emerald CTAs. Target requires Ink Navy × Mint Green tokens, restrained Mint contrast, 9-section public landing page with `"Curated alpha. Researched, not shilled."`, and risk disclaimer on all public surfaces.
+- **Navigation & Access Matrix (Part 4):** Currently has `Max Alpha` & `Admin` as top-level sidebar items, shows locked items (`Lock` icons) to unauthorized users, leaks non-canonical `?tab=ALPHA`/`MAX_ALPHA`/`SOCIAL`/`ADMIN` URLs, suffers hydration flash to Overview on direct reload, lacks mobile focus trap/dialog role, and has bottom-left `NEXTJS-PORTAL` covering `Collapse` in dev mode.
+- **Alpha Feed & Drawer (Part 5.2):** Currently uses `AlphaInspectorModal` modal instead of responsive `AlphaResearchDrawer` (`Thesis`/`Token`/`Meta` + lazy chart), `WorkspaceFilterBar` shows segmented preset pills instead of `Search | Chain | Sort | Filters` with `Newest | Ticker A–Z | Status | Market cap`, and lacks append-only lifecycle events + `sourceSubmissionId` attribution flag.
+- **Submit Alpha & Review Queue Backend/UI (Parts 5.3, 5.6, 9):** Currently a static stub (`IncubatorHub.tsx:1286-1297`) with no `src/lib/chains.ts`, `alpha_submissions` persistence, UUIDv4 idempotency, rate limits, 30d cooldown, private-note separation, admin Review Queue tabs, Prepare Publication hand-off, or atomic `sourceSubmissionId` reconciliation.
+- **Raids & Stake Refinement (Parts 5.4, 5.5, 10):** Raids lacks `ALL | AVAILABLE | COMPLETED` filter grouping with `PENDING REVIEW` vs `APPROVED` badges; Stake still mounts decorative `DashboardStakingCard` metrics alongside `StakeClientView` and has redundant header/overview copy conflicts with Part 5.4.
+- **Accessibility & QA (Part 11):** `@axe-core/playwright` must be installed and wired into browser tests; `playwright.config.ts` default port `3008` mismatch with dev port `3000` must be cleanly resolved or documented.

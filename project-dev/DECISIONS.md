@@ -1,68 +1,76 @@
 # TRENCHLABS — Implementation Decisions Log
 
-**Applies to:** TRENCHLABS Dashboard V2.0 Master Implementation Specification, Amendment 03, and Amendment 04  
-**Phase:** Phase Zero (Mandatory Preflight)
+**Authoritative Specification:** [docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md](docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md) *(Parts 0–14 + Final Directive; reconstructed working copy supplied in-session)*  
+**Status:** Authoritative — supersedes TRENCHLABS V2.0 Master Spec, Amendment 03, and Amendment 04  
+**Base Branch / Commit:** Local `fix/hobby-deployment-cron-stakepoint` @ `70fdcb3831367b201b46c8bebcdffa4b70ca54dd`  
+**Implementation Branch:** `feat/alpha-research-ux` (branched cleanly from `70fdcb3`)
 
 ---
 
-## 1. Authoritative Implementation Decisions (Locked by Amendment 04)
+## 1. Document Authority & Precedence
 
-### D1 — Canonical Authentication State (`AuthSessionState`)
-- Introduce a single canonical client-facing view model shared across Overview verification banner, Account Drawer, Stake access guard, and workspace navigation:
-  - `DashboardTier = "guest" | "member" | "pro" | "admin"`
-  - `AuthSessionState { walletAddress: string | null; walletConnected: boolean; cryptoVerified: boolean; tier: DashboardTier; expiresAt: string | null }`
-- Extend `src/server/auth.ts` (`verifySessionToken`, `getAuthSession`) and `/api/auth/session` (`GET` & `POST`) rather than creating a second auth system:
-  - `verifySessionToken` must expose the token's `exp` (`expiresAt` ISO string).
-  - `/api/auth/session` must return canonical `cryptoVerified`, `tier` (`"guest" | "member" | "pro" | "admin"`), `expiresAt`, and `wallet` alongside existing fields (`authenticated`, `entitlement`) so existing callers/tests remain compatible.
-- Client must verify `session.wallet === connectedWallet` (exact match). On mismatch or expired session, treat `cryptoVerified = false` and clear stale client auth state; never derive `cryptoVerified` from `walletConnected && walletHasSigned` or `localStorage` flags.
-- On wallet connect / page bootstrap, query server `GET /api/auth/session` so already-verified wallets on another device/tab are recognized without forcing a fresh signature.
-
-### D2 — Gated Action Redirection (`sessionStorage` Return Target)
-- Key helper: `trenchlabs:returnTo:${wallet.toLowerCase()}` in `sessionStorage`.
-- Structured payload `VerificationReturnTo` (`version: 1`, `walletAddress`, `workspace: "STAKE" | "RAIDS" | "ALPHA_FEED" | "SUBMIT_ALPHA"`, optional `feed: "ALPHA" | "MAX_ALPHA"`, optional `raidId`, `createdAt`), 30-minute TTL, single-use (consumed and deleted before navigation).
-- Approved destinations only (Stake, Raids `SUBMIT PROOF` with `raidId`, Alpha Calls with Member+ entitlement, Max Alpha with Pro/Admin entitlement, Submit Alpha with Pro/Admin entitlement). External `GO TO POST` links and unentitled workspace attempts must not create return targets.
-- If verification is needed: save return record, clear any in-memory banner dismissal for that wallet, redirect to `/dashboard?tab=OVERVIEW`.
-- Only after server confirms verification: consume return record and navigate to destination. Never auto-execute the original action after returning; user must click again.
-
-### D3 — In-Memory Verification Banner Dismissal
-- Store dismissed lowercase wallet addresses in a dedicated React context (`dismissedWallets: Set<string>`).
-- Never persist banner dismissal in `localStorage`, `sessionStorage`, cookies, or database.
-- Survives client-side navigation and wallet switching (scoped per wallet); resets on hard refresh or new browser context; banner disappears permanently once `cryptoVerified === true`.
-- Re-displays automatically if a dismissed unverified wallet triggers a new gated action.
-
-### D4 — Centralised Verification & Failure Handling
-- Verification banner/button/modal must exist **only** on Overview (Block 0). Remove verification triggers from `IncubatorHub` non-Overview header, `STAKE`, `MembershipRestrictionScreen`, and `CampaignCard`.
-- Inline failure copy on Overview banner (no toast/modal/duplicate button):
-  - Wallet rejection/cancellation: `"Verification cancelled. Sign the message to verify your wallet."`
-  - Server error/timeout: `"Verification unavailable. Try again."` (retry action).
-  - Session expiry during verification: clear client snapshot, re-establish via auth flow, remain unverified until confirmed.
-  - Wallet switch mid-verification: ignore stale response and refresh for the newly connected wallet.
-
-### D5 — Header Control vs Page-Level Actions & Stake Guard
-- Global header wallet control remains visible everywhere as a navigation control (secondary muted-outline styling on Stake).
-- Disconnected Stake shows one page-level primary CTA (`CONNECT TO STAKE`).
-- Connected-but-unverified Stake access (URL `/dashboard?tab=STAKE`, `/dashboard/stake`, sidebar, or header) is intercepted **before Stake mounts**, saving `{ workspace: "STAKE" }` and redirecting to `/dashboard?tab=OVERVIEW`.
-- Verified Stake shows `UNLOCK PRO ACCESS`, status, requirement, `[Enter amount]`, single `[LOCK TOKENS]` CTA (disabled with inline spinner during pending tx, double-submit guarded, inline error on rejection), `PRO BENEFITS`, and cooldown footer.
-
-### D6 — Account Drawer & Getting Started Visibility
-- Account Drawer lives off the top header avatar (not a sidebar item) with five tabs: `CONTENT`, `HISTORY`, `NOTIFICATIONS`, `WALLET`, `GETTING STARTED`.
-- `GETTING STARTED` is hidden **only** when all 4 conditions hold: (1) wallet connected, (2) server `cryptoVerified === true`, (3) Telegram connected, (4) onboarding checklist completed or explicitly dismissed. If any condition becomes false, `GETTING STARTED` reappears.
-- Default tab on open is `CONTENT` (`HISTORY` only when an actionable submission-status notification is pending; never `GETTING STARTED`). Optional dismissible first-open helper per wallet/browser session.
-
-### D7 — Raids Guest Flow, Contextual Notice Protection & Legacy Storage Cleanup
-- Raids remains guest-accessible. Clicking `SUBMIT PROOF` while disconnected opens the wallet connector while preserving `raidId`; if connected-unverified, saves return target with `raidId` and redirects to Overview; `GO TO POST` uses `target="_blank" rel="noopener noreferrer nofollow"` without triggering verification.
-- Overview Block 4 (contextual notice) renders below Block 3 and must never leak Max Alpha existence/tickers/status to Free or Member users.
-- Overview Block 1 uses the exact 6 canonical status strings from Amendment 04 §9; Admin access displays `ADMIN ACCESS · FULL RESEARCH DESK ACCESS` regardless of staking position.
-- Bootstrap cleanup removes only `localStorage` keys starting with `trenches_verified` or `trenches_verify_dismissed`.
+- **TRENCHLABS — DEFINITIVE MASTER PATCH v1.0** (`project-dev/docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md`) is the sole governing specification for all work on `feat/alpha-research-ux`.
+- Existing Amendment 04 commits (`fe4a3e0`, `857bc00`, `e10b1f1`, `0d39118`, `70fdcb3`) on the base branch are preserved and upgraded/refactored in the prescribed **Phase 1 → Phase 11** order (Part 12), rather than rewritten from scratch or prematurely discarding working backend invariants.
+- **Source-integrity note:** Per the header notice in `docs/TRENCHLABS_DEFINITIVE_MASTER_PATCH_v1.0.md`, this file is an owner-supplied working reconstruction rather than a verbatim external file recovery. Any technical ambiguity is logged in Section 3 below rather than silently invented.
 
 ---
 
-## 2. Open Decisions Pending Master Spec & Amendment 03 Inputs
+## 2. Locked Decisions Adopted from Definitive Master Patch v1.0
 
-Before starting Phase 1 implementation, confirm/provide from **TRENCHLABS Dashboard V2.0 Master Implementation Specification** and **Amendment 03**:
+### D1 — Design System Tokens (`Part 3`)
+- Adopt **Ink Navy (`#060D17` .. `#3A5170`) × Mint Green (`#E8FFF7` .. `#094B34`)** in `src/app/globals.css` and `tailwind.config.ts` alongside legacy variables during Phases 1–10.
+- Remove legacy tokens (`--brand-primary: #34D399`, `#0A0E13`, legacy glow/purple/orange decorative leftovers where unapproved) only in **Phase 11** after verifying zero remaining references.
+- Strictly enforce Part 3.7 prohibited patterns (no mint text on mint fill except dark inverse `#0A1628` button text, no mint borders on mint fills, no neon glows/gradients/glass cards, max one hero mint accent).
 
-1. **Navigation & Tab Identifiers:** Exact sidebar structure, `?tab=` mappings (`ALPHA_FEED` vs `ALPHA`/`MAX_ALPHA`, `RAIDS` vs `SOCIAL`, `SUBMIT_ALPHA`), and backward compatibility with existing links/tests.
-2. **`SUBMIT_ALPHA` Feature Contract:** Form fields, validation rules, backend API/persistence model, Admin moderation/approval flow, and how actionable submission-status notifications are generated and marked read.
-3. **Overview Blocks 0, 2, 3, 4 Specifications:** Exact copy/UI for Block 0 verification CTA, Block 2 `Latest Alpha teaser` (for guest/free/member/pro), Block 3 `Raids Available teaser`, and Block 4 `optional contextual notice` rules.
-4. **Account Drawer Header Trigger & Onboarding Checklist:** Header avatar button design across disconnected/unverified/verified states, drawer layout, and exact Getting Started checklist items and completion/dismissal persistence.
-5. **Stake `[LOCK TOKENS]` Mechanism:** Exact StakePoint transaction builder vs external StakePoint + signature confirmation flow given `.env.local` currently lacks `NEXT_PUBLIC_STAKEPOINT_PROGRAM_ID` and `NEXT_PUBLIC_STAKEPOINT_POOL_ID` (`BLOCKED` state per `AGENTS.md`).
+### D2 — Six-Item Canonical Navigation & Access Matrix (`Part 4`)
+- Replace `DASHBOARD_NAV_ITEMS` + `ADMIN_NAV_ITEM` with exactly six primary workspaces:
+  1. `OVERVIEW` -> `/dashboard`
+  2. `ALPHA_FEED` -> `/dashboard?tab=ALPHA_FEED&feed=ALPHA` (contains inner `ALPHA` and `MAX_ALPHA` tabs; `/dashboard?tab=ALPHA_FEED&feed=MAX_ALPHA`)
+  3. `SUBMIT_ALPHA` -> `/dashboard?tab=SUBMIT_ALPHA` (Verified PRO / authorized entitlement only)
+  4. `RAIDS` -> `/dashboard?tab=RAIDS`
+  5. `STAKE` -> `/dashboard?tab=STAKE`
+  6. `REVIEW_QUEUE` -> `/dashboard?tab=REVIEW_QUEUE` (Authorized Admin only; badge counts `SUBMITTED` submissions only)
+- Implement single shared `normalizeLegacyWorkspace(tab, feed)` mapping:
+  - `ALPHA` -> `{ workspace: 'ALPHA_FEED', feed: 'ALPHA' }`
+  - `MAX_ALPHA` -> `{ workspace: 'ALPHA_FEED', feed: 'MAX_ALPHA' }`
+  - `SOCIAL` -> `{ workspace: 'RAIDS' }`
+  - `ADMIN` -> `{ workspace: 'REVIEW_QUEUE' }`
+  - Unknown/legacy (`WATCHLIST`, invalid values) -> `{ workspace: 'OVERVIEW' }`
+- **Hide unauthorized sidebar entries completely** (remove lock badges/disabled items); direct URL attempts remain checked UI+server-side without fetching protected records.
+
+### D3 — Canonical `AuthSession`, `verification-gate.ts`, & Session Rules (`Parts 2.1–2.3, 4.6–4.8`)
+- Extend `src/lib/types.ts` and `src/context/AuthContext.tsx` / `GenesisContext.tsx` with canonical `AuthSession` fields (`walletAddress`, `walletConnected`, `cryptoVerified`, `tier: 'guest' | 'member' | 'pro' | 'admin'`, `tierExpiresAt`, `telegramConnected`, `onboardingComplete`) while preserving existing context fields to avoid breaking callers.
+- Add shared `src/lib/verification-gate.ts` wrapping normalized `sessionStorage` `returnTo:${walletAddress.toLowerCase()}` + workspace allowlist, Overview `router.replace`, single-use restoration on server-verified state, and zero auto-execution on return.
+- Preserve wallet-scoped in-memory banner dismissal (`VerificationDismissalContext`), bootstrap cleanup of `trenches_verified*` / `trenches_verify_dismissed*`, and strict state reset on disconnect / wallet switch.
+
+### D4 — Submission Pipeline & Publication Provenance (`Parts 5.3, 5.6, 9`)
+- Add `SUPPORTED_CHAINS = ['SOLANA', 'ETHEREUM', 'BASE', 'BSC']` (`src/lib/chains.ts`) and map safely to existing internal chain helpers (`validateContractAddress` from `src/lib/ledger/format.ts` / `alphas-data.ts`).
+- Persist `alpha_submissions` inside `src/server/db.ts` using existing KV/file locking & fencing primitives; enforce server-derived wallet identity, UUIDv4 `Idempotency-Key` (24h cached response), rate limits (`5/wallet/hr`, `20/IP/hr`, lookup `30/wallet/hr`, admin GET `120/wallet/min`, admin PATCH `60/wallet/min` -> `429 + Retry-After`), 8 KB payload cap, atomic `CHAIN:lowercase(ca)` dedup, 30-day rejection cooldown, and strict state machine (`409` on invalid transitions).
+- Never publish directly from Review Queue (`SHORTLISTED` hands off to existing Admin Call Editor; `POST /api/alphas` persists `sourceSubmissionId`, atomically marks submission `PUBLISHED`, enforces 1-publication-per-submission uniqueness, and reconciles partial failures cleanly with `SYSTEM` audit events).
+
+### D5 — Preservation Ledger & Relocation (`Parts 1.1, 6`)
+- Preserve all Account Drawer relocated features (`CONTENT`, `HISTORY`, `NOTIFICATIONS`, `WALLET`, `GETTING STARTED`), StakePoint tx verification & cooldown mechanics, Raid challenges/anti-replay/rewards, Telegram verification & sweep/monitor cron, Admin ledger, and individual-token market-data hydration.
+
+---
+
+## 3. Unresolved Technical Ambiguities Logged Before Phase 1
+
+*(Per Master Patch Directive 14.9 & Execution Control: do not silently invent behavior; confirm with owner or enforce the safest fail-closed default and record clearly.)*
+
+1. **Admin entitlement for `Alpha Feed` & `Submit Alpha` (`Part 4.1` vs Amendment 04 / `ADMIN_WALLET`):**
+   - Part 4.1 table marks `Alpha Feed` for Authorized Admin as *"Subject to actual entitlement"* and `Submit Alpha` as *"According to admin entitlement policy"*, and Part 5.2 says *"Admin: access follows the admin's actual entitlement/policy, not an assumed bypass."* Currently in `.env.local` & `src/server/entitlements.ts:335`, `isAdminWallet` receives `tier = 'pro'` (`ADMIN_WALLET` acts as Pro override).
+   - **Clarification needed:** Should `isAdminWallet` retain full Pro access to `Alpha Feed` (including `MAX ALPHA`) and `Submit Alpha` as the Research Desk operator policy, or should `Alpha Feed` / `Submit Alpha` inspect Admin's non-admin holding/staking entitlement separately while restricting Admin-only rights to `Review Queue` (`ADMIN` endpoints)?
+2. **Legacy `returnTo:${wallet}` vs Amendment 04 `trenchlabs:returnTo:${wallet}` Key:**
+   - Part 2.2 specifies `returnTo:${walletAddress.toLowerCase()}`, whereas existing `src/lib/auth/returnNavigation.ts` uses `trenchlabs:returnTo:${wallet.toLowerCase()}` with `{ version: 1, walletAddress, workspace, feed, raidId, createdAt }`. Supporting both key shapes cleanly (canonical `returnTo:${wallet}` write + backward-compatible structured validation) or standardizing on `returnTo:${wallet.toLowerCase()}` in Phase 2 avoids key mismatch; we should confirm which exact key format Playwright/unit specs should assert (`returnTo:${wallet.toLowerCase()}`).
+3. **Sample Membership Strip Ticker & `$H42` Token Identity (`Part 5.1`):**
+   - Part 5.1 gives the format example `'PRO ACTIVE · 25,000 TRN LOCKED · EXPIRES 12 MAR'`, whereas existing codebase & `.env.example` use `$H42` (`TOKEN_SYMBOL = '$H42'`) and live StakePoint amounts/unlock dates from `/api/stake/status`.
+   - **Default approach:** Format dynamic amount + unlock date from `/api/stake/status` using configured `TOKEN_SYMBOL` (`$H42`), never hardcoding `25,000 TRN` or `12 MAR`.
+4. **`Alpha` Internal Chain Enum (`SOL` vs `SOLANA`, `ETH` vs `ETHEREUM`) (`Part 2.12` vs `src/lib/types.ts`):**
+   - Submission API (`Part 2.12`) strictly accepts `SUPPORTED_CHAINS = ['SOLANA', 'ETHEREUM', 'BASE', 'BSC']`, while existing `AlphaItem.chain` (`src/lib/types.ts:3`, `src/server/market-data.ts`) uses `'SOL' | 'BSC' | 'ETH' | 'BASE' | 'ROBIN' | 'AVAX'`.
+   - **Planned mapping in Phase 6/9:** Submission API & storage strictly store canonical `'SOLANA' | 'ETHEREUM' | 'BASE' | 'BSC'`, mapping cleanly (`SOLANA <-> SOL`, `ETHEREUM <-> ETH`) ONLY at Call Editor prefill / `market-data` adapter boundary so neither existing calls nor new submissions break.
+5. **Landing Page Header & 9-Section Scope (`Part 7.1`):**
+   - Part 7.1 restricts the landing page to 9 exact sections (`Sticky nav`, `Hero`, `What TRENCHLABS is`, `How it works`, `Alpha teaser`, `Trust strip`, `FAQ / risk disclosure`, `Final CTA`, `Footer`) while banning duplicate feature/stat grids; existing landing includes `PipelineGrid` & `TierSection` (`Access Tiers`) + header `/ledger` link. Clarify whether `TierSection` (`Choose your access`) / `PipelineGrid` should be consolidated into the 9 approved sections or whether `/ledger` navigation stays linked from Trust Strip / Footer.
+6. **Raid Card Category Styling (`Part 3.2` / `3.7` vs Tailwind Purple/Orange):**
+   - Existing `Alpha` uses purple (`#A78BFA`) and `Raid` uses orange (`#FB923C`) badges/borders (`media_1795363544656_3ec30f2e.png`). Clarify whether subtle category tokens (amber `#F5B850` / info `#5BA9E8` or Ink neutral pills) should replace purple/orange across dashboard badges so everything locks tightly to Part 3 Ink Navy × Mint Green.
+7. **Baseline E2E Browser Port Config (`playwright.config.ts`):**
+   - `package.json` `test:browser` invokes `playwright test`, whose `playwright.config.ts` defaults to `http://127.0.0.1:3008` whereas `npm run dev` runs on port `3000`. Should Phase 11 update `playwright.config.ts` default `baseURL` to `process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000'` or keep `3008` for isolated CI server scripts?

@@ -1,8 +1,18 @@
 import React from 'react';
 import { cn } from './cn';
+import { INK_BADGE_RECIPES } from '@/lib/theme/inkTokens';
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
-  variant?: 'default' | 'alpha' | 'raid' | 'neutral' | 'danger';
+  variant?:
+    | 'default'
+    | 'alpha'
+    | 'raid'
+    | 'neutral'
+    | 'danger'
+    | 'success'
+    | 'warning'
+    | 'error'
+    | 'info';
 }
 
 export const Badge: React.FC<BadgeProps> = ({
@@ -15,8 +25,12 @@ export const Badge: React.FC<BadgeProps> = ({
     default: 'bg-surface-card border border-border-default text-ink',
     alpha: 'bg-surface-card border border-border-default text-ink',
     raid: 'bg-surface-card border border-border-default text-ink',
-    neutral: 'bg-surface-card border border-border-default text-muted',
+    neutral: INK_BADGE_RECIPES.variants.neutral,
     danger: 'bg-surface-card border border-border-default text-danger',
+    success: INK_BADGE_RECIPES.variants.success,
+    warning: INK_BADGE_RECIPES.variants.warning,
+    error: INK_BADGE_RECIPES.variants.error,
+    info: INK_BADGE_RECIPES.variants.info,
   };
 
   return (
