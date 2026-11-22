@@ -5,17 +5,17 @@ import { Target, Shield, Activity, Info } from 'lucide-react';
 
 export const AlphaIntelligencePreview: React.FC = () => {
   return (
-    <section id="alpha-intelligence" className="border-b border-brand-border bg-canvas py-16">
+    <section id="alpha-intelligence" className="border-b border-default bg-canvas py-16">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Section Header */}
-        <div className="pb-6 border-b border-brand-border">
-          <span className="font-sans text-xs font-bold uppercase tracking-widest text-alpha-primary">
+        <div className="pb-6 border-b border-default">
+          <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
             INTELLIGENCE TELEMETRY
           </span>
-          <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-white mt-1">
+          <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
             WHAT INSIDE AN ALPHA CALL LOOKS LIKE
           </h2>
-          <p className="font-sans text-sm sm:text-base text-muted mt-1.5 max-w-2xl">
+          <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
             Every trade call published by TrenchLabs contains structured risk and execution parameters so members trade with clarity.
           </p>
         </div>
@@ -25,32 +25,32 @@ export const AlphaIntelligencePreview: React.FC = () => {
           {/* Left: Key Dimensions List */}
           <div className="lg:col-span-6 space-y-4">
             <div className="space-y-3">
-              <div className="p-4 rounded-xl bg-surface border border-border-default space-y-1">
-                <div className="flex items-center gap-2 text-alpha-primary font-mono text-xs font-bold uppercase">
+              <div className="p-5 rounded-card bg-surface border border-default space-y-1">
+                <div className="flex items-center gap-2 text-mint-400 font-mono text-xs font-bold uppercase">
                   <Target className="w-4 h-4" />
                   <span>Entry &amp; Target Valuation</span>
                 </div>
-                <p className="font-sans text-xs text-muted leading-relaxed">
+                <p className="font-sans text-xs text-text-secondary leading-relaxed">
                   Clear Entry Market Cap recorded at call time, paired with mathematical Take-Profit multipliers (2x, 5x, 10x) and target market caps.
                 </p>
               </div>
 
-              <div className="p-4 rounded-xl bg-surface border border-border-default space-y-1">
-                <div className="flex items-center gap-2 text-brand font-mono text-xs font-bold uppercase">
+              <div className="p-5 rounded-card bg-surface border border-default space-y-1">
+                <div className="flex items-center gap-2 text-mint-400 font-mono text-xs font-bold uppercase">
                   <Shield className="w-4 h-4" />
                   <span>Risk Parameter &amp; Invalidation (SL)</span>
                 </div>
-                <p className="font-sans text-xs text-muted leading-relaxed">
+                <p className="font-sans text-xs text-text-secondary leading-relaxed">
                   Standardized Risk Level (1 to 5), calculated 1:4 Risk:Reward ratio, and exact invalidation stop-loss percentage (-25% SL) to protect capital.
                 </p>
               </div>
 
-              <div className="p-4 rounded-xl bg-surface border border-border-default space-y-1">
-                <div className="flex items-center gap-2 text-white font-mono text-xs font-bold uppercase">
-                  <Activity className="w-4 h-4 text-brand" />
+              <div className="p-5 rounded-card bg-surface border border-default space-y-1">
+                <div className="flex items-center gap-2 text-text-primary font-mono text-xs font-bold uppercase">
+                  <Activity className="w-4 h-4 text-mint-400" />
                   <span>Verified Contract Address &amp; Provider Freshness</span>
                 </div>
-                <p className="font-sans text-xs text-muted leading-relaxed">
+                <p className="font-sans text-xs text-text-secondary leading-relaxed">
                   Single-click verified Contract Address copy, direct links to DexScreener/Photon charts, and explicit LIVE / CACHED / UNAVAILABLE telemetry badges.
                 </p>
               </div>
@@ -59,18 +59,18 @@ export const AlphaIntelligencePreview: React.FC = () => {
 
           {/* Right: Representative Visual Card (Explicitly labeled as Illustrative Example) */}
           <div className="lg:col-span-6">
-            <div className="relative rounded-2xl bg-surface border-2 border-alpha-border p-6 shadow-none space-y-5">
+            <div className="relative rounded-card bg-surface border border-default p-6 space-y-5">
               {/* Illustrative Example Header Strip */}
-              <div className="flex items-center justify-between pb-3 border-b border-border-default">
+              <div className="flex items-center justify-between pb-3 border-b border-default">
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-md bg-alpha-bg border border-alpha-border text-alpha-text font-mono text-xs font-bold">
+                  <span className="px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
                     ILLUSTRATIVE EXAMPLE
                   </span>
-                  <span className="px-2 py-0.5 rounded-md bg-surface-card border border-border-default text-white font-mono text-[10px] font-bold">
+                  <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-tertiary font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
                     SOL CHAIN
                   </span>
                 </div>
-                <span className="font-mono text-[10px] text-muted bg-surface-card px-2 py-0.5 rounded border border-border-default uppercase">
+                <span className="font-mono text-[10px] font-semibold text-text-tertiary bg-graphite-750 px-2 py-0.5 rounded-badge border border-graphite-600 uppercase tracking-[0.05em]">
                   SAMPLE ANATOMY
                 </span>
               </div>
@@ -78,51 +78,51 @@ export const AlphaIntelligencePreview: React.FC = () => {
               {/* Token Info */}
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-sans font-black text-xl text-white">
-                    SYNTHETIC LAB PROTOCOL <span className="text-alpha-primary font-mono text-base">($SAMPLE)</span>
+                  <h3 className="font-sans font-black text-xl text-text-primary">
+                    SYNTHETIC LAB PROTOCOL <span className="text-mint-400 font-mono text-base">($SAMPLE)</span>
                   </h3>
-                  <p className="font-sans text-xs text-muted mt-0.5">
+                  <p className="font-sans text-xs text-text-secondary mt-0.5">
                     Illustrative early-stage token model • Standardized Call Anatomy
                   </p>
                 </div>
                 <div className="text-right font-mono">
-                  <div className="text-[10px] text-muted uppercase font-bold">ENTRY MC</div>
-                  <div className="text-base font-black text-white">$400K</div>
+                  <div className="text-[10px] text-text-secondary uppercase font-bold">ENTRY MC</div>
+                  <div className="text-base font-black text-text-primary">$400K</div>
                 </div>
               </div>
 
               {/* 2x2 Parameters: Mathematically Consistent (25% risk vs 100% gain = 1:4 R:R) */}
               <div className="grid grid-cols-2 gap-2.5 font-mono text-xs">
-                <div className="p-3 rounded-lg bg-surface-card border border-border-default space-y-1">
-                  <div className="text-[10px] text-muted uppercase font-bold">RISK RATING</div>
-                  <div className="text-white font-bold">Level 2 / 5 <span className="text-alpha-primary text-[11px]">(1:4 R:R)</span></div>
+                <div className="p-3 rounded-input bg-graphite-850 space-y-1">
+                  <div className="text-[10px] text-text-secondary uppercase font-bold">RISK RATING</div>
+                  <div className="text-text-primary font-bold">Level 2 / 5 <span className="text-mint-400 text-[11px]">(1:4 R:R)</span></div>
                 </div>
 
-                <div className="p-3 rounded-lg bg-surface-card border border-border-default space-y-1">
-                  <div className="text-[10px] text-muted uppercase font-bold">STOP LOSS (SL)</div>
-                  <div className="text-amber font-extrabold">-25% SL ($300K MC)</div>
+                <div className="p-3 rounded-input bg-graphite-850 space-y-1">
+                  <div className="text-[10px] text-text-secondary uppercase font-bold">STOP LOSS (SL)</div>
+                  <div className="text-status-warning font-extrabold">-25% SL ($300K MC)</div>
                 </div>
 
-                <div className="p-3 rounded-lg bg-surface-card border border-border-default space-y-1">
-                  <div className="text-[10px] text-muted uppercase font-bold">TARGET 1 &amp; 2</div>
-                  <div className="text-brand font-bold">2x ($800K) • 5x ($2.0M)</div>
+                <div className="p-3 rounded-input bg-graphite-850 space-y-1">
+                  <div className="text-[10px] text-text-secondary uppercase font-bold">TARGET 1 &amp; 2</div>
+                  <div className="text-mint-400 font-bold">2x ($800K) • 5x ($2.0M)</div>
                 </div>
 
-                <div className="p-3 rounded-lg bg-surface-card border border-border-default space-y-1">
-                  <div className="text-[10px] text-muted uppercase font-bold">TARGET 3</div>
-                  <div className="text-brand-bright font-black">10x ($4.0M MC)</div>
+                <div className="p-3 rounded-input bg-graphite-850 space-y-1">
+                  <div className="text-[10px] text-text-secondary uppercase font-bold">TARGET 3</div>
+                  <div className="text-mint-400 font-black">10x ($4.0M MC)</div>
                 </div>
               </div>
 
               {/* CA Row */}
-              <div className="px-3 py-2 rounded-lg bg-surface-card border border-border-default flex items-center justify-between font-mono text-xs">
-                <span className="text-muted text-[11px]">CA: SAMPLE1111111111111111111111111111111111111</span>
-                <span className="text-alpha-primary text-[11px] font-bold">FORMAT SPEC</span>
+              <div className="px-3 py-2 rounded-input bg-graphite-850 flex items-center justify-between font-mono text-xs">
+                <span className="text-text-secondary text-[11px]">CA: SAMPLE1111111111111111111111111111111111111</span>
+                <span className="text-mint-400 text-[11px] font-bold">FORMAT SPEC</span>
               </div>
 
               {/* Bottom Notice */}
-              <div className="pt-2 flex items-center gap-2 text-[11px] font-sans text-muted">
-                <Info className="w-3.5 h-3.5 text-muted shrink-0" />
+              <div className="pt-2 flex items-center gap-2 text-[11px] font-sans text-text-secondary">
+                <Info className="w-3.5 h-3.5 text-text-secondary shrink-0" />
                 <span>Illustrative call anatomy representation. Not live advice or active recommendations.</span>
               </div>
             </div>

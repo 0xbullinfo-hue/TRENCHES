@@ -52,27 +52,27 @@ export const HeroTerminal: React.FC = () => {
   return (
     <section
       id="hero-section"
-      className="relative border-b border-brand-border bg-canvas overflow-hidden scroll-mt-20 sm:scroll-mt-24"
+      className="relative border-b border-default bg-graphite-950 overflow-hidden scroll-mt-20 sm:scroll-mt-24"
     >
       <div className="relative z-10 max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 pb-14">
         {/* Soft-Launch Status Strip */}
         <div className="mb-6 flex flex-wrap items-center gap-2 sm:gap-3">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface border border-border-default font-mono text-[11px] font-bold">
-            <span className="w-1.5 h-1.5 rounded-full bg-brand" />
-            <span className="text-muted">TOKEN:</span>
-            <span className="text-white">LIVE</span>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-badge bg-surface border border-default font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
+            <span className="w-1.5 h-1.5 rounded-full bg-status-success" />
+            <span className="text-text-secondary">TOKEN:</span>
+            <span className="text-text-primary">LIVE</span>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface border border-border-default font-mono text-[11px] font-bold">
-            <span className="w-1.5 h-1.5 rounded-full bg-brand" />
-            <span className="text-muted">COMMUNITY:</span>
-            <span className="text-white">OPEN</span>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-badge bg-surface border border-default font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
+            <span className="w-1.5 h-1.5 rounded-full bg-status-success" />
+            <span className="text-text-secondary">COMMUNITY:</span>
+            <span className="text-text-primary">OPEN</span>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface border border-border-default font-mono text-[11px] font-bold">
-            <span className="w-1.5 h-1.5 rounded-full bg-brand" />
-            <span className="text-muted">DASHBOARD:</span>
-            <span className="text-brand">LIVE TERMINAL</span>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-badge bg-surface border border-default font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
+            <span className="w-1.5 h-1.5 rounded-full bg-status-success" />
+            <span className="text-text-secondary">DASHBOARD:</span>
+            <span className="text-mint-400">LIVE TERMINAL</span>
           </div>
         </div>
 
@@ -80,13 +80,13 @@ export const HeroTerminal: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 lg:items-center">
           {/* Left Column (6 cols): Headline + Subtext + Soft-Launch CTAs */}
           <div className="lg:col-span-6 flex flex-col justify-between space-y-5 sm:space-y-6 min-w-0">
-            <h1 className="font-sans font-bold tracking-tight text-white text-3xl xs:text-4xl sm:text-6xl md:text-7xl lg:text-[54px] xl:text-[68px] 2xl:text-[82px] leading-[0.96] tracking-[0.015em] break-words">
+            <h1 className="font-sans font-bold tracking-tight text-text-primary text-3xl xs:text-4xl sm:text-6xl md:text-7xl lg:text-[54px] xl:text-[68px] 2xl:text-[82px] leading-[0.96] tracking-[0.015em] break-words">
               A research platform for{' '}
-              <span className="text-brand-bright whitespace-nowrap">on-chain</span> communities
+              <span className="text-mint-400 whitespace-nowrap">on-chain</span> communities
             </h1>
 
-            <p className="font-sans text-sm sm:text-lg lg:text-xl font-medium text-muted leading-relaxed">
-              Building the strongest community in the Trenches. TrenchLabs HQ is the lab — the platform. The GENESIS (<span className="text-brand-bright font-bold">$H42</span>) is your access key. TrenchLabs is a research and analytical Lab. Holding GENESIS ($H42) unlocks membership tiers and tools.
+            <p className="font-sans text-sm sm:text-lg lg:text-xl font-medium text-text-secondary leading-relaxed">
+              Building the strongest community in the Trenches. TrenchLabs HQ is the lab — the platform. The GENESIS (<span className="text-mint-400 font-bold">$H42</span>) is your access key. TrenchLabs is a research and analytical Lab. Holding GENESIS ($H42) unlocks membership tiers and tools.
             </p>
 
             {/* Primary Soft-Launch Conversion Unit */}
@@ -96,13 +96,13 @@ export const HeroTerminal: React.FC = () => {
                   href={communityUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="w-full h-12 sm:h-[54px] px-6 rounded-lg bg-brand hover:bg-brand-bright text-canvas font-sans font-black text-sm sm:text-base tracking-wide uppercase flex items-center justify-center gap-2.5 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                  role="button" className="w-full h-12 px-6 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans font-semibold text-sm sm:text-base tracking-wide uppercase flex items-center justify-center gap-2.5 transition-colors cursor-pointer tl-focus-ring"
                 >
                   <Send className="w-4 h-4 fill-current" />
                   <span>JOIN THE SOFT LAUNCH</span>
                   <ArrowUpRight className="w-5 h-5 stroke-[2.5]" />
                 </a>
-                <p className="font-sans text-xs text-muted text-center pt-2">
+                <p className="font-sans text-xs text-text-secondary text-center pt-2">
                   Get early access updates, launch announcements and community access.
                 </p>
               </div>
@@ -113,15 +113,15 @@ export const HeroTerminal: React.FC = () => {
                   href={SOCIAL_LINKS.x}
                   target="_blank"
                   rel="noreferrer"
-                  className="h-12 min-h-[44px] px-3 sm:px-4 rounded-lg bg-surface hover:bg-surface-card border border-border-default hover:border-brand text-white font-sans font-bold text-xs sm:text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                  className="h-12 min-h-[44px] px-3 sm:px-4 rounded-input bg-transparent hover:bg-mint-900/40 active:bg-mint-900/60 border border-accent hover:border-mint-500 text-mint-400 font-sans font-medium text-xs sm:text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer tl-focus-ring"
                 >
-                  <XIcon className="w-4 h-4 text-brand shrink-0" />
+                  <XIcon className="w-4 h-4 text-mint-400 shrink-0" />
                   <span>FOLLOW ON X</span>
                 </a>
 
                 {BUY_LOCK ? (
-                  <LaunchLockedButton className="h-12 min-h-[44px] px-3 sm:px-4 rounded-lg font-sans font-bold text-xs sm:text-sm uppercase tracking-wide flex items-center justify-center gap-2">
-                    <span className="text-muted">⚡</span>
+                  <LaunchLockedButton className="h-12 min-h-[44px] px-3 sm:px-4 rounded-input font-sans font-bold text-xs sm:text-sm uppercase tracking-wide flex items-center justify-center gap-2">
+                    <span className="text-text-secondary">⚡</span>
                     <span>VIEW $H42</span>
                   </LaunchLockedButton>
                 ) : (
@@ -129,11 +129,11 @@ export const HeroTerminal: React.FC = () => {
                     href={BUY_LINKS.pump}
                     target="_blank"
                     rel="noreferrer"
-                    className="h-12 min-h-[44px] px-3 sm:px-4 rounded-lg bg-surface hover:bg-surface-card border border-border-default hover:border-brand text-white font-sans font-bold text-xs sm:text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                    className="h-12 min-h-[44px] px-3 sm:px-4 rounded-input bg-transparent hover:bg-mint-900/40 active:bg-mint-900/60 border border-accent hover:border-mint-500 text-mint-400 font-sans font-medium text-xs sm:text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer tl-focus-ring"
                   >
-                    <span className="text-brand">⚡</span>
+                    <span className="text-mint-400">⚡</span>
                     <span>VIEW $H42</span>
-                    <ArrowUpRight className="w-4 h-4 text-brand stroke-[2]" />
+                    <ArrowUpRight className="w-4 h-4 text-mint-400 stroke-[2]" />
                   </a>
                 )}
               </div>
@@ -160,18 +160,18 @@ export const HeroTerminal: React.FC = () => {
           {TRUST_METRICS.map((m) => (
             <div
               key={m.label}
-              className="p-5 sm:p-6 rounded-xl bg-surface border border-border-default hover:border-brand transition-colors flex flex-col justify-between gap-3 min-h-[140px]"
+              className="p-6 rounded-card bg-surface border border-default hover:bg-elevated hover:border-strong transition-colors duration-150 flex flex-col justify-between gap-3 min-h-[140px]"
             >
-              <div className="font-sans text-xs font-bold text-muted uppercase tracking-wider">
+              <div className="font-sans text-xs font-bold text-text-secondary uppercase tracking-wider">
                 {m.label}
               </div>
               <div
-                className={`font-sans text-lg sm:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap ${m.highlight ? 'text-brand' : 'text-white'
+                className={`font-sans text-lg sm:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap ${m.highlight ? 'text-mint-400' : 'text-text-primary'
                   }`}
               >
                 {m.value}
               </div>
-              <div className="font-sans text-xs font-medium text-muted uppercase tracking-wide">
+              <div className="font-sans text-xs font-medium text-text-secondary uppercase tracking-wide">
                 {m.sub}
               </div>
             </div>

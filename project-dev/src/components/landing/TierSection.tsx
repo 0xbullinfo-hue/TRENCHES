@@ -155,44 +155,44 @@ export async function TierSection() {
   ];
 
   return (
-    <section id="choose-your-access" className="bg-canvas py-16 border-b border-brand-border scroll-mt-20 sm:scroll-mt-24">
+    <section id="choose-your-access" className="bg-canvas py-16 border-b border-default scroll-mt-20 sm:scroll-mt-24">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
         {/* Section Header */}
-        <div className="pb-6 border-b border-brand-border">
-          <span className="font-sans text-xs font-bold uppercase tracking-widest text-brand">
+        <div className="pb-6 border-b border-default">
+          <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
             MEMBERSHIP REQUIREMENT
           </span>
-          <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-white mt-1">
+          <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
             Choose your access
           </h2>
-          <p className="font-sans text-sm sm:text-base text-muted mt-1.5 max-w-2xl">
+          <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
             Hold $H42 in your wallet or stake for 90 days to unlock incubator signals and real-time alpha.
           </p>
         </div>
 
         {/* Unified Cards Grid */}
-        <div className="rounded-2xl bg-surface border border-border-default p-6 sm:p-8 lg:p-10 shadow-none">
+        <div className="rounded-card bg-surface border border-default p-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left Column (4 cols): $H42 Intro Text & Buy Actions */}
             <div className="lg:col-span-4 space-y-6 lg:pr-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-brand-bg border border-brand-border text-brand font-sans text-xs font-extrabold uppercase tracking-wider">
-                <FlaskConical className="w-4 h-4" />
+              <div className="inline-flex items-center gap-2 px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 font-sans text-[10px] font-semibold uppercase tracking-[0.05em]">
+                <FlaskConical className="w-3.5 h-3.5" />
                 <span>OFFICIAL LAB PASS</span>
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="font-sans text-xs font-bold uppercase tracking-wider text-muted">
+                  <div className="font-sans text-xs font-bold uppercase tracking-wider text-text-secondary">
                     REQUIRED WALLET BALANCE
                   </div>
                   <MarketDataBadge item={provenanceItem} />
                 </div>
-                <div className="font-sans text-4xl sm:text-5xl font-black text-white tracking-tight tnum">
-                  <span className="text-brand font-extrabold">$H42</span>
+                <div className="font-sans text-4xl sm:text-5xl font-black text-text-primary tracking-tight tnum">
+                  <span className="text-mint-400 font-extrabold">$H42</span>
                 </div>
-                <p className="font-sans text-sm text-muted leading-relaxed pt-1">
-                  Hold at least <strong className="text-brand">$20 $H42</strong> from contract{' '}
-                  <span className="font-mono text-xs text-white break-all">
+                <p className="font-sans text-sm text-text-secondary leading-relaxed pt-1">
+                  Hold at least <strong className="text-mint-400">$20 $H42</strong> from contract{' '}
+                  <span className="font-mono text-xs text-text-primary break-all">
                     {GENESIS_MINT}
                   </span>{' '}
                   in your wallet (or stake $250 for 90 days on StakePoint) to enter the incubator dashboard.
@@ -202,7 +202,7 @@ export async function TierSection() {
               {/* Action Buttons */}
               <div className="pt-2 space-y-3">
                 {BUY_LOCK ? (
-                  <LaunchLockedButton className="w-full h-12 px-6 rounded-lg font-sans font-black text-sm uppercase tracking-wide flex items-center justify-center gap-2">
+                  <LaunchLockedButton className="w-full h-12 px-6 rounded-input font-sans font-black text-sm uppercase tracking-wide flex items-center justify-center gap-2">
                     <span>BUY $H42 ON PUMP.FUN</span>
                   </LaunchLockedButton>
                 ) : (
@@ -210,7 +210,7 @@ export async function TierSection() {
                     href={BUY_LINKS.pump}
                     target="_blank"
                     rel="noreferrer"
-                    className="w-full h-12 px-6 rounded-lg bg-brand hover:bg-brand-bright text-canvas font-sans font-black text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                    className="w-full h-12 px-6 rounded-input bg-transparent hover:bg-mint-900/40 active:bg-mint-900/60 text-mint-400 border border-accent hover:border-mint-500 font-sans font-medium text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer tl-focus-ring"
                   >
                     <span>BUY $H42 ON PUMP.FUN</span>
                     <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
@@ -221,11 +221,11 @@ export async function TierSection() {
                   href={communityUrl || SOCIAL_LINKS.telegram}
                   target="_blank"
                   rel="noreferrer"
-                  className="w-full h-11 px-6 rounded-lg bg-surface hover:bg-surface-card border border-border-default hover:border-brand text-white font-sans font-extrabold text-xs uppercase tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+                  className="w-full h-10 px-6 rounded-input bg-transparent hover:bg-mint-900/40 active:bg-mint-900/60 border border-accent hover:border-mint-500 text-mint-400 font-sans font-medium text-xs uppercase tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer tl-focus-ring"
                 >
-                  <Send className="w-4 h-4 text-brand" />
+                  <Send className="w-4 h-4 text-mint-400" />
                   <span>JOIN TELEGRAM</span>
-                  <ArrowUpRight className="w-4 h-4 text-brand stroke-[2.5]" />
+                  <ArrowUpRight className="w-4 h-4 text-mint-400 stroke-[2.5]" />
                 </a>
               </div>
             </div>
@@ -278,40 +278,40 @@ export async function TierSection() {
         {/* Responsive Comparison Matrix Table (Section 3.7) */}
         <div className="space-y-4 pt-2">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h3 className="font-sans text-lg sm:text-xl font-extrabold text-white uppercase tracking-tight">
+            <h3 className="font-sans text-lg sm:text-xl font-extrabold text-text-primary uppercase tracking-tight">
               TIER FEATURE COMPARISON
             </h3>
-            <span className="text-xs font-sans text-muted">
+            <span className="text-xs font-sans text-text-secondary">
               USD-indexed thresholds evaluated on-chain
             </span>
           </div>
 
           {/* Desktop Table View */}
-          <div className="hidden md:block rounded-xl bg-surface border border-border-default overflow-hidden">
+          <div className="hidden md:block rounded-card bg-surface border border-default overflow-hidden">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-border-default bg-surface-card font-sans text-xs uppercase tracking-wider text-muted">
+                <tr className="border-b border-default bg-canvas font-sans text-xs uppercase tracking-wider text-text-secondary">
                   <th className="py-3.5 px-6 font-bold">Feature</th>
                   <th className="py-3.5 px-4 font-bold text-center w-36">Free</th>
-                  <th className="py-3.5 px-4 font-bold text-center w-48 text-white">Member</th>
-                  <th className="py-3.5 px-4 font-bold text-center w-56 text-brand">Pro</th>
+                  <th className="py-3.5 px-4 font-bold text-center w-48 text-text-primary">Member</th>
+                  <th className="py-3.5 px-4 font-bold text-center w-56 text-mint-400">Pro</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border-default font-sans text-xs">
+              <tbody className="divide-y divide-border-subtle font-sans text-xs">
                 {COMPARISON_MATRIX.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-surface-card/60 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-white">{row.feature}</td>
+                  <tr key={idx} className="hover:bg-elevated transition-colors">
+                    <td className="py-3.5 px-6 font-medium text-text-primary">{row.feature}</td>
 
                     {/* Free */}
                     <td className="py-3.5 px-4 text-center">
                       {typeof row.free === 'boolean' ? (
                         row.free ? (
-                          <Check className="w-4 h-4 text-brand mx-auto" />
+                          <Check className="w-4 h-4 text-mint-400 mx-auto" />
                         ) : (
-                          <Minus className="w-4 h-4 text-muted/40 mx-auto" />
+                          <Minus className="w-4 h-4 text-text-disabled mx-auto" />
                         )
                       ) : (
-                        <span className="font-mono text-muted">{row.free}</span>
+                        <span className="font-mono text-text-secondary">{row.free}</span>
                       )}
                     </td>
 
@@ -319,25 +319,25 @@ export async function TierSection() {
                     <td className="py-3.5 px-4 text-center">
                       {typeof row.member === 'boolean' ? (
                         row.member ? (
-                          <Check className="w-4 h-4 text-brand mx-auto" />
+                          <Check className="w-4 h-4 text-mint-400 mx-auto" />
                         ) : (
-                          <Minus className="w-4 h-4 text-muted/40 mx-auto" />
+                          <Minus className="w-4 h-4 text-text-disabled mx-auto" />
                         )
                       ) : (
-                        <span className="font-mono text-white font-semibold">{row.member}</span>
+                        <span className="font-mono text-text-primary font-semibold">{row.member}</span>
                       )}
                     </td>
 
                     {/* Pro */}
-                    <td className="py-3.5 px-4 text-center bg-brand-bg/10">
+                    <td className="py-3.5 px-4 text-center bg-mint-900/20">
                       {typeof row.pro === 'boolean' ? (
                         row.pro ? (
-                          <Check className="w-4 h-4 text-brand mx-auto" />
+                          <Check className="w-4 h-4 text-mint-400 mx-auto" />
                         ) : (
-                          <Minus className="w-4 h-4 text-muted/40 mx-auto" />
+                          <Minus className="w-4 h-4 text-text-disabled mx-auto" />
                         )
                       ) : (
-                        <span className="font-mono text-brand font-bold">{row.pro}</span>
+                        <span className="font-mono text-mint-400 font-bold">{row.pro}</span>
                       )}
                     </td>
                   </tr>
@@ -351,37 +351,37 @@ export async function TierSection() {
             {COMPARISON_MATRIX.map((row, idx) => (
               <div
                 key={idx}
-                className="p-4 rounded-xl bg-surface border border-border-default space-y-2.5 font-sans text-xs"
+                className="p-5 rounded-card bg-surface border border-default space-y-2.5 font-sans text-xs"
               >
-                <div className="font-bold text-white leading-tight">{row.feature}</div>
-                <div className="grid grid-cols-3 gap-2 pt-1 border-t border-border-default font-mono text-[11px] text-center">
-                  <div className="p-2 rounded bg-surface-card">
-                    <div className="text-[10px] text-muted uppercase font-bold">FREE</div>
+                <div className="font-bold text-text-primary leading-tight">{row.feature}</div>
+                <div className="grid grid-cols-3 gap-2 pt-1 border-t border-default font-mono text-[11px] text-center">
+                  <div className="p-2 rounded-input bg-graphite-850">
+                    <div className="text-[10px] text-text-secondary uppercase font-bold">FREE</div>
                     <div className="mt-1 flex items-center justify-center">
                       {typeof row.free === 'boolean' ? (
-                        row.free ? <Check className="w-3.5 h-3.5 text-brand" /> : <Minus className="w-3.5 h-3.5 text-muted/40" />
+                        row.free ? <Check className="w-3.5 h-3.5 text-mint-400" /> : <Minus className="w-3.5 h-3.5 text-text-disabled" />
                       ) : (
                         <span className="truncate">{row.free}</span>
                       )}
                     </div>
                   </div>
-                  <div className="p-2 rounded bg-surface-card border border-border-default">
-                    <div className="text-[10px] text-white uppercase font-bold">MEMBER</div>
+                  <div className="p-2 rounded-input bg-graphite-850">
+                    <div className="text-[10px] text-text-primary uppercase font-bold">MEMBER</div>
                     <div className="mt-1 flex items-center justify-center">
                       {typeof row.member === 'boolean' ? (
-                        row.member ? <Check className="w-3.5 h-3.5 text-brand" /> : <Minus className="w-3.5 h-3.5 text-muted/40" />
+                        row.member ? <Check className="w-3.5 h-3.5 text-mint-400" /> : <Minus className="w-3.5 h-3.5 text-text-disabled" />
                       ) : (
-                        <span className="truncate text-white font-semibold">{row.member}</span>
+                        <span className="truncate text-text-primary font-semibold">{row.member}</span>
                       )}
                     </div>
                   </div>
-                  <div className="p-2 rounded bg-brand-bg border border-brand-border">
-                    <div className="text-[10px] text-brand uppercase font-bold">PRO</div>
+                  <div className="p-2 rounded-input bg-mint-900/40 border border-mint-700">
+                    <div className="text-[10px] text-mint-300 uppercase font-bold">PRO</div>
                     <div className="mt-1 flex items-center justify-center">
                       {typeof row.pro === 'boolean' ? (
-                        row.pro ? <Check className="w-3.5 h-3.5 text-brand" /> : <Minus className="w-3.5 h-3.5 text-muted/40" />
+                        row.pro ? <Check className="w-3.5 h-3.5 text-mint-400" /> : <Minus className="w-3.5 h-3.5 text-text-disabled" />
                       ) : (
-                        <span className="truncate text-brand font-bold">{row.pro}</span>
+                        <span className="truncate text-mint-300 font-bold">{row.pro}</span>
                       )}
                     </div>
                   </div>
@@ -396,7 +396,7 @@ export async function TierSection() {
 
         {/* Footnote */}
         {showFootnote && recalculatedAt && (
-          <p className="text-center font-sans text-xs text-muted/80 max-w-xl mx-auto pt-2 leading-relaxed">
+          <p className="text-center font-sans text-xs text-text-tertiary max-w-xl mx-auto pt-2 leading-relaxed">
             Thresholds are USD-denominated, recalculated weekly from a 7-day TWAP. Last updated{' '}
             {formatDate(recalculatedAt)}.
           </p>
