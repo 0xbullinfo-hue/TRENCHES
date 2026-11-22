@@ -567,6 +567,9 @@ test('Phase 1 [8/10]: AuthProvider handles cross-device session hydration, rejec
       if (sessionMode === 'server_error') {
         return { ok: false, status: 500, json: async () => ({ error: 'Server error' }) };
       }
+      if (sessionMode === 'timeout_abort') {
+        throw Object.assign(new Error('The operation was aborted due to timeout'), { name: 'AbortError' });
+      }
       if (sessionMode === 'delayed_wallet_a') {
         await new Promise((resolve) => {
           postDelayResolve = resolve;
@@ -641,6 +644,23 @@ test('Phase 1 [8/10]: AuthProvider handles cross-device session hydration, rejec
     });
     assert.equal(harness.auth.verificationError, 'Verification unavailable. Try again.');
     assert.equal(harness.auth.authSession.cryptoVerified, false);
+
+    // Timeout / AbortError sets unavailable copy with no optimistic verification
+    sessionMode = 'timeout_abort';
+    await act(async () => {
+      await harness.auth.requestUnlockSignature();
+    });
+    assert.equal(harness.auth.verificationError, 'Verification unavailable. Try again.');
+    assert.equal(harness.auth.authSession.cryptoVerified, false);
+
+    // Retry after transient failure succeeds and clears verification error
+    sessionMode = 'verified_pro';
+    await act(async () => {
+      await harness.auth.requestUnlockSignature();
+    });
+    assert.equal(harness.auth.verificationError, null);
+    assert.equal(harness.auth.authSession.cryptoVerified, true);
+    sessionMode = 'unverified';
 
     // Mid-flight wallet switch (A -> B) discards stale Wallet A response
     sessionMode = 'delayed_wallet_a';
