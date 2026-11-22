@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useContext } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
-import { useGenesisBalance } from '@/context/GenesisContext';
+import { GenesisContext } from '@/context/GenesisContext';
 import { CurrentStakeCard } from './CurrentStakeCard';
 import { StakeForm } from './StakeForm';
 import { StakeSuccessToast } from './StakeSuccessToast';
-import { TelegramConnectButton } from '@/components/telegram/TelegramConnectButton';
+import { CheckCircle2 } from 'lucide-react';
 
 export interface InitialStakeData {
   wallet: string;
@@ -41,12 +41,19 @@ export interface InitialStakeData {
 export function StakeClientView({
   initialData,
   embedded = false,
+  onSubmitStakeTransaction,
 }: {
   initialData: InitialStakeData;
   embedded?: boolean;
+  onSubmitStakeTransaction?: (params: {
+    amountUsd: number;
+    amountRaw: string;
+    lockDays: number;
+  }) => Promise<string | { txSignature: string }>;
 }) {
   const { publicKey } = useWallet();
-  const { balance: genesisTokenBalance } = useGenesisBalance();
+  const genesis = useContext(GenesisContext);
+  const genesisTokenBalance = genesis?.balance ?? 0;
 
   const [stakeData, setStakeData] = useState<InitialStakeData>(initialData);
   const [showAdditionalForm, setShowAdditionalForm] = useState<boolean>(false);
@@ -70,6 +77,10 @@ export function StakeClientView({
   const handleStakeSuccess = async () => {
     setShowSuccessToast(true);
     await fetchStatus();
+    await Promise.all([
+      genesis?.refreshAuthSession?.().catch(() => undefined),
+      genesis?.refreshAll?.().catch(() => undefined),
+    ]);
     setShowAdditionalForm(false);
   };
 
@@ -82,6 +93,17 @@ export function StakeClientView({
       process.env.NEXT_PUBLIC_STAKEPOINT_PROGRAM_ID?.trim() &&
         process.env.NEXT_PUBLIC_STAKEPOINT_POOL_ID?.trim()
     );
+
+  // Reflect actual server/admin membership without synthesizing a fake PRO staking position (Amendment 04 §9)
+  const currentStatusLabel = genesis?.isAdmin
+    ? isActivePro
+      ? 'ADMIN · PRO STAKE ACTIVE'
+      : 'ADMIN (NO ACTIVE STAKE)'
+    : isActivePro || genesis?.authSession?.tier === 'pro'
+    ? 'PRO MEMBER'
+    : stakeData.current_tier === 'member' || genesis?.authSession?.tier === 'member'
+    ? 'MEMBER'
+    : 'FREE';
 
   return (
     <div
@@ -126,11 +148,16 @@ export function StakeClientView({
           genesisPriceUsd={stakeData.thresholds?.pro?.genesis_usd_price ?? 0}
           initialAmountUsd={initialPrefill}
           stakePointConfigured={stakePointConfigured}
+          currentStatusLabel={currentStatusLabel}
+          onSubmitStakeTransaction={onSubmitStakeTransaction}
           onStakeSuccess={handleStakeSuccess}
         />
       ) : (
-        <div className="rounded-xl bg-surface border border-brand p-6 sm:p-8 shadow-none text-center space-y-6">
-          <div className="space-y-2">
+        <div
+          data-testid="stake-pro-active-summary"
+          className="rounded-xl bg-surface border border-brand p-6 sm:p-8 shadow-none space-y-5"
+        >
+          <div className="space-y-2 text-center">
             <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-brand/15 text-brand border border-brand/30">
               PRO MEMBERSHIP ACTIVE
             </span>
@@ -138,13 +165,33 @@ export function StakeClientView({
               Full Terminal Access Unlocked
             </h2>
             <p className="font-sans text-sm text-muted">
-              Connect to Telegram below to start receiving real-time signals and instant alerts.
+              Manage Telegram notifications in the Account Drawer → Notifications tab.
             </p>
           </div>
 
-          <div className="pt-2 flex justify-center">
-            <TelegramConnectButton />
+          <div className="pt-3 border-t border-line space-y-2">
+            <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-brand">
+              PRO BENEFITS
+            </div>
+            <ul className="space-y-1.5 font-sans text-xs text-muted">
+              {[
+                'Alpha Calls access',
+                'Max Alpha access',
+                'PRO Alpha submissions',
+                'Real-time Telegram signals',
+                'Automated TP/SL alerts',
+              ].map((benefit) => (
+                <li key={benefit} className="flex items-center gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-brand shrink-0" />
+                  <span>{benefit}</span>
+                </li>
+              ))}
+            </ul>
           </div>
+
+          <p className="font-mono text-[11px] text-dim text-center pt-1">
+            Unstake · subject to 90-day cooldown • Powered by StakePoint
+          </p>
         </div>
       )}
 

@@ -18,7 +18,7 @@ test.describe('Phase 2 — Overview Simplification, Account Drawer & Disconnecte
 
     try {
       // 1. Disconnected guest Overview: shows CONNECT WALLET · VIEW MEMBERSHIP and NO verification banner
-      await page.goto(`${BASE_URL}/dashboard`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${BASE_URL}/dashboard`, { waitUntil: 'networkidle' });
       await expect(page.getByTestId('overview-membership-status')).toContainText(
         'CONNECT WALLET · VIEW MEMBERSHIP'
       );

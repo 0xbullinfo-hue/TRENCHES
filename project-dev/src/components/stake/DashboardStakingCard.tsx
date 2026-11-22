@@ -193,8 +193,10 @@ function StakePointLiveSection({
 
 export function DashboardStakingCard({
   showTelegram = true,
+  hideActionButton = false,
 }: {
   showTelegram?: boolean;
+  hideActionButton?: boolean;
 } = {}) {
   const {
     connected,
@@ -388,20 +390,22 @@ export function DashboardStakingCard({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <StakePointActionButton
-              ready={stakePointReady}
-              href={stakePointPoolUrl}
-              label="STAKE ON STAKEPOINT"
-              className="w-full sm:w-auto"
-            />
-            <Link
-              href="/#choose-your-access"
-              className="w-full sm:w-auto h-10 sm:h-11 px-5 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default text-white font-sans text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
-            >
-              <span>VIEW TIERS</span>
-            </Link>
-          </div>
+          {!hideActionButton && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <StakePointActionButton
+                ready={stakePointReady}
+                href={stakePointPoolUrl}
+                label="STAKE ON STAKEPOINT"
+                className="w-full sm:w-auto"
+              />
+              <Link
+                href="/#choose-your-access"
+                className="w-full sm:w-auto h-10 sm:h-11 px-5 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default text-white font-sans text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2"
+              >
+                <span>VIEW TIERS</span>
+              </Link>
+            </div>
+          )}
 
           {!stakePointReady && (
             <p className="font-sans text-2xs text-muted leading-relaxed">
@@ -483,12 +487,14 @@ export function DashboardStakingCard({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <StakePointActionButton
-              ready={stakePointReady}
-              href={stakePointPoolUrl}
-              label="STAKE ADDITIONAL"
-              className=""
-            />
+            {!hideActionButton && (
+              <StakePointActionButton
+                ready={stakePointReady}
+                href={stakePointPoolUrl}
+                label="STAKE ADDITIONAL"
+                className=""
+              />
+            )}
 
             <Button
               variant="secondary"
@@ -594,14 +600,16 @@ export function DashboardStakingCard({
           </p>
         </div>
 
-        <div>
-          <StakePointActionButton
-            ready={stakePointReady}
-            href={stakePointPoolUrl}
-            label="STAKE $H42"
-            className="w-full sm:w-auto"
-          />
-        </div>
+        {!hideActionButton && (
+          <div>
+            <StakePointActionButton
+              ready={stakePointReady}
+              href={stakePointPoolUrl}
+              label="STAKE $H42"
+              className="w-full sm:w-auto"
+            />
+          </div>
+        )}
 
         {!stakePointReady && (
           <p className="font-sans text-2xs text-muted leading-relaxed">

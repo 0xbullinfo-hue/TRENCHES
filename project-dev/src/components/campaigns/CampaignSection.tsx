@@ -17,11 +17,14 @@ interface CampaignSectionProps {
   isAdmin?: boolean;
   campaigns?: Campaign[];
   loading?: boolean;
+  selectedRaidId?: string | null;
   onRefresh?: () => void;
   onTogglePin?: (campaignId: string, pinned: boolean) => void;
   onToggleFavorite?: (campaignId: string) => void;
   favoritedIds?: string[];
   onSubmissionSuccess?: (submission: CampaignSubmission) => void;
+  onGuestSubmitProof?: (campaignId: string) => void;
+  onRequireVerificationRedirect?: (campaignId: string) => void;
 }
 
 export const CampaignSection: React.FC<CampaignSectionProps> = ({
@@ -29,11 +32,14 @@ export const CampaignSection: React.FC<CampaignSectionProps> = ({
   isAdmin,
   campaigns: externalCampaigns,
   loading: externalLoading,
+  selectedRaidId = null,
   onRefresh,
   onTogglePin,
   onToggleFavorite,
   favoritedIds,
   onSubmissionSuccess,
+  onGuestSubmitProof,
+  onRequireVerificationRedirect,
 }) => {
   const genesis = React.useContext(GenesisContext);
   const [internalCampaigns, setInternalCampaigns] = useState<Campaign[]>([]);
@@ -214,10 +220,13 @@ export const CampaignSection: React.FC<CampaignSectionProps> = ({
                 campaign={c}
                 userWallet={userWallet}
                 isAdmin={isAdmin}
+                isSelected={selectedRaidId === c.id}
                 isFavorited={isFav}
                 onToggleFavorite={handleFav}
                 onTogglePin={onTogglePin}
                 onSubmissionSuccess={handleInternalSubmissionSuccess}
+                onGuestSubmitProof={onGuestSubmitProof}
+                onRequireVerificationRedirect={onRequireVerificationRedirect}
               />
             ) : (
               <div

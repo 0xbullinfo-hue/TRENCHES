@@ -41,10 +41,13 @@ export interface CampaignCardProps {
   campaign: Campaign;
   userWallet?: string | null;
   isAdmin?: boolean;
+  isSelected?: boolean;
   isFavorited?: boolean;
   onToggleFavorite?: (campaignId: string) => void;
   onSubmissionSuccess?: (submission: CampaignSubmission) => void;
   onTogglePin?: (campaignId: string, pinned: boolean) => void;
+  onGuestSubmitProof?: (campaignId: string) => void;
+  onRequireVerificationRedirect?: (campaignId: string) => void;
 }
 
 /**
@@ -62,10 +65,13 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
   campaign,
   userWallet,
   isAdmin = false,
+  isSelected = false,
   isFavorited = false,
   onToggleFavorite,
   onSubmissionSuccess,
   onTogglePin,
+  onGuestSubmitProof,
+  onRequireVerificationRedirect,
 }) => {
   const {
     userSubmission,
@@ -76,7 +82,6 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
     retweetLinkInput,
     setRetweetLinkInput,
     submitting,
-    authenticatingSession,
     errorMsg,
     successMsg,
     copiedWallet,
@@ -94,7 +99,6 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
     statusLabel,
     configuredDuration,
     connectedAddress,
-    handleAuthenticateSession,
     handleSubmit,
     handleCopyWallet,
     handleSwitchWallet,
@@ -110,8 +114,13 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
   return (
     <article
       data-raid-id={campaign.id}
+      data-selected-raid={isSelected ? 'true' : 'false'}
       aria-label={`X Raid Campaign: ${campaign.title}`}
-      className="group relative rounded-xl bg-surface flex flex-col justify-between h-full transition-all duration-150 p-4 sm:p-5 border border-raid-border hover:border-raid-primary focus:outline-none focus-visible:ring-1 focus-visible:ring-raid-primary shadow-none"
+      className={`group relative rounded-xl bg-surface flex flex-col justify-between h-full transition-all duration-150 p-4 sm:p-5 border focus:outline-none focus-visible:ring-1 focus-visible:ring-raid-primary shadow-none ${
+        isSelected
+          ? 'border-raid-primary ring-2 ring-raid-primary/60'
+          : 'border-raid-border hover:border-raid-primary'
+      }`}
     >
       <div>
         {/* Top Row: Category Tag + Platform + Campaign Status + Priority Pin */}
@@ -239,16 +248,18 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
             </div>
           )}
 
-          {/* Primary Action Button: Open X Tweet */}
+          {/* Primary External Navigation Action: Go to Post (never triggers verification; Amendment 04 §10.2) */}
           <a
             href={campaign.tweetUrl}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="noopener noreferrer nofollow"
+            data-testid={`raid-go-to-post-${campaign.id}`}
+            aria-label={`Go to Post on X: ${campaign.title}`}
             className="inline-flex items-center justify-between w-full h-11 min-h-[44px] px-3.5 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default hover:border-raid-border text-white font-sans text-xs font-bold transition-colors mt-2"
           >
             <span className="flex items-center gap-2">
               <Twitter className="w-4 h-4 text-raid-primary" />
-              <span>View Raid Post on X</span>
+              <span>Go to Post</span>
             </span>
             <ExternalLink className="w-3.5 h-3.5 text-raid-primary" />
           </a>
@@ -285,6 +296,12 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
         {userSubmission ? (
           /* User has already submitted */
           <div className="rounded-lg bg-surface-card border border-border-default p-3 space-y-2">
+            {successMsg && (
+              <div className="p-2 rounded-md bg-brand-bg border border-brand-border text-brand text-xs font-sans flex items-start gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{successMsg}</span>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand font-sans">
                 <CheckCircle2 className="w-4 h-4 text-brand" />
@@ -358,33 +375,31 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
               : `This raid campaign has concluded (${statusLabel}).`}
           </div>
         ) : (
-          /* Submission Form (Section 6.4) */
+          /* Submission Form (Section 6.4 & Amendment 04 §10) */
           <form onSubmit={handleSubmit} className="space-y-2.5">
+            {isSelected && (
+              <div
+                data-testid={`raid-selected-indicator-${campaign.id}`}
+                className="px-2.5 py-1 rounded bg-raid-bg border border-raid-border font-mono text-[10px] font-bold uppercase text-raid-text"
+              >
+                Selected Raid · Review &amp; click SUBMIT PROOF to continue
+              </div>
+            )}
+
             <div className="font-sans text-xs font-extrabold uppercase text-raid-primary flex items-center justify-between">
               <span>Submit Proof for Airdrop</span>
               <span className="text-muted font-normal text-xs">Open to All Wallets</span>
             </div>
 
-            {/* Wallet Verification & Server Session Status Banner (Fixes A & B) */}
+            {/* Centralized Verification Status Strip (never renders duplicate auth/verify buttons outside Overview) */}
             {!isWalletConnected ? (
-              <div className="p-2.5 rounded-lg bg-surface-card border border-border-default space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs font-sans">
-                  <span className="flex items-center gap-1.5 text-muted">
-                    <Wallet className="w-3.5 h-3.5 text-raid-primary" />
-                    <span>No wallet connected</span>
-                  </span>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={openConnectWalletModal}
-                    className="px-2.5 py-1 min-h-[36px] rounded bg-raid-strong hover:bg-raid-primary text-white font-mono text-xs font-bold"
-                  >
-                    Connect Wallet
-                  </Button>
+              <div className="p-2.5 rounded-lg bg-surface-card border border-border-default space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-sans text-muted font-semibold">
+                  <Wallet className="w-3.5 h-3.5 text-raid-primary" />
+                  <span>No wallet connected</span>
                 </div>
                 <p className="text-xs font-sans text-dim">
-                  Connect your Solana wallet to sign verification proof and receive your $H42 airdrop.
+                  Click SUBMIT PROOF below to connect your wallet and receive your $H42 airdrop.
                 </p>
               </div>
             ) : !isSigningSupported ? (
@@ -429,47 +444,23 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                 </span>
               </div>
             ) : serverSession.status === 'ERROR' ? (
-              <div className="p-2.5 rounded-lg bg-danger/10 border border-danger/30 space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs font-sans">
-                  <span className="flex items-center gap-1.5 text-danger font-bold">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>Session verification error</span>
-                  </span>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={authenticatingSession || submitting}
-                    onClick={handleAuthenticateSession}
-                    className="px-2.5 py-1 rounded bg-surface-card hover:bg-surface-3 border border-danger/40 text-white font-mono text-xs font-bold disabled:opacity-50"
-                  >
-                    {authenticatingSession ? 'Authenticating...' : 'Retry Auth'}
-                  </Button>
+              <div className="p-2.5 rounded-lg bg-danger/10 border border-danger/30 space-y-1">
+                <div className="flex items-center gap-1.5 text-danger font-sans text-xs font-bold">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>Session verification error</span>
                 </div>
                 <p className="text-xs font-sans text-danger/80">
-                  {serverSession.error || 'Could not confirm server session. Re-authenticate to continue.'}
+                  {serverSession.error || 'Could not confirm server session. Verify your wallet on Overview via SUBMIT PROOF.'}
                 </p>
               </div>
             ) : !isServerSessionAuthenticated ? (
-              <div className="p-2.5 rounded-lg bg-surface-card border border-border-default space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs font-sans">
-                  <span className="flex items-center gap-1.5 text-muted">
-                    <ShieldCheck className="w-3.5 h-3.5 text-amber" />
-                    <span>Wallet connected · Authentication required</span>
-                  </span>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={authenticatingSession || submitting}
-                    onClick={handleAuthenticateSession}
-                    className="px-2.5 py-1 rounded bg-surface-card hover:bg-surface-3 border border-border-default text-white font-mono text-xs font-bold disabled:opacity-50"
-                  >
-                    {authenticatingSession ? 'Authenticating...' : 'Authenticate'}
-                  </Button>
+              <div className="p-2.5 rounded-lg bg-surface-card border border-border-default space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-sans text-muted font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber" />
+                  <span>Wallet connected · Authentication required</span>
                 </div>
                 <p className="text-xs font-sans text-dim">
-                  Sign a one-click session message to confirm wallet ownership with the server before submitting.
+                  Click SUBMIT PROOF below to verify your wallet on Overview and return to this raid.
                 </p>
               </div>
             ) : (
@@ -556,48 +547,79 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
               </div>
             </div>
 
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              disabled={
-                submitting ||
-                !isWalletConnected ||
-                !isSigningSupported ||
-                isWalletMismatched ||
-                !cleanWallet ||
-                !cleanHandle ||
-                !cleanRetweet
-              }
-              className="w-full min-h-[44px] px-4 rounded-lg bg-raid-strong hover:bg-raid-primary text-white font-sans text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shadow-none"
-            >
-              {submitting ? (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin mr-1.5" />
-                  <span>Submitting Proof...</span>
-                </>
-              ) : !isWalletConnected ? (
-                <>
-                  <Wallet className="w-3.5 h-3.5 mr-1.5" />
-                  <span>Connect Wallet to Submit</span>
-                </>
-              ) : !isSigningSupported ? (
-                <>
-                  <AlertCircle className="w-3.5 h-3.5 mr-1.5" />
-                  <span>Signing Unsupported</span>
-                </>
-              ) : isWalletMismatched ? (
-                <>
-                  <AlertCircle className="w-3.5 h-3.5 text-amber mr-1.5" />
-                  <span>Wallet Address Mismatch</span>
-                </>
-              ) : (
-                <>
-                  <Send className="w-3.5 h-3.5 mr-1.5" />
-                  <span>Claim Raid Airdrop</span>
-                </>
-              )}
-            </Button>
+            {!isWalletConnected ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="lg"
+                data-raid-submit-proof="true"
+                data-testid={`raid-submit-proof-${campaign.id}`}
+                onClick={() => {
+                  if (onGuestSubmitProof) {
+                    onGuestSubmitProof(campaign.id);
+                  } else {
+                    openConnectWalletModal();
+                  }
+                }}
+                className="w-full min-h-[44px] px-4 rounded-lg bg-raid-strong hover:bg-raid-primary text-white font-sans text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shadow-none"
+              >
+                <Send className="w-3.5 h-3.5 mr-1.5" />
+                <span>SUBMIT PROOF</span>
+              </Button>
+            ) : !isServerSessionAuthenticated && onRequireVerificationRedirect ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="lg"
+                data-raid-submit-proof="true"
+                data-testid={`raid-submit-proof-${campaign.id}`}
+                onClick={() => onRequireVerificationRedirect(campaign.id)}
+                className="w-full min-h-[44px] px-4 rounded-lg bg-raid-strong hover:bg-raid-primary text-white font-sans text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shadow-none"
+              >
+                <Send className="w-3.5 h-3.5 mr-1.5" />
+                <span>SUBMIT PROOF</span>
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                data-raid-submit-proof="true"
+                data-testid={`raid-submit-proof-${campaign.id}`}
+                disabled={
+                  submitting ||
+                  !isWalletConnected ||
+                  !isSigningSupported ||
+                  isWalletMismatched ||
+                  !cleanWallet ||
+                  !cleanHandle ||
+                  !cleanRetweet
+                }
+                className="w-full min-h-[44px] px-4 rounded-lg bg-raid-strong hover:bg-raid-primary text-white font-sans text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shadow-none"
+              >
+                {submitting ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin mr-1.5" />
+                    <span>Submitting Proof...</span>
+                  </>
+                ) : !isSigningSupported ? (
+                  <>
+                    <AlertCircle className="w-3.5 h-3.5 mr-1.5" />
+                    <span>Signing Unsupported</span>
+                  </>
+                ) : isWalletMismatched ? (
+                  <>
+                    <AlertCircle className="w-3.5 h-3.5 text-amber mr-1.5" />
+                    <span>Wallet Address Mismatch</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-3.5 h-3.5 mr-1.5" />
+                    <span>SUBMIT PROOF</span>
+                  </>
+                )}
+              </Button>
+            )}
           </form>
         )}
       </div>

@@ -26,13 +26,10 @@ import { TokenArtwork } from './TokenArtwork';
 import { AlphaCallCard } from './AlphaCallCard';
 import { MarketDataBadge, compareChangeDesc, formatChangePct } from './MarketDataBadge';
 import { DashboardStakingCard } from '@/components/stake/DashboardStakingCard';
-import { NextStepCard } from '@/components/dashboard/NextStepCard';
-import { NextStepCardSkeleton } from '@/components/dashboard/skeletons/NextStepCardSkeleton';
 import { SignalsGridSkeleton } from '@/components/dashboard/skeletons/SignalsGridSkeleton';
 import { StakeFormSkeleton } from '@/components/dashboard/skeletons/StakeFormSkeleton';
 import { TrustStripSkeleton } from '@/components/dashboard/skeletons/TrustStripSkeleton';
 import { TrustStrip, type TrustMetrics } from '@/components/trust/TrustStrip';
-import { resolveUserState, stateMeta } from '@/lib/state/resolveUserState';
 import { StakeClientView, type InitialStakeData } from '@/components/stake/StakeClientView';
 import { AlphaInspectorModal, getPrimaryMarketUrl } from './AlphaInspectorModal';
 import { CampaignSection } from '@/components/campaigns/CampaignSection';
@@ -144,6 +141,7 @@ export const IncubatorHub: React.FC = () => {
 
   const [fallbackTab, setFallbackTab] = useState<DashboardTab>('OVERVIEW');
   const [selectedRaidId, setSelectedRaidId] = useState<string | null>(null);
+  const [pendingRaidId, setPendingRaidId] = useState<string | null>(null);
   const currentTab: DashboardTab = navCtx ? navCtx.activeWorkspace : fallbackTab;
 
   // Strictly isolated per-workspace filter states (Section 10)
@@ -518,6 +516,104 @@ export const IncubatorHub: React.FC = () => {
       active = false;
     };
   }, [authChecking, authSession, isLiveSessionMode, navigateToTab]);
+
+  // Clear pending Raid ID only on a genuine connected -> disconnected transition
+  const prevConnectedForPendingRaidRef = useRef(connected);
+  useEffect(() => {
+    const wasConnected = prevConnectedForPendingRaidRef.current;
+    prevConnectedForPendingRaidRef.current = connected;
+    if (wasConnected && !connected && pendingRaidId) {
+      queueMicrotask(() => setPendingRaidId(null));
+    }
+  }, [connected, pendingRaidId]);
+
+  // Amendment 04 §10.1: Guest clicks SUBMIT PROOF -> connect in place -> query server auth state
+  // -> if verified allow normal flow, else save RAIDS return destination with raidId & redirect to Overview.
+  const handleGuestSubmitProof = useCallback(
+    (raidId: string) => {
+      setSelectedRaidId(raidId);
+      setPendingRaidId(raidId);
+      connectWallet();
+    },
+    [connectWallet]
+  );
+
+  const handleRequireRaidVerification = useCallback(
+    (raidId: string) => {
+      if (!isLiveSessionMode || !connected || !publicKeyBase58 || isWalletVerified) return;
+      const entitlement = {
+        isMember: currentMembershipTier === 'MEMBER' || currentMembershipTier === 'PRO',
+        isPro: currentMembershipTier === 'PRO',
+        isAdmin: Boolean(isAdmin),
+      };
+      setSelectedRaidId(raidId);
+      initiateVerifiedNavigationOrRedirect({
+        target: { workspace: 'RAIDS', raidId },
+        authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
+        entitlement,
+        clearDismissal: dismissal?.clearWalletDismissal,
+        navigateToOverview: () => navigateToTab('OVERVIEW', { explicitTabParam: true }),
+      });
+    },
+    [
+      authSession,
+      connected,
+      currentMembershipTier,
+      dismissal,
+      isAdmin,
+      isLiveSessionMode,
+      isWalletVerified,
+      navigateToTab,
+      publicKeyBase58,
+    ]
+  );
+
+  useEffect(() => {
+    if (
+      !pendingRaidId ||
+      currentTab !== 'SOCIAL' ||
+      !isLiveSessionMode ||
+      !connected ||
+      !publicKeyBase58 ||
+      authChecking
+    ) {
+      return;
+    }
+
+    const capturedRaidId = pendingRaidId;
+    queueMicrotask(() => {
+      setPendingRaidId(null);
+      if (isWalletVerified) {
+        setSelectedRaidId(capturedRaidId);
+        return;
+      }
+      const entitlement = {
+        isMember: currentMembershipTier === 'MEMBER' || currentMembershipTier === 'PRO',
+        isPro: currentMembershipTier === 'PRO',
+        isAdmin: Boolean(isAdmin),
+      };
+      initiateVerifiedNavigationOrRedirect({
+        target: { workspace: 'RAIDS', raidId: capturedRaidId },
+        authSession: { ...authSession, walletConnected: true, walletAddress: publicKeyBase58, cryptoVerified: false },
+        entitlement,
+        clearDismissal: dismissal?.clearWalletDismissal,
+        navigateToOverview: () => navigateToTab('OVERVIEW', { explicitTabParam: true }),
+      });
+    });
+  }, [
+    authChecking,
+    authSession,
+    connected,
+    currentMembershipTier,
+    currentTab,
+    dismissal,
+    isAdmin,
+    isLiveSessionMode,
+    isWalletVerified,
+    navigateToTab,
+    pendingRaidId,
+    publicKeyBase58,
+  ]);
 
   // Sync raidId highlight/scroll when landing on SOCIAL with ?raidId=
   useEffect(() => {
@@ -1073,39 +1169,8 @@ export const IncubatorHub: React.FC = () => {
                       <Suspense fallback={<TrustStripSkeleton />}>
                         <TrustStrip metrics={trustMetrics} />
                       </Suspense>
-                      <Suspense fallback={<NextStepCardSkeleton />}>
-                        {(() => {
-                          const resolvedTier =
-                            tier.id === 'PRO' || isAdmin
-                              ? 'pro'
-                              : tier.id === 'LAB_MEMBER'
-                                ? 'member'
-                                : 'free';
-                          const stakeState = resolveUserState({
-                            connected,
-                            needsSignature,
-                            hasActiveSession: isWalletVerified,
-                            tier: resolvedTier,
-                            telegramConnected: resolvedTier === 'pro' || resolvedTier === 'member',
-                            stakeUsd: stakeStatusData?.stake?.amount_usd ?? 0,
-                          });
-                          const meta = stateMeta[stakeState];
-                          if (stakeState === 'pro_active') return null;
-                          return (
-                            <NextStepCard
-                              state={stakeState}
-                              meta={meta}
-                              onAction={(actKey) => {
-                                if (actKey === 'connect') connectWallet();
-                                else if (actKey === 'sign') navigateToTab('OVERVIEW');
-                                else if (actKey === 'retry') void refreshAll();
-                              }}
-                            />
-                          );
-                        })()}
-                      </Suspense>
                       <ErrorBoundary panelName="StakePoint Pool Card">
-                        <DashboardStakingCard showTelegram={false} />
+                        <DashboardStakingCard showTelegram={false} hideActionButton={true} />
                       </ErrorBoundary>
                     </div>
 
@@ -1178,9 +1243,12 @@ export const IncubatorHub: React.FC = () => {
                     isAdmin={false}
                     campaigns={campaigns}
                     loading={campaignsLoading}
+                    selectedRaidId={selectedRaidId}
                     favoritedIds={favorites.filter((f) => f.kind === 'RAID').map((f) => f.id)}
                     onToggleFavorite={connected && toggleFavorite ? (campaignId) => toggleFavorite('RAID', campaignId) : undefined}
                     onRefresh={fetchCampaigns}
+                    onGuestSubmitProof={handleGuestSubmitProof}
+                    onRequireVerificationRedirect={handleRequireRaidVerification}
                   />
                 </ErrorBoundary>
               </div>
