@@ -69,17 +69,17 @@ export const TerminalHeader: React.FC = () => {
   const isDashboardRoute = pathname?.startsWith('/dashboard');
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-ink-900/95 border-b border-ink-700">
+    <header className="sticky top-0 z-40 w-full bg-canvas border-b border-default">
       <div className="max-w-terminal mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
         {/* Left: Hex Cube Icon + Bold TrenchLabsHQ Wordmark */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <Link
             href="/"
-            className="flex items-center gap-1.5 sm:gap-3 min-w-0 group cursor-pointer rounded-lg tl-focus-ring"
+            className="flex items-center gap-1.5 sm:gap-3 min-w-0 group cursor-pointer rounded-input focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
             title="Go to TrenchLabs Landing Page"
           >
             <HexCubeLogo />
-            <span className="font-sans font-extrabold tracking-tight text-sm sm:text-xl text-tl-primary truncate">
+            <span className="font-sans font-extrabold tracking-tight text-sm sm:text-xl text-text-primary truncate">
               Trench<span className="text-mint-400">Labs</span>HQ
             </span>
           </Link>
@@ -90,7 +90,7 @@ export const TerminalHeader: React.FC = () => {
           <button
             type="button"
             onClick={handleOpenCommandPalette}
-            className="flex-1 max-w-[260px] h-10 px-3 rounded-lg bg-ink-850 hover:bg-ink-800 border border-ink-700 hover:border-mint-500 text-xs text-tl-secondary hover:text-tl-primary inline-flex items-center justify-between gap-2 transition-colors cursor-pointer tl-focus-ring"
+            className="flex-1 max-w-[260px] h-10 px-3 rounded-input bg-input hover:bg-elevated border border-default hover:border-accent text-xs text-text-secondary hover:text-text-primary inline-flex items-center justify-between gap-2 transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
             title="Open quick jump & call lookup (Ctrl+K)"
             aria-label="Quick jump and call lookup"
           >
@@ -98,7 +98,7 @@ export const TerminalHeader: React.FC = () => {
               <Search className="w-3.5 h-3.5 text-mint-400 shrink-0" />
               <span className="truncate">Quick jump &amp; token lookup...</span>
             </span>
-            <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-ink-800 border border-ink-600 font-mono text-[10px] font-semibold text-tl-tertiary shrink-0">
+            <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-badge bg-surface border border-default font-mono text-[10px] font-semibold text-text-tertiary shrink-0">
               <Command className="w-2.5 h-2.5" />K
             </kbd>
           </button>
@@ -107,9 +107,9 @@ export const TerminalHeader: React.FC = () => {
             href="/dashboard"
             onClick={handleDashboardClick}
             title="Open Lab Analysis terminal"
-            className={`h-10 px-3.5 rounded-lg border font-sans text-xs font-semibold uppercase tracking-wide inline-flex items-center gap-1.5 transition-colors shrink-0 tl-focus-ring ${pathname === '/dashboard'
-              ? 'bg-ink-800 border-mint-500/60 text-mint-400'
-              : 'bg-ink-850 hover:bg-ink-800 border-ink-700 hover:border-ink-500 text-tl-primary'
+            className={`h-10 px-3.5 rounded-input border font-sans text-xs font-semibold uppercase tracking-wide inline-flex items-center gap-1.5 transition-colors shrink-0 focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring ${pathname === '/dashboard'
+              ? 'bg-elevated border-accent text-mint-400'
+              : 'bg-surface hover:bg-elevated border-default hover:border-strong text-text-primary'
               }`}
           >
             <span>Dashboard</span>
@@ -118,9 +118,9 @@ export const TerminalHeader: React.FC = () => {
           {!isDashboardRoute && (
             <Link
               href="/ledger"
-              className={`h-10 px-3.5 rounded-lg border font-sans text-xs font-semibold uppercase tracking-wide inline-flex items-center gap-1.5 transition-colors shrink-0 tl-focus-ring ${pathname === '/ledger'
-                ? 'bg-ink-800 border-mint-500/60 text-mint-400'
-                : 'bg-ink-850 hover:bg-ink-800 border-ink-700 hover:border-ink-500 text-tl-primary'
+              className={`h-10 px-3.5 rounded-input border font-sans text-xs font-semibold uppercase tracking-wide inline-flex items-center gap-1.5 transition-colors shrink-0 focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring ${pathname === '/ledger'
+                ? 'bg-elevated border-accent text-mint-400'
+                : 'bg-surface hover:bg-elevated border-default hover:border-strong text-text-primary'
                 }`}
             >
               <span>Ledger</span>
@@ -131,9 +131,9 @@ export const TerminalHeader: React.FC = () => {
             href={communityUrl}
             target="_blank"
             rel="noreferrer"
-            className="h-10 px-3.5 rounded-lg bg-ink-850 hover:bg-ink-800 border border-ink-600 hover:border-ink-500 text-tl-secondary hover:text-tl-primary font-sans text-xs font-semibold uppercase tracking-wide inline-flex items-center gap-1.5 transition-colors shrink-0 tl-focus-ring"
+            className="h-10 px-3.5 rounded-input bg-surface hover:bg-elevated border border-default hover:border-strong text-text-secondary hover:text-text-primary font-sans text-xs font-semibold uppercase tracking-wide inline-flex items-center gap-1.5 transition-colors shrink-0 focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
           >
-            <Send className="w-3.5 h-3.5 text-tl-secondary" />
+            <Send className="w-3.5 h-3.5 text-text-secondary" />
             <span>Community</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </a>
@@ -150,9 +150,9 @@ export const TerminalHeader: React.FC = () => {
                 data-testid="header-wallet-control"
                 data-stake-secondary={isStakeRoute ? 'true' : 'false'}
                 onClick={switchWallet}
-                className={`h-9 sm:h-10 px-2.5 sm:px-3 font-mono text-[11px] sm:text-xs flex items-center gap-1.5 sm:gap-2 tabular-nums ${isStakeRoute
-                  ? 'bg-transparent border-ink-700 text-tl-secondary hover:text-tl-primary'
-                  : 'text-tl-primary'
+                className={`h-10 px-2.5 sm:px-3 font-mono text-[11px] sm:text-xs flex items-center gap-1.5 sm:gap-2 tabular-nums ${isStakeRoute
+                  ? 'bg-transparent border-default text-text-secondary hover:text-text-primary'
+                  : 'border-mint-700 text-text-primary'
                   }`}
                 title="Switch Solana Wallet"
                 aria-label="Switch Solana Wallet"
@@ -161,12 +161,12 @@ export const TerminalHeader: React.FC = () => {
                   className={`w-2 h-2 rounded-full ${!authSession.cryptoVerified
                     ? 'bg-status-warning'
                     : tier.id === 'LOCKED'
-                      ? 'bg-ink-500'
-                      : 'bg-mint-400'
+                      ? 'bg-graphite-500'
+                      : 'bg-status-success'
                     }`}
                 />
                 <span className="font-semibold">{shortAddress}</span>
-                <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-ink-900 border border-ink-600 uppercase text-tl-secondary">
+                <span className="hidden sm:inline-block px-2 py-0.5 rounded-badge text-[10px] font-mono font-semibold uppercase tracking-[0.05em] border border-mint-700 bg-mint-900/40 text-mint-300">
                   {!authSession.cryptoVerified
                     ? 'UNVERIFIED'
                     : authSession.isAdmin
@@ -184,7 +184,7 @@ export const TerminalHeader: React.FC = () => {
                 variant="ghost"
                 size="sm"
                 onClick={handleDisconnect}
-                className="w-9 h-9 sm:w-10 sm:h-10 p-0 border border-ink-700 text-tl-secondary hover:text-status-error hover:border-status-error/50"
+                className="w-10 h-10 p-0 border border-default text-text-secondary hover:text-status-error hover:border-status-error/30"
                 title="Disconnect Wallet"
                 aria-label="Disconnect Wallet"
               >
@@ -199,7 +199,7 @@ export const TerminalHeader: React.FC = () => {
               data-testid="header-wallet-control"
               data-stake-secondary={isStakeRoute ? 'true' : 'false'}
               onClick={connectWallet}
-              className="border border-ink-700 hover:border-ink-500 text-xs font-mono font-semibold uppercase tracking-wide gap-1.5 shrink-0"
+              className="h-10 border border-mint-700 hover:border-mint-500 text-mint-400 text-xs font-mono font-semibold uppercase tracking-wide gap-1.5 shrink-0"
             >
               <Wallet className="w-3.5 h-3.5" />
               <span>CONNECT</span>
@@ -213,7 +213,7 @@ export const TerminalHeader: React.FC = () => {
             onClick={() => drawer?.openDrawer()}
             aria-label="Open Account Drawer"
             title="Account Drawer"
-            className="relative h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-ink-600 bg-ink-850 hover:bg-ink-800 hover:border-mint-400 text-tl-primary inline-flex items-center justify-center transition-colors shrink-0 tl-focus-ring"
+            className="relative h-10 w-10 rounded-full border border-mint-700 bg-surface hover:bg-elevated hover:border-mint-500 text-text-primary inline-flex items-center justify-center transition-colors shrink-0 focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
           >
             {connected && authSession.cryptoVerified ? (
               <span className="font-mono text-xs font-bold text-mint-400 uppercase">
@@ -226,13 +226,13 @@ export const TerminalHeader: React.FC = () => {
                       : 'FR'}
               </span>
             ) : (
-              <User className="w-4 h-4 text-tl-secondary" />
+              <User className="w-4 h-4 text-text-secondary" />
             )}
             {drawer?.hasPendingSubmissionNotification && (
               <span
                 data-testid="account-drawer-notification-dot"
                 aria-label="Pending submission notification"
-                className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-mint-400 border border-ink-900"
+                className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-status-success border border-default"
               />
             )}
           </button>
@@ -240,11 +240,11 @@ export const TerminalHeader: React.FC = () => {
       </div>
 
       {/* Mobile Sub-bar: Quick Jump + Route Shortcuts on Mobile */}
-      <div className="md:hidden px-3 py-2 border-t border-ink-700 bg-ink-900 flex items-center gap-2">
+      <div className="md:hidden px-3 py-2 border-t border-default bg-canvas flex items-center gap-2">
         <button
           type="button"
           onClick={handleOpenCommandPalette}
-          className="flex-1 h-10 px-3 rounded-lg bg-ink-850 border border-ink-700 hover:border-mint-500 text-xs text-tl-secondary hover:text-tl-primary inline-flex items-center gap-2 font-sans cursor-pointer truncate tl-focus-ring"
+          className="flex-1 h-10 px-3 rounded-input bg-input border border-default hover:border-accent text-xs text-text-secondary hover:text-text-primary inline-flex items-center gap-2 font-sans cursor-pointer truncate focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
           aria-label="Quick jump and token lookup"
         >
           <Search className="w-3.5 h-3.5 text-mint-400 shrink-0" />
@@ -253,9 +253,9 @@ export const TerminalHeader: React.FC = () => {
         <Link
           href="/dashboard"
           onClick={handleDashboardClick}
-          className={`h-10 px-3 rounded-lg border font-sans text-xs font-semibold uppercase inline-flex items-center shrink-0 transition-colors tl-focus-ring ${pathname === '/dashboard'
-            ? 'bg-ink-800 border-mint-500/60 text-mint-400'
-            : 'bg-ink-850 border-ink-700 text-tl-primary'
+          className={`h-10 px-3 rounded-input border font-sans text-xs font-semibold uppercase inline-flex items-center shrink-0 transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring ${pathname === '/dashboard'
+            ? 'bg-elevated border-accent text-mint-400'
+            : 'bg-surface border-default text-text-primary'
             }`}
         >
           Dashboard
@@ -263,9 +263,9 @@ export const TerminalHeader: React.FC = () => {
         {!isDashboardRoute && (
           <Link
             href="/ledger"
-            className={`h-10 px-3 rounded-lg border font-sans text-xs font-semibold uppercase inline-flex items-center shrink-0 transition-colors tl-focus-ring ${pathname === '/ledger'
-              ? 'bg-ink-800 border-mint-500/60 text-mint-400'
-              : 'bg-ink-850 border-ink-700 text-tl-primary'
+            className={`h-10 px-3 rounded-input border font-sans text-xs font-semibold uppercase inline-flex items-center shrink-0 transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring ${pathname === '/ledger'
+              ? 'bg-elevated border-accent text-mint-400'
+              : 'bg-surface border-default text-text-primary'
               }`}
           >
             Ledger

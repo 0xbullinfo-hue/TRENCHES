@@ -231,10 +231,10 @@ export function DashboardSidebar({
     const isActive = item.id === active;
     const state = itemState[item.id] ?? {};
     const Icon = item.icon;
-    const classes = `group relative flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left font-sans text-[13px] font-semibold transition-colors tl-focus-ring ${
+    const classes = `group relative flex min-h-[44px] w-full items-center gap-3 rounded-input px-3 text-left font-sans text-[13px] font-semibold transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring ${
       isActive
-        ? 'bg-ink-800 text-tl-primary border border-ink-600'
-        : 'border border-transparent text-tl-secondary hover:bg-ink-850 hover:text-tl-primary'
+        ? 'border-l-2 border-accent text-mint-400 bg-elevated'
+        : 'border border-transparent text-text-secondary hover:bg-elevated hover:text-text-primary'
     } ${collapsed ? 'md:justify-center md:px-0' : ''}`;
 
     const showBadge =
@@ -247,12 +247,12 @@ export function DashboardSidebar({
         {isActive && (
           <span
             aria-hidden="true"
-            className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-mint-400"
+            className="sr-only"
           />
         )}
         <Icon
           className={`h-[18px] w-[18px] shrink-0 ${
-            isActive ? 'text-mint-400' : 'text-tl-tertiary group-hover:text-tl-primary'
+            isActive ? 'text-mint-400' : 'text-text-tertiary group-hover:text-text-primary'
           }`}
         />
         <span className={`min-w-0 flex-1 truncate ${labelClass}`}>{item.label}</span>
@@ -260,10 +260,10 @@ export function DashboardSidebar({
           <span className={`ml-auto items-center gap-1.5 ${collapsed ? 'flex md:hidden' : 'flex'}`}>
             <span
               data-testid={`${item.testId}-badge`}
-              className={`min-w-[22px] rounded px-1.5 py-0.5 text-center font-mono text-[10px] font-bold tnum ${
+              className={`min-w-[22px] rounded-badge px-2 py-0.5 text-center font-mono text-[10px] font-semibold uppercase tracking-[0.05em] tnum ${
                 isActive
-                  ? 'bg-mint-400 text-tl-inverse'
-                  : 'bg-ink-850 text-tl-secondary border border-ink-700'
+                  ? 'border border-mint-700 bg-mint-900/40 text-mint-300'
+                  : 'border border-graphite-600 bg-graphite-750 text-text-tertiary'
               }`}
             >
               {state.count}
@@ -314,7 +314,7 @@ export function DashboardSidebar({
   return (
     <>
       {/* Mobile workspace header bar */}
-      <div className="md:hidden flex items-center justify-between gap-3 px-4 py-3 border-b border-ink-700 bg-ink-900">
+      <div className="md:hidden flex items-center justify-between gap-3 px-4 py-3 border-b border-default bg-canvas">
         <div className="flex items-center gap-3 min-w-0">
           <button
             ref={mobileTriggerRef}
@@ -324,17 +324,17 @@ export function DashboardSidebar({
             aria-label="Open dashboard navigation"
             aria-expanded={mobileOpen}
             aria-controls="dashboard-sidebar"
-            className="h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-lg bg-ink-850 border border-ink-700 text-tl-primary hover:border-ink-500 tl-focus-ring cursor-pointer"
+            className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-input bg-surface border border-default text-text-primary hover:bg-elevated hover:border-strong focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring cursor-pointer"
           >
             <Menu className="h-5 w-5" />
           </button>
           <div className="min-w-0 flex items-center gap-2">
             <ActiveIcon className="h-4 w-4 text-mint-400 shrink-0" />
             <div className="min-w-0">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-tl-tertiary leading-none">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-tertiary leading-none">
                 Lab Analysis
               </div>
-              <div className="font-sans text-sm font-bold text-tl-primary truncate mt-0.5">
+              <div className="font-sans text-sm font-bold text-text-primary truncate mt-0.5">
                 {activeItem.label}
               </div>
             </div>
@@ -348,7 +348,7 @@ export function DashboardSidebar({
           type="button"
           aria-label="Close navigation overlay"
           onClick={() => setMobileOpen(false)}
-          className="md:hidden fixed inset-0 z-[60] bg-ink-950/80"
+          className="md:hidden fixed inset-0 z-[60] bg-canvas/80 focus:ring-2 focus:ring-focus focus:ring-offset-2"
         />
       )}
 
@@ -359,18 +359,18 @@ export function DashboardSidebar({
         role={mobileOpen ? 'dialog' : undefined}
         aria-modal={mobileOpen ? true : undefined}
         aria-label="Dashboard navigation"
-        className={`flex flex-col bg-ink-900 border-r border-ink-700
+        className={`flex flex-col bg-canvas border-r border-default
           max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-[70] max-md:w-[min(84vw,300px)] max-md:transition-transform max-md:duration-200
           ${mobileOpen ? 'max-md:translate-x-0' : 'max-md:-translate-x-full max-md:invisible'}
           md:sticky md:top-20 md:h-[calc(100vh-5rem)] md:shrink-0 md:transition-[width] md:duration-200
           ${desktopWidthClass}`}
       >
-        <div className="flex h-14 items-center justify-between gap-2 px-4 border-b border-ink-700">
+        <div className="flex h-14 items-center justify-between gap-2 px-4 border-b border-default">
           <div className={`min-w-0 ${blockClass}`}>
-            <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-tl-tertiary">
+            <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-text-tertiary">
               TrenchLabs
             </div>
-            <div className="font-sans text-sm font-extrabold text-tl-primary tracking-tight">
+            <div className="font-sans text-sm font-extrabold text-text-primary tracking-tight">
               Lab Analysis
             </div>
           </div>
@@ -383,7 +383,7 @@ export function DashboardSidebar({
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-expanded={!collapsed}
               title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-lg border border-transparent text-tl-secondary hover:bg-ink-850 hover:text-tl-primary tl-focus-ring cursor-pointer"
+              className="hidden md:inline-flex h-10 w-10 items-center justify-center rounded-input border border-transparent text-text-secondary hover:bg-elevated hover:text-text-primary focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring cursor-pointer"
             >
               {collapsed ? (
                 <ChevronRight className="h-4 w-4" />
@@ -395,7 +395,7 @@ export function DashboardSidebar({
               ref={mobileCloseBtnRef}
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="md:hidden h-10 w-10 inline-flex items-center justify-center rounded-lg text-tl-secondary hover:text-tl-primary tl-focus-ring cursor-pointer"
+              className="md:hidden h-10 w-10 inline-flex items-center justify-center rounded-input text-text-secondary hover:bg-elevated hover:text-text-primary focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring cursor-pointer"
               aria-label="Close navigation"
             >
               <X className="h-5 w-5" />
@@ -408,11 +408,11 @@ export function DashboardSidebar({
         </nav>
 
         <div className={`px-4 pb-5 ${blockClass}`}>
-          <div className="rounded-lg border border-ink-700 bg-ink-850 p-3">
-            <div className="flex items-center gap-2 font-sans text-[11px] font-bold text-tl-primary">
+          <div className="rounded-card border border-default bg-surface p-5">
+            <div className="flex items-center gap-2 font-sans text-[11px] font-bold text-text-primary">
               <Shield className="h-3.5 w-3.5 text-mint-400" /> Research responsibly
             </div>
-            <p className="mt-1 font-sans text-[10px] leading-relaxed text-tl-secondary">
+            <p className="mt-1 font-sans text-[10px] leading-relaxed text-text-secondary">
               Independent research terminal. Always DYOR and manage risk.
             </p>
           </div>

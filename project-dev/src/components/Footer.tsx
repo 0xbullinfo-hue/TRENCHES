@@ -27,57 +27,57 @@ export const Footer: React.FC = () => {
   };
 
   return (
-    <footer className="w-full bg-canvas border-t border-border-default font-sans text-xs text-muted mt-auto">
+    <footer className="w-full bg-canvas border-t border-default font-sans text-xs text-text-secondary mt-auto">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-10">
         {/* Multi-Column Technical Structure */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
           {/* Brand (4 cols) */}
           <div className="lg:col-span-4 space-y-4">
-            <Link href="/" className="flex items-center gap-2.5">
+            <Link href="/" className="flex items-center gap-2.5 rounded-input focus:ring-2 focus:ring-focus focus:ring-offset-2">
               <HexCubeLogo />
-              <span className="font-sans font-extrabold tracking-tight text-xl text-white">
-                Trench<span className="text-brand">Labs</span>HQ
+              <span className="font-sans font-extrabold tracking-tight text-xl text-text-primary">
+                Trench<span className="text-mint-400">Labs</span>HQ
               </span>
             </Link>
-            <p className="font-sans text-xs text-muted leading-relaxed max-w-sm">
+            <p className="font-sans text-xs text-text-secondary leading-relaxed max-w-sm">
               The premier crypto intelligence terminal in the trenches. Multi-chain curation, disciplined take-profit milestones, and community reward campaigns.
             </p>
-            <div className="flex items-center gap-2 font-mono text-[11px] text-muted">
-              <span className="w-2 h-2 rounded-full bg-brand" />
+            <div className="flex items-center gap-2 font-mono text-[11px] text-text-tertiary">
+              <span className="w-2 h-2 rounded-full bg-status-success" />
               <span>Token: $H42 • Solana Native</span>
             </div>
           </div>
 
           {/* Platform (3 cols) */}
           <div className="lg:col-span-3 space-y-3">
-            <div className="font-sans text-xs font-bold uppercase tracking-wider text-white">
+            <div className="font-sans text-xs font-bold uppercase tracking-wider text-text-primary">
               PLATFORM
             </div>
             <ul className="space-y-2">
               <li>
-                <Link href="/#hero-section" className="hover:text-brand transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                <Link href="/#hero-section" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
                   Home
                 </Link>
               </li>
               <li>
-                <Link href="/#how-it-works" className="hover:text-brand transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                <Link href="/#how-it-works" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
                   How The Lab Works
                 </Link>
               </li>
               <li>
-                <Link href="/#pipeline-section" className="hover:text-brand transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                <Link href="/#pipeline-section" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
                   Incubator Pipeline
                 </Link>
               </li>
               <li>
-                <Link href="/#choose-your-access" className="hover:text-brand transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                <Link href="/#choose-your-access" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
                   Membership Tiers
                 </Link>
               </li>
               <li>
-                <Link href="/ledger" className="hover:text-brand transition-colors inline-flex items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                <Link href="/ledger" className="hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
                   <span>Performance Ledger</span>
-                  <ArrowUpRight className="w-3 h-3 text-brand" />
+                  <ArrowUpRight className="w-3 h-3 text-mint-400" />
                 </Link>
               </li>
             </ul>
@@ -85,7 +85,7 @@ export const Footer: React.FC = () => {
 
           {/* Community (2 cols) */}
           <div className="lg:col-span-2 space-y-3">
-            <div className="font-sans text-xs font-bold uppercase tracking-wider text-white">
+            <div className="font-sans text-xs font-bold uppercase tracking-wider text-text-primary">
               COMMUNITY
             </div>
             <ul className="space-y-2">
@@ -94,10 +94,10 @@ export const Footer: React.FC = () => {
                   href={communityUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-brand transition-colors inline-flex items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  className="hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 >
                   <span>Telegram</span>
-                  <ArrowUpRight className="w-3 h-3 text-muted" />
+                  <ArrowUpRight className="w-3 h-3 text-text-tertiary" />
                 </a>
               </li>
               <li>
@@ -105,10 +105,10 @@ export const Footer: React.FC = () => {
                   href={SOCIAL_LINKS.x}
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-brand transition-colors inline-flex items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  className="hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 >
                   <span>X (Twitter)</span>
-                  <ArrowUpRight className="w-3 h-3 text-muted" />
+                  <ArrowUpRight className="w-3 h-3 text-text-tertiary" />
                 </a>
               </li>
             </ul>
@@ -116,14 +116,14 @@ export const Footer: React.FC = () => {
 
           {/* Resources & Contracts (3 cols) */}
           <div className="lg:col-span-3 space-y-3">
-            <div className="font-sans text-xs font-bold uppercase tracking-wider text-white">
+            <div className="font-sans text-xs font-bold uppercase tracking-wider text-text-primary">
               RESOURCES
             </div>
             <ul className="space-y-2">
               <li>
                 {BUY_LOCK ? (
                   <span
-                    className="inline-flex items-center gap-1 text-muted cursor-not-allowed"
+                    className="inline-flex items-center gap-1 text-text-disabled cursor-not-allowed"
                     aria-disabled="true"
                     title="Available soon"
                   >
@@ -134,10 +134,10 @@ export const Footer: React.FC = () => {
                     href={BUY_LINKS.pump}
                     target="_blank"
                     rel="noreferrer"
-                    className="hover:text-brand transition-colors inline-flex items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                    className="hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded focus:ring-2 focus:ring-focus focus:ring-offset-2"
                   >
                     <span>Buy on Pump.fun</span>
-                    <ArrowUpRight className="w-3 h-3 text-brand" />
+                    <ArrowUpRight className="w-3 h-3 text-mint-400" />
                   </a>
                 )}
               </li>
@@ -146,14 +146,14 @@ export const Footer: React.FC = () => {
                   href={SOLSCAN.token(GENESIS_MINT)}
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-brand transition-colors inline-flex items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  className="hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 >
                   <span>Solscan SPL Explorer</span>
-                  <ArrowUpRight className="w-3 h-3 text-muted" />
+                  <ArrowUpRight className="w-3 h-3 text-text-tertiary" />
                 </a>
               </li>
               <li>
-                <Link href="/dashboard" className="hover:text-brand transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                <Link href="/dashboard" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
                   Terminal Login
                 </Link>
               </li>
@@ -162,20 +162,20 @@ export const Footer: React.FC = () => {
         </div>
 
         {/* Legal & Risk Disclosures (Section 3.10) */}
-        <div className="pt-8 border-t border-border-default/60 space-y-3">
-          <div className="font-sans text-[11px] font-bold uppercase tracking-wider text-muted">
+        <div className="pt-8 border-t border-default space-y-3">
+          <div className="font-sans text-[11px] font-bold uppercase tracking-wider text-text-tertiary">
             LEGAL &amp; RISK DISCLOSURE
           </div>
-          <p className="font-sans text-[11px] text-muted/80 leading-relaxed">
+          <p className="font-sans text-[11px] text-text-secondary leading-relaxed">
             TrenchLabsHQ is an experimental crypto research and intelligence incubator. All information, trade signals, risk parameters, and take-profit milestones provided on this platform or associated community channels are strictly for educational and informational purposes. TrenchLabs does not execute trades, manage funds, or provide personalized financial or investment advice. Trading digital assets involves severe risk of loss. Always conduct independent research (DYOR) and never trade capital you cannot afford to lose.
           </p>
         </div>
 
         {/* Bottom Copyright & Back to Top Row */}
-        <div className="pt-6 border-t border-border-default/40 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+        <div className="pt-6 border-t border-default flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
           <div className="flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-brand" />
-            <span className="text-white font-medium">
+            <span className="w-1.5 h-1.5 rounded-full bg-status-success" />
+            <span className="text-text-primary font-medium">
               TrenchLabsHQ © 2026 — Built in the Trenches. All rights reserved.
             </span>
           </div>
@@ -183,7 +183,7 @@ export const Footer: React.FC = () => {
           <Link
             href={isHomePage ? '#hero-section' : '/#hero-section'}
             onClick={handleBackToTop}
-            className="inline-flex items-center gap-1 text-muted hover:text-brand font-bold uppercase transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="inline-flex items-center gap-1 text-text-secondary hover:text-mint-400 font-bold uppercase transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2"
           >
             <span>BACK TO TOP</span>
             <ArrowUp className="w-3.5 h-3.5" />

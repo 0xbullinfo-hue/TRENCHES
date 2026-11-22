@@ -262,11 +262,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           onClick={openPalette}
           data-testid="command-palette-trigger"
           aria-label="Open command palette (Ctrl+K or Command+K)"
-          className="h-9 px-3 rounded-lg bg-surface-card border border-border-default hover:border-brand text-muted hover:text-white font-mono text-xs inline-flex items-center gap-2 shadow-sm"
+          className="h-10 px-3 rounded-input bg-surface border border-default hover:border-accent text-text-secondary hover:text-text-primary font-mono text-xs inline-flex items-center gap-2"
         >
-          <Command className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
+          <Command className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
           <span>Search &amp; jump</span>
-          <kbd className="px-1.5 py-0.5 rounded bg-surface border border-border-default text-[10px] text-white font-mono">
+          <kbd className="px-1.5 py-0.5 rounded-badge bg-input border border-default text-[10px] text-text-primary font-mono">
             ⌘K
           </kbd>
         </Button>
@@ -285,17 +285,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             tabIndex={-1}
             aria-label="Dismiss command palette"
             onClick={closePalette}
-            className="fixed inset-0 cursor-default focus:outline-none"
+            className="fixed inset-0 cursor-default focus:ring-2 focus:ring-focus focus:ring-offset-2"
           />
           <Cmdk
             label="Command palette"
             shouldFilter={false}
             loop
-            className="relative z-10 w-full max-w-xl rounded-xl bg-surface border border-brand/40 shadow-lg overflow-hidden"
+            className="relative z-10 w-full max-w-xl rounded-card bg-surface border border-default overflow-hidden"
           >
             {/* Search Input Header */}
-            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-border-default bg-surface-card">
-              <Search className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-default bg-input">
+              <Search className="w-4 h-4 text-mint-400 shrink-0" aria-hidden="true" />
               <Cmdk.Input
                 ref={inputRef}
                 value={localQuery}
@@ -303,7 +303,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 placeholder="Search calls (token, CA, chain) or jump to page..."
                 aria-label="Command palette search"
                 data-testid="command-palette-input"
-                className="flex-1 bg-transparent text-xs sm:text-sm text-white placeholder:text-dim focus:outline-none focus-visible:ring-1 focus-visible:ring-brand/60 rounded font-sans"
+                className="flex-1 bg-transparent text-xs sm:text-sm text-text-primary placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2 rounded-input font-sans"
               />
               {localQuery && (
                 <Button
@@ -312,7 +312,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   size="sm"
                   onClick={() => setLocalQuery('')}
                   aria-label="Clear palette query"
-                  className="h-7 w-7 p-0 text-muted hover:text-white"
+                  className="h-10 w-10 p-0 text-text-secondary hover:text-text-primary"
                 >
                   <X className="w-3.5 h-3.5" />
                 </Button>
@@ -324,7 +324,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 onClick={closePalette}
                 aria-label="Close command palette"
                 data-testid="command-palette-close"
-                className="h-7 px-2 font-mono text-[11px] text-muted hover:text-white border border-border-default rounded"
+                className="h-10 px-2 font-mono text-[11px] text-text-secondary hover:text-text-primary border border-default rounded-input"
               >
                 ESC
               </Button>
@@ -335,7 +335,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               aria-label="Command results"
               className="max-h-80 overflow-y-auto p-2 space-y-2"
             >
-              <Cmdk.Empty className="py-8 text-center font-mono text-xs text-muted">
+              <Cmdk.Empty className="py-8 text-center font-mono text-xs text-text-tertiary">
                 No matching calls or destinations found.
               </Cmdk.Empty>
 
@@ -343,37 +343,37 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 <Cmdk.Group
                   key={category}
                   heading={category}
-                  className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-dim"
+                  className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-text-tertiary"
                 >
                   {groupItems.map((item) => (
                     <Cmdk.Item
                       key={item.id}
                       value={item.id}
                       onSelect={() => handleSelectItem(item)}
-                      className="w-full py-2.5 px-3 rounded-lg flex items-center justify-between gap-3 text-left transition-colors cursor-pointer border border-transparent text-muted hover:bg-surface-card hover:text-white aria-selected:bg-surface-card aria-selected:border-brand/40 aria-selected:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+                      className="w-full py-2.5 px-3 rounded-input flex items-center justify-between gap-3 text-left transition-colors cursor-pointer border border-transparent text-text-secondary hover:bg-elevated hover:text-text-primary aria-selected:bg-elevated aria-selected:border-accent aria-selected:text-text-primary focus:ring-2 focus:ring-focus focus:ring-offset-2"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         {item.category === 'Alpha Call' ? (
-                          <Flame className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                          <Flame className="w-4 h-4 text-mint-400 shrink-0" aria-hidden="true" />
                         ) : item.category === 'Search Filter' ? (
-                          <Search className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                          <Search className="w-4 h-4 text-mint-400 shrink-0" aria-hidden="true" />
                         ) : (
-                          <Compass className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+                          <Compass className="w-4 h-4 text-text-tertiary shrink-0" aria-hidden="true" />
                         )}
                         <div className="min-w-0">
-                          <div className="font-sans text-xs font-bold text-white truncate">
+                          <div className="font-sans text-xs font-bold text-text-primary truncate">
                             {item.label}
                           </div>
-                          <div className="font-mono text-[11px] text-muted truncate">
+                          <div className="font-mono text-[11px] text-text-secondary truncate">
                             {item.subtitle}
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px] text-muted">
-                        <span className="px-1.5 py-0.5 rounded bg-surface border border-border-default">
+                      <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px] text-text-tertiary">
+                        <span className="px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 text-text-tertiary font-semibold uppercase tracking-[0.05em]">
                           {item.category}
                         </span>
-                        <ArrowRight className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
+                        <ArrowRight className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
                       </div>
                     </Cmdk.Item>
                   ))}
@@ -382,7 +382,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             </Cmdk.List>
 
             {/* Footer hint */}
-            <div className="px-4 py-2 border-t border-border-default bg-surface-card flex items-center justify-between font-mono text-[11px] text-muted">
+            <div className="px-4 py-2 border-t border-default bg-surface flex items-center justify-between font-mono text-[11px] text-text-tertiary">
               <span>Use ↑↓ arrows to navigate, Enter to select</span>
               <span>ESC to dismiss</span>
             </div>
