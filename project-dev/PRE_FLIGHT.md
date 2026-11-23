@@ -154,3 +154,10 @@ Inspected `src/app/globals.css`, `tailwind.config.ts`, `src/lib/theme/roles.ts`,
 - **Backend Scope:** `src/lib/chains.ts`, `src/lib/alpha-submissions.ts`, `src/server/alpha-submissions.ts`, `src/server/db.ts`, `src/server/ratelimit.ts`, `src/app/api/alpha-submissions/**`, `src/app/api/admin/alpha-submissions/**`, and `POST /api/alphas` (`sourceSubmissionId` 1-to-1 provenance).
 - **Verified Checks:** `npm run lint` (0 errors/warnings), `npm run typecheck` (0 errors), `npm test` (443/443), `npm run test:integration` (134/134).
 - **Remaining UI Scope:** Phase 7 (`SubmitAlphaWorkspace`) and Phase 8 (`ReviewQueueWorkspace`) remain scheduled and not yet started.
+
+---
+
+## Phase 9 Telegram Notification Deployment Qualification
+- **Multi-Instance Coordination:** Upstash Redis (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`) is required for shared multi-instance notification coordination (`claimNewCallNotification` via `kvLock`).
+- **In-Memory Fallback:** The process-local `notifiedNewCallIds` set is only a single-instance fallback and does **not** provide a multi-instance guarantee.
+- **Observability & Delivery Semantics:** Notification failures are logged and recoverable, and external Telegram Bot API delivery is not represented as exactly-once across external network retries.

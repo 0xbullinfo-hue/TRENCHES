@@ -116,41 +116,39 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
       data-raid-id={campaign.id}
       data-selected-raid={isSelected ? 'true' : 'false'}
       aria-label={`X Raid Campaign: ${campaign.title}`}
-      className={`group relative ${isCompleted ? 'bg-elevated' : 'bg-surface'} border border-default rounded-card p-5 flex flex-col justify-between h-full hover:bg-elevated hover:border-strong transition-colors duration-150 focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
-        isSelected ? 'border-strong ring-2 ring-focus' : ''
-      }`}
+      className={`group relative ${isCompleted || isExpired ? 'bg-elevated opacity-80' : 'bg-surface'
+        } border border-default rounded-card p-5 flex flex-col justify-between h-full hover:bg-elevated hover:border-strong transition-colors duration-150 focus:ring-2 focus:ring-focus focus:ring-offset-2 ${isSelected ? 'border-strong ring-2 ring-focus' : ''
+        }`}
     >
       <div>
         {/* Top Row: Category Tag + Platform + Campaign Status + Priority Pin */}
         <div className="flex items-center justify-between gap-2 pb-2.5">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="inline-flex items-center gap-1 rounded-badge border border-mint-700 bg-mint-900/40 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-mint-300">
-              <Sparkles className="w-3 h-3 text-mint-400" />
+            <span className="inline-flex items-center gap-1 rounded-badge border border-graphite-600 bg-graphite-750 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
+              <Sparkles className="w-3 h-3 text-text-secondary" />
               <span>SOCIAL RAID</span>
             </span>
 
             {/* Campaign Status (Section 4.4) */}
             <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-badge font-mono text-[10px] font-semibold uppercase tracking-[0.05em] ${
-                isCompleted
-                  ? 'bg-graphite-750 border border-graphite-600 text-text-tertiary'
-                  : isPaused
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-badge font-mono text-[10px] font-semibold uppercase tracking-[0.05em] ${isCompleted
+                ? 'bg-graphite-750 border border-graphite-600 text-text-secondary'
+                : isPaused
                   ? 'bg-status-warning/10 text-status-warning border border-status-warning/40'
                   : isExpired
-                  ? 'bg-status-error/10 text-status-error border border-status-error/40'
-                  : 'bg-mint-900/40 text-mint-300 border border-mint-700'
-              }`}
+                    ? 'bg-status-error/10 text-status-error border border-status-error/40'
+                    : 'bg-mint-900/40 text-mint-300 border border-mint-700'
+                }`}
             >
               <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  isCompleted
-                    ? 'bg-text-tertiary'
-                    : isPaused
+                className={`w-1.5 h-1.5 rounded-full ${isCompleted
+                  ? 'bg-text-tertiary'
+                  : isPaused
                     ? 'bg-status-warning'
                     : isExpired
-                    ? 'bg-status-error'
-                    : 'bg-status-success'
-                }`}
+                      ? 'bg-status-error'
+                      : 'bg-status-success'
+                  }`}
               />
               <span>{statusLabel}</span>
             </span>
@@ -172,19 +170,18 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                 data-testid={`favorite-raid-${campaign.id}`}
                 aria-label={
                   isFavorited
-                    ? `Remove ${campaign.title} from pinned posts`
-                    : `Pin ${campaign.title} to My Pinned Posts`
+                    ? `Saved: remove ${campaign.title} from pinned posts`
+                    : `Save ${campaign.title} to My Pinned Posts`
                 }
                 aria-pressed={isFavorited}
                 onClick={(e) => {
                   e.stopPropagation();
                   onToggleFavorite(campaign.id);
                 }}
-                className={`h-8 px-2 py-0.5 rounded-badge border text-xs font-mono transition-colors inline-flex items-center gap-1 ${
-                  isFavorited
-                    ? 'bg-status-warning/10 border-status-warning/40 text-status-warning font-bold'
-                    : 'bg-graphite-850 hover:bg-elevated border-default text-text-secondary hover:text-status-warning'
-                }`}
+                className={`h-8 px-2 py-0.5 rounded-badge border text-xs font-mono transition-colors inline-flex items-center gap-1 ${isFavorited
+                  ? 'bg-status-warning/10 border-status-warning/40 text-status-warning font-bold'
+                  : 'bg-graphite-850 hover:bg-elevated border-default text-text-secondary hover:text-status-warning'
+                  }`}
                 title={isFavorited ? 'Unpin from My Pinned Posts' : 'Pin to My Pinned Posts'}
               >
                 <Star className={`w-3 h-3 ${isFavorited ? 'fill-status-warning text-status-warning' : ''}`} />
@@ -201,11 +198,10 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                   e.stopPropagation();
                   onTogglePin?.(campaign.id, !campaign.pinned);
                 }}
-                className={`h-auto px-2 py-0.5 rounded-badge border text-xs font-mono transition-colors ${
-                  campaign.pinned
-                    ? 'bg-mint-900/40 text-mint-300 border-mint-700 font-black'
-                    : 'bg-graphite-850 hover:bg-elevated border-default text-text-secondary hover:text-text-primary'
-                }`}
+                className={`h-auto px-2 py-0.5 rounded-badge border text-xs font-mono transition-colors ${campaign.pinned
+                  ? 'bg-mint-900/40 text-mint-300 border-mint-700 font-black'
+                  : 'bg-graphite-850 hover:bg-elevated border-default text-text-secondary hover:text-text-primary'
+                  }`}
                 title={campaign.pinned ? 'Unpin Priority Raid' : 'Pin Raid as Priority'}
               >
                 {campaign.pinned ? 'PINNED' : 'PIN'}
@@ -222,7 +218,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
             </h3>
 
             {/* Configured Duration Badge ONLY (Section 6.2 - no countdowns, no closing timestamps) */}
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.05em] shrink-0">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold text-text-secondary uppercase tracking-[0.05em] shrink-0">
               <Clock className="w-3 h-3 text-mint-400" />
               <span>{configuredDuration}</span>
             </span>
@@ -238,7 +234,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
               {campaign.targetActions.map((action, i) => (
                 <span
                   key={i}
-                  className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-[10px] font-mono font-semibold uppercase tracking-[0.05em] text-text-tertiary"
+                  className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-[10px] font-mono font-semibold uppercase tracking-[0.05em] text-text-secondary"
                 >
                   ✓ {action}
                 </span>
@@ -306,13 +302,19 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                 <span>Raid Proof Submitted</span>
               </span>
               <span
-                className={`px-2 py-0.5 rounded-badge font-mono text-[10px] font-semibold uppercase tracking-[0.05em] ${
-                  userSubmission.status === 'AIRDROPPED'
-                    ? 'bg-mint-900/40 text-mint-300 border border-mint-700'
+                data-testid={`raid-submission-status-${campaign.id}`}
+                className={`px-2 py-0.5 rounded-badge font-mono text-[10px] font-semibold uppercase tracking-[0.05em] ${userSubmission.status === 'AIRDROPPED'
+                  ? 'bg-mint-900/40 text-mint-300 border border-mint-700'
+                  : userSubmission.status === 'REJECTED'
+                    ? 'bg-status-error/10 text-status-error border border-status-error/40'
                     : 'bg-status-warning/10 text-status-warning border border-status-warning/40'
-                }`}
+                  }`}
               >
-                {userSubmission.status === 'AIRDROPPED' ? '✓ AIRDROPPED' : 'PENDING AIRDROP'}
+                {userSubmission.status === 'AIRDROPPED'
+                  ? 'APPROVED'
+                  : userSubmission.status === 'REJECTED'
+                    ? 'REJECTED'
+                    : 'PENDING REVIEW'}
               </span>
             </div>
 
@@ -369,8 +371,8 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
             {isPaused
               ? 'This raid campaign is currently paused. Submissions are temporarily closed.'
               : isExpired
-              ? 'This raid campaign has expired. Submissions are closed.'
-              : `This raid campaign has concluded (${statusLabel}).`}
+                ? 'This raid campaign has expired. Submissions are closed.'
+                : `This raid campaign has concluded (${statusLabel}).`}
           </div>
         ) : (
           /* Submission Form (Section 6.4 & Amendment 04 §10) */
@@ -511,11 +513,10 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                   value={walletInput}
                   onChange={(e) => setWalletInput(e.target.value)}
                   placeholder="Your Solana wallet address..."
-                  className={`w-full h-10 px-3 rounded-input bg-input border ${
-                    isWalletMismatched
-                      ? 'border-status-warning/60 focus:border-status-warning text-status-warning'
-                      : 'border-default focus:border-accent text-text-primary'
-                  } font-mono text-xs placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2`}
+                  className={`w-full h-10 px-3 rounded-input bg-input border ${isWalletMismatched
+                    ? 'border-status-warning/60 focus:border-status-warning text-status-warning'
+                    : 'border-default focus:border-accent text-text-primary'
+                    } font-mono text-xs placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2`}
                 />
               </div>
 
