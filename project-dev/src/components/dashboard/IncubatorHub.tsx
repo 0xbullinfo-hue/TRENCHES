@@ -31,7 +31,7 @@ import { StakeClientView, type InitialStakeData } from '@/components/stake/Stake
 import { AlphaInspectorModal, getPrimaryMarketUrl } from './AlphaInspectorModal';
 import { AlphaResearchDrawer } from './AlphaResearchDrawer';
 import { CampaignSection } from '@/components/campaigns/CampaignSection';
-import { AdminWorkspace } from '@/components/admin/AdminWorkspace';
+import { ReviewQueueWorkspace } from '@/components/admin/ReviewQueueWorkspace';
 import { SubmitAlphaWorkspace } from './SubmitAlphaWorkspace';
 import { DashboardOverview } from './DashboardOverview';
 import {
@@ -833,6 +833,40 @@ export const IncubatorHub: React.FC = () => {
   }, [currentMembershipTier, alphas, watchlist, isProTier, favorites, campaigns]);
 
   const alphaCallsCount = alphaCallsList.length;
+  const [reviewQueueSubmittedCount, setReviewQueueSubmittedCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!isVerifiedAdmin) {
+      const t = setTimeout(() => setReviewQueueSubmittedCount(null), 0);
+      return () => clearTimeout(t);
+    }
+    let cancelled = false;
+    const loadSubmittedBadge = async () => {
+      try {
+        const res = await fetch('/api/admin/alpha-submissions?status=SUBMITTED&page=1&pageSize=1', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+        });
+        const json = await res.json().catch(() => null);
+        if (cancelled) return;
+        if (res.ok && json?.ok && typeof json.counts?.SUBMITTED === 'number') {
+          setReviewQueueSubmittedCount(json.counts.SUBMITTED);
+        } else {
+          setReviewQueueSubmittedCount(null);
+        }
+      } catch {
+        if (!cancelled) setReviewQueueSubmittedCount(null);
+      }
+    };
+    const t = setTimeout(() => {
+      void loadSubmittedBadge();
+    }, 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [isVerifiedAdmin]);
 
   // Publish live counts & role-based visibility to DashboardSidebar (Part 4.1, 4.4, D1)
   const setSidebarItemState = navCtx?.setItemState;
@@ -854,6 +888,12 @@ export const IncubatorHub: React.FC = () => {
       },
       REVIEW_QUEUE: {
         hidden: !isVerifiedAdmin,
+        count:
+          isVerifiedAdmin &&
+          typeof reviewQueueSubmittedCount === 'number' &&
+          reviewQueueSubmittedCount > 0
+            ? reviewQueueSubmittedCount
+            : undefined,
       },
     });
   }, [
@@ -863,6 +903,7 @@ export const IncubatorHub: React.FC = () => {
     alphaCallsCount,
     campaigns.length,
     isVerifiedAdmin,
+    reviewQueueSubmittedCount,
   ]);
 
   const activeFilterableWorkspace: FilterableWorkspace | null =
@@ -1143,7 +1184,7 @@ export const IncubatorHub: React.FC = () => {
           ) : (
             <div data-testid="review-queue-workspace">
               <ErrorBoundary panelName="Review Queue Desk">
-                <AdminWorkspace
+                <ReviewQueueWorkspace
                   items={adminAlphas && adminAlphas.length > 0 ? adminAlphas : alphas}
                   campaigns={campaigns}
                   adminActionError={adminActionError}
@@ -1154,7 +1195,11 @@ export const IncubatorHub: React.FC = () => {
                   onSetOutcome={setCallOutcome}
                   onInspect={setInspectedToken}
                   onToast={showToast}
-                  getAdminHeaders={getAdminHeaders}
+                  getAdminHeaders={
+                    getAdminHeaders ??
+                    (async () => ({}))
+                  }
+                  onSubmittedCountChange={setReviewQueueSubmittedCount}
                 />
               </ErrorBoundary>
             </div>

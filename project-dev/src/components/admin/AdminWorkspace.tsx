@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type {
   AlphaCategory,
@@ -46,6 +46,15 @@ type DestinationFilter = 'ALL' | 'ALPHA' | 'MAX_ALPHA' | 'DUAL';
 const CHAINS: Chain[] = ['SOL', 'BSC', 'ETH', 'BASE', 'ROBIN', 'AVAX'];
 const CATEGORIES: AlphaCategory[] = ['NEW', 'MOVERS', 'AI_AGENT', 'HOLDER_REWARDS', 'STEALTH', 'CHARITY'];
 
+export interface SubmissionEditorPrefill {
+  id: string;
+  submissionCode: string;
+  chain: Chain;
+  ca: string;
+  ticker: string;
+  note?: string;
+}
+
 interface AdminWorkspaceProps {
   items: AlphaItem[];
   campaigns: Campaign[];
@@ -58,6 +67,10 @@ interface AdminWorkspaceProps {
   onInspect: (item: AlphaItem) => void;
   onToast: (msg: string, type?: 'success' | 'error') => void;
   getAdminHeaders?: (method: string, path: string, body: string) => Promise<Record<string, string>>;
+  initialSubTab?: AdminSubTab;
+  prefillSubmission?: SubmissionEditorPrefill | null;
+  onClearPrefill?: () => void;
+  onCallPublishedFromSubmission?: (submissionId: string) => void;
 }
 
 function getItemDestinations(item: AlphaItem): PublishingDestination[] {
@@ -88,8 +101,12 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   onInspect,
   onToast,
   getAdminHeaders,
+  initialSubTab,
+  prefillSubmission,
+  onClearPrefill,
+  onCallPublishedFromSubmission,
 }) => {
-  const [subTab, setSubTab] = useState<AdminSubTab>('CONTENT');
+  const [subTab, setSubTab] = useState<AdminSubTab>(initialSubTab ?? 'CONTENT');
   const [statusFilter, setStatusFilter] = useState<ContentStatusFilter>('PUBLISHED');
   const [destFilter, setDestFilter] = useState<DestinationFilter>('ALL');
   const [chainFilter, setChainFilter] = useState<Chain | 'ALL'>('ALL');
@@ -115,9 +132,34 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [formDestinations, setFormDestinations] = useState<PublishingDestination[]>(['ALPHA']);
   const [formSummary, setFormSummary] = useState('');
   const [formSerialTag, setFormSerialTag] = useState('');
+  const [formSourceSubmissionId, setFormSourceSubmissionId] = useState<string | null>(null);
+  const [formSourceSubmissionCode, setFormSourceSubmissionCode] = useState<string | null>(null);
   const [fetchingDex, setFetchingDex] = useState(false);
   const [submittingMode, setSubmittingMode] = useState<'DRAFT' | 'PUBLISHED' | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!initialSubTab) return;
+    const t = setTimeout(() => setSubTab(initialSubTab), 0);
+    return () => clearTimeout(t);
+  }, [initialSubTab]);
+
+  useEffect(() => {
+    if (!prefillSubmission) return;
+    const t = setTimeout(() => {
+      setEditingCall(null);
+      setFormChain(prefillSubmission.chain);
+      setFormCa(prefillSubmission.ca);
+      setFormTicker(prefillSubmission.ticker);
+      setFormName(prefillSubmission.ticker);
+      setFormSummary(prefillSubmission.note || '');
+      setFormSourceSubmissionId(prefillSubmission.id);
+      setFormSourceSubmissionCode(prefillSubmission.submissionCode);
+      setValidationError(null);
+      setSubTab('EDITOR');
+    }, 0);
+    return () => clearTimeout(t);
+  }, [prefillSubmission]);
 
   const nextSerialTag = `EXP${String(items.length + 1).padStart(2, '0')}`;
 
@@ -210,7 +252,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     setFormDestinations(['ALPHA']);
     setFormSummary('');
     setFormSerialTag('');
+    setFormSourceSubmissionId(null);
+    setFormSourceSubmissionCode(null);
     setValidationError(null);
+    onClearPrefill?.();
   };
 
   const handleOpenNewEditor = () => {
@@ -363,6 +408,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       return;
     }
 
+    const publishedFromSubId = formSourceSubmissionId;
     const ok = await onCreateCall({
       name: formName.trim(),
       ticker: formTicker.trim(),
@@ -384,6 +430,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       summary: formSummary.trim(),
       serialTag: formSerialTag.trim() || nextSerialTag,
       logoUrl: formLogoUrl.trim() || undefined,
+      ...(publishedFromSubId ? { sourceSubmissionId: publishedFromSubId } : {}),
     });
     setSubmittingMode(null);
     if (ok) {
@@ -395,6 +442,9 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       resetForm();
       setStatusFilter(targetStatus);
       setSubTab('CONTENT');
+      if (publishedFromSubId) {
+        onCallPublishedFromSubmission?.(publishedFromSubId);
+      }
     } else {
       setValidationError(adminActionError || 'Publish rejected. Ensure Master Admin wallet signature succeeded.');
     }
@@ -970,6 +1020,14 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   Configure setup telemetry, publishing destination(s), and preview before publishing.
                 </p>
               </div>
+              {formSourceSubmissionId && (
+                <div
+                  data-testid="call-editor-source-provenance"
+                  className="px-2.5 py-1 rounded bg-mint-400/10 border border-mint-400/30 font-mono text-[11px] font-bold text-mint-300"
+                >
+                  Source: {formSourceSubmissionCode || formSourceSubmissionId}
+                </div>
+              )}
               {editingCall && (
                 <Button
                   type="button"

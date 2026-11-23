@@ -320,6 +320,7 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
     await page.getByTestId('tab-review-queue').click();
     await expect(page).toHaveURL(/tab=REVIEW_QUEUE/i);
     await expect(page.getByTestId('review-queue-workspace')).toBeVisible();
+    await page.getByTestId('review-queue-tab-content').click();
     await expect(page.getByTestId('admin-workspace')).toBeVisible();
     await expect(page.locator('body')).toContainText(/Publishing Overview/i);
     await page.getByTestId('admin-create-call-btn').click();

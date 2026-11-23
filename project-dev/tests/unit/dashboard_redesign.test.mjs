@@ -358,7 +358,8 @@ test('Architecture constraints: Unified favorites/Watchlist migration, no Ledger
     'Max Alpha workspace must preserve existing isMaxAlpha / callType classification'
   );
   assert.ok(
-    !hubSrc.includes('MASTER ADMIN DESK') && hubSrc.includes('<AdminWorkspace'),
+    !hubSrc.includes('MASTER ADMIN DESK') &&
+      (hubSrc.includes('<AdminWorkspace') || hubSrc.includes('<ReviewQueueWorkspace')),
     'Admin publishing must live exclusively in dedicated AdminWorkspace'
   );
   assert.ok(

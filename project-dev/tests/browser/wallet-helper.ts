@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import crypto from 'node:crypto';
-import { Keypair } from '@solana/web3.js';
+import { Keypair, PublicKey } from '@solana/web3.js';
 
 const ED25519_PKCS8_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex');
 
@@ -13,9 +13,15 @@ export function signEd25519Bytes(kp: Keypair, messageBytes: Uint8Array): Uint8Ar
   return new Uint8Array(crypto.sign(null, Buffer.from(messageBytes), privKey));
 }
 
-export async function injectPhantomWallet(page: Page, kp: Keypair): Promise<void> {
-  const pubkeyBase58 = kp.publicKey.toBase58();
-  const pubkeyBytes = Array.from(kp.publicKey.toBytes());
+export async function injectPhantomWallet(
+  page: Page,
+  kp: Keypair,
+  overrideBase58?: string
+): Promise<void> {
+  const pubkeyBase58 = overrideBase58 || kp.publicKey.toBase58();
+  const pubkeyBytes = Array.from(
+    overrideBase58 ? new PublicKey(overrideBase58).toBytes() : kp.publicKey.toBytes()
+  );
 
   await page.exposeFunction('__pwSignEd25519', (bytes: number[]) => {
     const sig = signEd25519Bytes(kp, new Uint8Array(bytes));
