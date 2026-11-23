@@ -104,7 +104,7 @@ const sampleCampaigns = [
 ];
 
 const getPinnedItems = (container) =>
-  Array.from(container.querySelectorAll('div')).filter((el) =>
+  Array.from(container.querySelectorAll('button')).filter((el) =>
     el.getAttribute('data-testid')?.startsWith('pinned-post-item-')
   );
 
@@ -183,9 +183,9 @@ test('MyPinnedPosts enforces Pro and Member entitlement gates on pinned posts', 
       alphas: sampleAlphas,
       campaigns: sampleCampaigns,
       membershipTier: 'MEMBER',
-      onOpenAlpha: () => {},
-      onOpenRaid: () => {},
-      onUnpin: () => {},
+      onOpenAlpha: () => { },
+      onOpenRaid: () => { },
+      onUnpin: () => { },
     })
   );
 
@@ -209,9 +209,9 @@ test('MyPinnedPosts enforces Pro and Member entitlement gates on pinned posts', 
       alphas: sampleAlphas,
       campaigns: sampleCampaigns,
       membershipTier: 'FREE',
-      onOpenAlpha: () => {},
-      onOpenRaid: () => {},
-      onUnpin: () => {},
+      onOpenAlpha: () => { },
+      onOpenRaid: () => { },
+      onUnpin: () => { },
     })
   );
 
@@ -298,7 +298,7 @@ test('DashboardOverview shows entitlement-safe dynamic blocks, protects Max Alph
       alphas: sampleAlphas,
       campaigns: sampleCampaigns,
       portfolio: { claimedCount: 0, totalRealizedPnl: '—', history: [] },
-      onCopyGenesisCa: () => {},
+      onCopyGenesisCa: () => { },
       copiedGenesisCa: false,
     })
   );
@@ -340,7 +340,7 @@ test('DashboardOverview shows entitlement-safe dynamic blocks, protects Max Alph
         targetFeed: 'MAX_ALPHA',
         tone: 'info',
       },
-      onCopyGenesisCa: () => {},
+      onCopyGenesisCa: () => { },
       copiedGenesisCa: false,
     })
   );

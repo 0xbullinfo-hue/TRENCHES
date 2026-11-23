@@ -63,3 +63,7 @@
 - **Reconciliation & Telegram Idempotency:**
   - `reconcilePendingSubmissionPublications` matches only persisted `PUBLISHED` Alpha records (`resolvePublishStatus(c) === 'PUBLISHED'`), never auto-publishes from intents alone, and respects `ADMIN_REVIEW_RECONCILE_BATCH_SIZE=10`.
   - `notifyNewCall` in `src/server/telegram.ts` enforces per-call notification idempotency (`claimNewCallNotification`).
+
+### Phase 11 Update — Accessibility, Contrast & Final Regression QA Complete
+- **P0 WCAG 2.1 AA Contrast & Interactive Semantics:** Updated `text-text-tertiary` on `bg-graphite-750` badges/chips/pills to `text-text-secondary` (`7.71:1` contrast ratio on `#1C1C22`) across all 15 audited components plus `MyPinnedPosts.tsx` and `IncubatorHub.tsx`, and eliminated `nested-interactive` accessibility violations in `MyPinnedPosts.tsx` and `IncubatorHub.tsx` Top Alpha Movers rows.
+- **P1 Full-Surface Browser & Axe-Core Matrix:** [phase11-qa-accessibility.spec.ts](../tests/browser/phase11-qa-accessibility.spec.ts) verifies Landing (`/`), Ledger (`/ledger`), Overview, Account Drawer (all 5 tabs), Alpha Feed (`ALPHA`, `MAX_ALPHA`, `AlphaResearchDrawer`), Submit Alpha, Review Queue, Raids, and Stake at both `1440×900` and `375×812` for zero horizontal overflow, visible keyboard focus, single primary CTA, and zero critical/serious `@axe-core/playwright` violations.

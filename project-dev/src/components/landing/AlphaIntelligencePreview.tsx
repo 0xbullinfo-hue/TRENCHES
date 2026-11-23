@@ -66,11 +66,11 @@ export const AlphaIntelligencePreview: React.FC = () => {
                   <span className="px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
                     ILLUSTRATIVE EXAMPLE
                   </span>
-                  <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-tertiary font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
+                  <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-secondary font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
                     SOL CHAIN
                   </span>
                 </div>
-                <span className="font-mono text-[10px] font-semibold text-text-tertiary bg-graphite-750 px-2 py-0.5 rounded-badge border border-graphite-600 uppercase tracking-[0.05em]">
+                <span className="font-mono text-[10px] font-semibold text-text-secondary bg-graphite-750 px-2 py-0.5 rounded-badge border border-graphite-600 uppercase tracking-[0.05em]">
                   SAMPLE ANATOMY
                 </span>
               </div>

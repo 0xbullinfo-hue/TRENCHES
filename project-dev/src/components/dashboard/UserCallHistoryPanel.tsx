@@ -48,7 +48,7 @@ export const UserCallHistoryPanel: React.FC<UserCallHistoryPanelProps> = ({
             </div>
           </div>
 
-          <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-tertiary shrink-0">
+          <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary shrink-0">
             Personal
           </span>
         </div>
@@ -103,7 +103,7 @@ export const UserCallHistoryPanel: React.FC<UserCallHistoryPanelProps> = ({
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-text-primary">{entry.ticker}</span>
-                    <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-[10px] font-semibold uppercase tracking-[0.05em] text-text-tertiary">
+                    <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
                       {entry.chain}
                     </span>
                     <span className="text-text-secondary text-[11px] tabular-nums">{entry.size}</span>

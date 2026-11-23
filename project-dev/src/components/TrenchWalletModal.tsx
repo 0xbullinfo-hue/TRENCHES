@@ -216,7 +216,7 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
                         DETECTED
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-badge text-[10px] font-mono font-semibold text-text-tertiary bg-graphite-750 border border-graphite-600 flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded-badge text-[10px] font-mono font-semibold text-text-secondary bg-graphite-750 border border-graphite-600 flex items-center gap-1">
                         <span>Install</span>
                         <ExternalLink className="w-2.5 h-2.5" />
                       </span>
@@ -240,7 +240,7 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
                 <Sparkles className="w-3.5 h-3.5 text-mint-400" />
                 <span>Localhost Quick Connect</span>
               </span>
-              <span className="text-[10px] font-mono font-semibold text-text-tertiary bg-graphite-750 px-2 py-0.5 rounded-badge border border-graphite-600 uppercase">
+              <span className="text-[10px] font-mono font-semibold text-text-secondary bg-graphite-750 px-2 py-0.5 rounded-badge border border-graphite-600 uppercase">
                 Dev Mode
               </span>
             </div>

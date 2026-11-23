@@ -169,7 +169,7 @@ test.describe('Phase 5 — Alpha Feed, Research Drawer & Pinned Direct Navigatio
       await page.getByTestId('drawer-tab-content').click();
       const maxRow = page.getByTestId(`pinned-post-item-${maxItem.id}`);
       await expect(maxRow).toBeVisible();
-      await maxRow.getByRole('button', { name: 'Open' }).click();
+      await maxRow.click();
 
       // Account Drawer closes, MAX_ALPHA tab selected, AlphaResearchDrawer opens
       await expect(page.getByTestId('account-drawer')).toHaveCount(0);

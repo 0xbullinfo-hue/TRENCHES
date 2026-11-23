@@ -171,7 +171,7 @@ export const AlphaInspectorModal: React.FC<AlphaInspectorModalProps> = ({
               <span>LAB MEMBER UNLOCKED</span>
             </span>
           )}
-          <span className="px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 text-text-tertiary font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
+          <span className="px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 text-text-secondary font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
             {chainMeta.label.toUpperCase()} ({token.chain})
           </span>
         </div>

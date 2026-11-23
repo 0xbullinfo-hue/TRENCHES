@@ -386,7 +386,7 @@ export const TokenArtwork: React.FC<TokenArtworkProps> = ({
         </div>
 
         {/* Dual Chain + Quote Token Badge */}
-        <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-tertiary shrink-0">
+        <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary shrink-0">
           <span
             className={`w-2 h-2 rounded-full ${
               chain === 'SOL' || chain === 'ROBIN'

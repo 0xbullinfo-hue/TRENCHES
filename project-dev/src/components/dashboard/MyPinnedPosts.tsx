@@ -134,8 +134,8 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
     categoryFilter === 'MAX_ALPHA' && !isProTier
       ? 'ALL'
       : categoryFilter === 'ALPHA' && !isMemberOrAbove
-      ? 'ALL'
-      : categoryFilter;
+        ? 'ALL'
+        : categoryFilter;
 
   const filteredItems = useMemo(() => {
     if (effectiveFilter === 'ALL') return resolvedItems;
@@ -173,7 +173,7 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
                 >
                   My Pinned Posts
                 </h2>
-                <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-tertiary tabular-nums">
+                <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary tabular-nums">
                   {counts.ALL}
                 </span>
               </div>
@@ -199,11 +199,10 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
                       type="button"
                       data-testid={`pinned-filter-${opt.id.toLowerCase()}`}
                       onClick={() => setCategoryFilter(opt.id)}
-                      className={`h-8 px-2.5 rounded-badge font-mono text-[11px] font-semibold border transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring ${
-                        active
-                          ? 'bg-elevated border-accent text-mint-400'
-                          : 'bg-input border-default text-text-secondary hover:text-text-primary hover:border-strong'
-                      }`}
+                      className={`h-8 px-2.5 rounded-badge font-mono text-[11px] font-semibold border transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring ${active
+                        ? 'bg-elevated border-accent text-mint-400'
+                        : 'bg-input border-default text-text-secondary hover:text-text-primary hover:border-strong'
+                        }`}
                     >
                       {opt.label} ({opt.count})
                     </button>
@@ -289,29 +288,20 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
             {visibleItems.map((item) => (
               <div
                 key={item.key}
-                data-testid={`pinned-post-item-${item.id}`}
-                onClick={() => {
-                  if (item.alpha) {
-                    onOpenAlpha(item.alpha, item.targetWorkspace === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA');
-                  } else if (item.campaign) {
-                    onOpenRaid(item.campaign.id);
-                  }
-                }}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
+                className="group rounded-input bg-graphite-850 hover:bg-elevated px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors"
+              >
+                <button
+                  type="button"
+                  data-testid={`pinned-post-item-${item.id}`}
+                  onClick={() => {
                     if (item.alpha) {
                       onOpenAlpha(item.alpha, item.targetWorkspace === 'MAX_ALPHA' ? 'MAX_ALPHA' : 'ALPHA');
                     } else if (item.campaign) {
                       onOpenRaid(item.campaign.id);
                     }
-                  }
-                }}
-                className="group rounded-input bg-graphite-850 hover:bg-elevated px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
-              >
-                <div className="min-w-0 space-y-1">
+                  }}
+                  className="min-w-0 flex-1 text-left space-y-1 cursor-pointer rounded-input focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
+                >
                   <div className="flex items-center gap-2 flex-wrap">
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-badge border font-mono text-[10px] font-semibold uppercase tracking-[0.05em] shrink-0 ${item.badgeClass}`}
@@ -332,10 +322,10 @@ export const MyPinnedPosts: React.FC<MyPinnedPostsProps> = ({
                       {item.subtitle}
                     </span>
                   </div>
-                  <div className="font-mono text-[11px] text-text-tertiary truncate tabular-nums">
+                  <div className="font-mono text-[11px] text-text-secondary truncate tabular-nums">
                     {item.meta}
                   </div>
-                </div>
+                </button>
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   <Button

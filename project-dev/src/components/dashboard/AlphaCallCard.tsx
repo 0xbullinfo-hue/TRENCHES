@@ -105,7 +105,7 @@ export const AlphaCallCard: React.FC<AlphaCallCardProps> = ({
               </span>
             )}
 
-            <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-tertiary">
+            <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
               {coin.chain === 'ROBIN' ? 'ROBIN' : coin.chain}
             </span>
 
@@ -347,7 +347,7 @@ export const AlphaCallCard: React.FC<AlphaCallCardProps> = ({
                       key={tp.label}
                       className={`px-2 py-0.5 rounded-badge text-[10px] font-semibold uppercase tracking-[0.05em] border ${tp.hit
                         ? 'border-mint-700 bg-mint-900/40 text-mint-300'
-                        : 'border-graphite-600 bg-graphite-750 text-text-tertiary'
+                        : 'border-graphite-600 bg-graphite-750 text-text-secondary'
                         }`}
                     >
                       {tp.label}

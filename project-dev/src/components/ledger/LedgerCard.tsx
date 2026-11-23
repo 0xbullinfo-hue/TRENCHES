@@ -44,7 +44,7 @@ export function LedgerTableRow({ entry }: { entry: LedgerCardData }) {
             {tickerFormatted}
           </span>
           {entry.chain && (
-            <span className="font-sans text-[10px] font-semibold text-text-tertiary bg-graphite-750 px-2 py-0.5 rounded-badge border border-graphite-600 uppercase tracking-[0.05em]">
+            <span className="font-sans text-[10px] font-semibold text-text-secondary bg-graphite-750 px-2 py-0.5 rounded-badge border border-graphite-600 uppercase tracking-[0.05em]">
               {formatChainLabel(entry.chain)}
             </span>
           )}

@@ -202,7 +202,7 @@ export const AlphaResearchDrawer: React.FC<AlphaResearchDrawerProps> = ({
                 >
                   {lifecycleLabel(lifecycleState)}
                 </span>
-                <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase text-text-tertiary">
+                <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase text-text-secondary">
                   {chainMeta.short}
                 </span>
               </div>
@@ -292,7 +292,7 @@ export const AlphaResearchDrawer: React.FC<AlphaResearchDrawerProps> = ({
                           className={`px-2 py-0.5 rounded-badge border text-[11px] font-semibold ${
                             tp.hit
                               ? 'border-mint-700 bg-mint-900/40 text-mint-300'
-                              : 'border-graphite-600 bg-graphite-750 text-text-tertiary'
+                              : 'border-graphite-600 bg-graphite-750 text-text-secondary'
                           }`}
                         >
                           {tp.label}

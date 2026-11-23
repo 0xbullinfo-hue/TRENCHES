@@ -1679,19 +1679,14 @@ export const IncubatorHub: React.FC = () => {
                               return (
                                 <div
                                   key={coin.id}
-                                  role="button"
-                                  tabIndex={0}
-                                  aria-label={`Inspect ${coin.name} (${coin.ticker})`}
-                                  onClick={() => setInspectedToken(coin)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                      e.preventDefault();
-                                      setInspectedToken(coin);
-                                    }
-                                  }}
-                                  className="py-3 flex items-center justify-between gap-3 hover:bg-elevated px-2 rounded-input cursor-pointer transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2"
+                                  className="py-3 flex items-center justify-between gap-3 hover:bg-elevated px-2 rounded-input transition-colors"
                                 >
-                                  <div className="flex items-center gap-3 min-w-0">
+                                  <button
+                                    type="button"
+                                    aria-label={`Inspect ${coin.name} (${coin.ticker})`}
+                                    onClick={() => setInspectedToken(coin)}
+                                    className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer rounded-input focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2"
+                                  >
                                     <span className="font-mono text-xs text-text-tertiary w-4 tnum">
                                       {idx + 1}
                                     </span>
@@ -1711,7 +1706,7 @@ export const IncubatorHub: React.FC = () => {
                                         <span className="font-mono text-xs text-mint-400 font-bold">
                                           {coin.ticker}
                                         </span>
-                                        <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-tertiary">
+                                        <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
                                           {coin.chain}
                                         </span>
                                       </div>
@@ -1724,7 +1719,7 @@ export const IncubatorHub: React.FC = () => {
                                         <MarketDataBadge item={coin} />
                                       </div>
                                     </div>
-                                  </div>
+                                  </button>
 
                                   <div className="text-right font-mono tnum shrink-0">
                                     <div

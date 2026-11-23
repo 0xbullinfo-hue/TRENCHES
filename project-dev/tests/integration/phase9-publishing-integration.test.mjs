@@ -186,7 +186,7 @@ test('Phase 9 [2/5]: Concurrent POST /api/alphas with same sourceSubmissionId yi
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          ...signAdminRequest('POST', '/api/alphas', body, 1),
+          ...signAdminRequest('POST', '/api/alphas', body, 2),
         },
         body,
       })

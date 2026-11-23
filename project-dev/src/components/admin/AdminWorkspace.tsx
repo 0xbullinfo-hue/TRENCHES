@@ -735,7 +735,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                       <span>{tab.label}</span>
                       <span
                         className={`px-1.5 py-0.5 rounded-badge font-mono text-[10px] tnum ${
-                          active ? 'bg-mint-900/40 text-mint-300 border border-mint-700' : 'bg-graphite-750 text-text-tertiary border border-graphite-600'
+                          active ? 'bg-mint-900/40 text-mint-300 border border-mint-700' : 'bg-graphite-750 text-text-secondary border border-graphite-600'
                         }`}
                       >
                         {tab.count}
@@ -822,7 +822,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="font-sans font-bold text-text-primary">{item.name}</span>
                                 <span className="font-mono font-bold text-mint-400">{item.ticker}</span>
-                                <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-tertiary">
+                                <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
                                   {item.chain}
                                 </span>
                                 {item.pinned && (
@@ -851,7 +851,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                               </span>
                             )}
                             {dests.length === 0 && (
-                              <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-tertiary font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
+                              <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-secondary font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
                                 LEGACY ({item.callType})
                               </span>
                             )}
@@ -901,7 +901,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                                 ? 'bg-mint-900/40 text-mint-300 border-mint-700'
                                 : pubStatus === 'DRAFT'
                                 ? 'bg-status-warning/10 text-status-warning border-status-warning/40'
-                                : 'bg-graphite-750 text-text-tertiary border-graphite-600'
+                                : 'bg-graphite-750 text-text-secondary border-graphite-600'
                             }`}
                           >
                             {pubStatus}

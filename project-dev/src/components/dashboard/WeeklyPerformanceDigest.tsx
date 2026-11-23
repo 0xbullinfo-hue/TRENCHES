@@ -75,7 +75,7 @@ export const WeeklyPerformanceDigest: React.FC<WeeklyPerformanceDigestProps> = (
                 Weekly performance digest
               </h2>
               {digest.isSanitized && (
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.05em] px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-tertiary inline-flex items-center gap-1">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.05em] px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-secondary inline-flex items-center gap-1">
                   <Lock className="w-3 h-3" aria-hidden="true" />
                   Free preview
                 </span>

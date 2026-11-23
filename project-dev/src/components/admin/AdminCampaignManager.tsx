@@ -679,7 +679,7 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                 }`}
               />
               <span className="truncate max-w-[200px]">{camp.title}</span>
-              <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold text-text-tertiary">
+              <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold text-text-secondary">
                 {camp.submissionsCount || 0}
               </span>
             </Button>

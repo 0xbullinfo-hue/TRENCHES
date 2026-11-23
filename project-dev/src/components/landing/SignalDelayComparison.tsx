@@ -85,7 +85,7 @@ export const SignalDelayComparison: React.FC<SignalDelayComparisonProps> = ({ cl
             </p>
           </div>
         </div>
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.05em] px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-tertiary self-start sm:self-auto">
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.05em] px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-secondary self-start sm:self-auto">
           5m member queue window
         </span>
       </div>
@@ -137,7 +137,7 @@ export const SignalDelayComparison: React.FC<SignalDelayComparisonProps> = ({ cl
                       'font-mono text-[10px] px-2 py-0.5 rounded-badge font-semibold uppercase tracking-[0.05em] tnum',
                       isPro
                         ? 'bg-mint-900/40 text-mint-300 border border-mint-700'
-                        : 'bg-graphite-750 text-text-tertiary border border-graphite-600'
+                        : 'bg-graphite-750 text-text-secondary border border-graphite-600'
                     )}
                   >
                     {tier.dispatchLabel}

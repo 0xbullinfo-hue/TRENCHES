@@ -647,13 +647,13 @@ export function TelegramVerificationCard({
   let statusBadgeClass = 'bg-status-warning/10 text-status-warning border-status-warning/40';
   if (!connected) {
     statusBadgeText = 'DISCONNECTED';
-    statusBadgeClass = 'bg-graphite-750 text-text-tertiary border-graphite-600';
+    statusBadgeClass = 'bg-graphite-750 text-text-secondary border-graphite-600';
   } else if (isUnauthenticated) {
     statusBadgeText = 'SIGNATURE REQUIRED';
     statusBadgeClass = 'bg-status-warning/10 text-status-warning border-status-warning/40';
   } else if (loading && !vm) {
     statusBadgeText = 'CHECKING STATUS';
-    statusBadgeClass = 'bg-graphite-750 text-text-tertiary border-graphite-600';
+    statusBadgeClass = 'bg-graphite-750 text-text-secondary border-graphite-600';
   } else if (fetchError) {
     statusBadgeText = 'STATUS UNAVAILABLE';
     statusBadgeClass = 'bg-status-error/10 text-status-error border-status-error/40';
@@ -668,7 +668,7 @@ export function TelegramVerificationCard({
     statusBadgeClass = 'bg-status-info/10 text-status-info border-status-info/40';
   } else if (isIneligibleFree) {
     statusBadgeText = 'MEMBERSHIP REQUIRED';
-    statusBadgeClass = 'bg-graphite-750 text-text-tertiary border-graphite-600';
+    statusBadgeClass = 'bg-graphite-750 text-text-secondary border-graphite-600';
   }
 
   const entitlementDisplay = vm
@@ -689,7 +689,7 @@ export function TelegramVerificationCard({
     >
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge bg-graphite-750 text-text-tertiary border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge bg-graphite-750 text-text-secondary border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
             <Send className="w-3 h-3 text-text-secondary" aria-hidden="true" />
             <span>Telegram Verification</span>
           </span>

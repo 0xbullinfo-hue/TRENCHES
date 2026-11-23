@@ -370,7 +370,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px] text-text-tertiary">
-                        <span className="px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 text-text-tertiary font-semibold uppercase tracking-[0.05em]">
+                        <span className="px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 text-text-secondary font-semibold uppercase tracking-[0.05em]">
                           {item.category}
                         </span>
                         <ArrowRight className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
