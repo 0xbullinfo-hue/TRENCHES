@@ -32,6 +32,7 @@ import { AlphaInspectorModal, getPrimaryMarketUrl } from './AlphaInspectorModal'
 import { AlphaResearchDrawer } from './AlphaResearchDrawer';
 import { CampaignSection } from '@/components/campaigns/CampaignSection';
 import { AdminWorkspace } from '@/components/admin/AdminWorkspace';
+import { SubmitAlphaWorkspace } from './SubmitAlphaWorkspace';
 import { DashboardOverview } from './DashboardOverview';
 import {
   DASHBOARD_TAB_EVENT,
@@ -1709,29 +1710,30 @@ export const IncubatorHub: React.FC = () => {
                 )}
               </div>
             ) : !isCurrentTabAuthorized ? (
-              <MembershipRestrictionScreen
-                category="SUBMIT_ALPHA"
-                userTier={currentMembershipTier}
-                onUpgradeClick={() => {
-                  if (!connected) {
-                    connectWallet();
-                  } else {
-                    handleSelectTab('STAKE');
-                  }
-                }}
-              />
-            ) : (
-              <div
-                data-testid="submit-alpha-workspace"
-                className="bg-surface border border-default rounded-card p-5 space-y-3"
-              >
-                <div className="font-mono text-xs font-bold uppercase tracking-wider text-mint-400">
-                  PRO Community Alpha Submission
-                </div>
-                <p className="font-sans text-sm text-text-secondary max-w-2xl">
-                  Your verified PRO session is active. Community Alpha call submission controls are available here without leaving your workspace.
-                </p>
+              <div className="space-y-5">
+                <MembershipRestrictionScreen
+                  category="SUBMIT_ALPHA"
+                  userTier={currentMembershipTier}
+                  onUpgradeClick={() => {
+                    if (!connected) {
+                      connectWallet();
+                    } else {
+                      handleSelectTab('STAKE');
+                    }
+                  }}
+                />
+                {connected && authSession.cryptoVerified && currentTab === 'SUBMIT_ALPHA' && (
+                  <SubmitAlphaWorkspace
+                    canSubmit={false}
+                    isVerifiedSession={true}
+                  />
+                )}
               </div>
+            ) : (
+              <SubmitAlphaWorkspace
+                canSubmit={true}
+                isVerifiedSession={Boolean(connected && authSession.cryptoVerified)}
+              />
             )}
           </div>
         </div>

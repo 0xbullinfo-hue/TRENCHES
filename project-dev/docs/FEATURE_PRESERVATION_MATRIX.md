@@ -100,3 +100,11 @@ The following existing scope boundaries remain active at Phase 3 closure and mus
   - Endpoints: `GET/POST /api/alpha-submissions`, `GET /api/alpha-submissions/lookup`, `POST /api/alpha-submissions/[id]/respond`, `GET /api/admin/alpha-submissions`, `PATCH /api/admin/alpha-submissions/[id]`, plus `sourceSubmissionId` provenance integration in `POST /api/alphas`.
 - **Remaining UI Work (Phase 7 & 8 — Scheduled):**
   - `SubmitAlphaWorkspace` UI and `ReviewQueueWorkspace` UI remain to be wired to these Phase 6 backend endpoints in Phases 7 and 8.
+
+### Phase 7 Update — Submit Alpha Workspace Complete
+- **UI Implemented (Phase 7):**
+  - `src/components/dashboard/SubmitAlphaWorkspace.tsx` wired into `SUBMIT_ALPHA` in `src/components/dashboard/IncubatorHub.tsx`.
+  - **Submit Alpha form:** Canonical chains (`SOLANA | ETHEREUM | BASE | BSC`), chain-aware CA normalization, ticker, X/Twitter URL, optional HTTPS website (`validateHttpsWebsiteUrl` updated to accept empty), optional 280-char research note, real-time validation, read-only contract lookup preview with honest unavailable fallback, and UUIDv4 `Idempotency-Key` reuse on retry / rotation on completion.
+  - **My Submissions tracker:** Real API-backed submission list (`GET /api/alpha-submissions`), semantic status badges (`SUBMITTED`, `UNDER_REVIEW`, `MORE_INFO_REQUIRED`, `SHORTLISTED`, `PUBLISHED`, `REJECTED`), expandable event timeline, and `MORE_INFO_REQUIRED` response flow (`POST /api/alpha-submissions/[id]/respond`) accessible to original verified contributors even after PRO expiry.
+- **Remaining UI Work (Phase 8 — Scheduled):**
+  - `ReviewQueueWorkspace` Admin UI remains to be wired to `/api/admin/alpha-submissions` in Phase 8.

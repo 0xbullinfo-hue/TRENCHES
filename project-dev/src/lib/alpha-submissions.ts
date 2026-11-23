@@ -203,8 +203,11 @@ function isPrivateOrLocalHost(hostname: string): boolean {
 }
 
 export function validateHttpsWebsiteUrl(raw: unknown): { ok: true; url: string } | { ok: false; error: string } {
-  if (typeof raw !== 'string' || !raw.trim()) {
-    return { ok: false, error: 'Website URL is required.' };
+  if (raw === undefined || raw === null || (typeof raw === 'string' && !raw.trim())) {
+    return { ok: true, url: '' };
+  }
+  if (typeof raw !== 'string') {
+    return { ok: false, error: 'Website URL must be a string.' };
   }
   const input = raw.trim();
   if (/^(javascript|data|vbscript|file):/i.test(input)) {
