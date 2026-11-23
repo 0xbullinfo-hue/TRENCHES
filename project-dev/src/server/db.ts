@@ -161,7 +161,13 @@ export interface TrenchDatabaseSchema {
   alpha_submission_dedup_index?: Record<string, string>;
   alpha_submission_reconcile_markers?: Record<
     string,
-    { submissionId: string; callId: string; recordedAt: string }
+    {
+      submissionId: string;
+      callId: string;
+      attemptId?: string;
+      state?: 'INTENT_RECORDED' | 'ALPHA_PERSISTED' | 'FINALIZED';
+      recordedAt: string;
+    }
   >;
 }
 

@@ -436,13 +436,15 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     if (ok) {
       onToast(
         targetStatus === 'DRAFT'
-          ? `Saved ${formTicker.toUpperCase()} to Drafts`
+          ? publishedFromSubId
+            ? `Draft saved. Submission ${formSourceSubmissionCode || publishedFromSubId} remains shortlisted until publication.`
+            : `Saved ${formTicker.toUpperCase()} to Drafts`
           : `Published ${formTicker.toUpperCase()} to ${formDestinations.join(' & ')}`
       );
       resetForm();
       setStatusFilter(targetStatus);
       setSubTab('CONTENT');
-      if (publishedFromSubId) {
+      if (publishedFromSubId && targetStatus === 'PUBLISHED') {
         onCallPublishedFromSubmission?.(publishedFromSubId);
       }
     } else {

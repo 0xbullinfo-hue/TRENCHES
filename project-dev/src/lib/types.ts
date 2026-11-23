@@ -217,6 +217,7 @@ export interface AlphasErr {
   ok: false;
   error:
     | 'BAD_REQUEST'
+    | 'CONFLICT'
     | 'UNAUTHORIZED'
     | 'FORBIDDEN'
     | 'ACCESS_DENIED_ZERO_BALANCE'

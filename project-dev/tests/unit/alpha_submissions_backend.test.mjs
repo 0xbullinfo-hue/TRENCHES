@@ -130,7 +130,12 @@ test('Phase 6 [3/6]: Unauthenticated and Free/Member/Admin-non-PRO requests are 
 test('Phase 6 [4/6]: Idempotency 24h replay, payload conflict 409, active duplicate, and 30-day rejection cooldown', async () => {
   const walletA = Keypair.generate().publicKey.toBase58();
   const walletB = Keypair.generate().publicKey.toBase58();
-  const evmCa = '0x1111111111111111111111111111111111111111';
+  const evmCa =
+    '0x' +
+    crypto
+      .randomBytes(20)
+      .toString('hex')
+      .replace(/[a-f]/g, (c, i) => (i % 2 === 0 ? c.toUpperCase() : c));
   const norm = validateAndNormalizeSubmissionCa('BASE', evmCa);
   assert.equal(norm.ok, true);
   if (!norm.ok) return;
@@ -146,15 +151,6 @@ test('Phase 6 [4/6]: Idempotency 24h replay, payload conflict 409, active duplic
     websiteUrl: 'https://basex.xyz',
   };
   const payloadHash = hashSubmissionPayload(payload);
-
-  // Reset submissions for isolated unit run
-  await withDbLock(async () => {
-    const db = await loadDb();
-    db.alpha_submissions = [];
-    db.alpha_submission_dedup_index = {};
-    db.alpha_submission_idempotency = [];
-    await saveDb(db);
-  });
 
   const first = await createAlphaSubmission({
     wallet: walletA,

@@ -129,16 +129,40 @@ test('Phase 6 Concurrency [3/3]: Partial-failure reconciliation repairs SHORTLIS
     toStatus: 'SHORTLISTED',
   });
 
-  // Simulate partial failure where marker was recorded after call save, before finalizeSubmissionPublication
-  await recordSubmissionReconcileMarker(created.submission.id, 'alpha-call-reconciled-1');
-  const count = await reconcilePendingSubmissionPublications(10);
-  assert.equal(count, 1);
+  // Simulate partial failure where PUBLISHED Alpha call + marker were persisted before finalizeSubmissionPublication
+  const { loadCallsRegistry, saveCallsRegistry, withRegistryLock } = await import(
+    '../../src/server/alphas-data.ts'
+  );
+  const callsBackup = await loadCallsRegistry();
+  try {
+    await withRegistryLock(async () => {
+      const current = await loadCallsRegistry();
+      const base = current[0];
+      await saveCallsRegistry([
+        {
+          ...base,
+          id: 'alpha-call-reconciled-1',
+          ca: norm.ca,
+          publishStatus: 'PUBLISHED',
+          sourceSubmissionId: created.submission.id,
+        },
+        ...current,
+      ]);
+    });
+    await recordSubmissionReconcileMarker(created.submission.id, 'alpha-call-reconciled-1');
+    const count = await reconcilePendingSubmissionPublications(10);
+    assert.equal(count, 1);
 
-  const db = await loadDb();
-  const repaired = (db.alpha_submissions ?? []).find((s) => s.id === created.submission.id);
-  assert.equal(repaired?.status, 'PUBLISHED');
-  assert.equal(repaired?.publishedCallId, 'alpha-call-reconciled-1');
-  assert.equal(repaired?.events[repaired.events.length - 1]?.actor, 'SYSTEM');
+    const db = await loadDb();
+    const repaired = (db.alpha_submissions ?? []).find((s) => s.id === created.submission.id);
+    assert.equal(repaired?.status, 'PUBLISHED');
+    assert.equal(repaired?.publishedCallId, 'alpha-call-reconciled-1');
+    assert.equal(repaired?.events[repaired.events.length - 1]?.actor, 'SYSTEM');
+  } finally {
+    await withRegistryLock(async () => {
+      await saveCallsRegistry(callsBackup);
+    });
+  }
 });
 
 test('Phase 6 Concurrency [4/4]: 10 concurrent identical idempotency requests return the exact same stored submission', async () => {

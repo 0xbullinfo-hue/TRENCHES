@@ -1903,9 +1903,26 @@ export async function dispatchDelayedMemberCalls(
  * MEMBER tier ($20 held) receives general non-Pro calls after a 5-minute delay.
  * FREE & UNKNOWN tiers never receive calls.
  */
+const notifiedNewCallIds = new Set<string>();
+
+async function claimNewCallNotification(callId: string): Promise<boolean> {
+  if (!callId) return false;
+  if (KV_CONFIGURED) {
+    try {
+      return await kvLock(`telegram:new_call:${callId}`, '1', 30 * 86400);
+    } catch {
+      return false;
+    }
+  }
+  if (notifiedNewCallIds.has(callId)) return false;
+  notifiedNewCallIds.add(callId);
+  return true;
+}
+
 export async function notifyNewCall(r: AlphaRecord, budgetMs = 50_000): Promise<FanoutResult> {
   const result: FanoutResult = { sent: 0, skipped: 0, removed: 0, deferred: 0 };
   if (!telegramConfigured()) return result;
+  if (!(await claimNewCallNotification(r.id))) return result;
 
   const siteUrl = getSiteUrl();
   const isProOnly = isProOnlyCall(r);

@@ -55,3 +55,11 @@
 ## 4. Remaining Scheduled Scope (Phases 8–11)
 1. **Phase 8 (`ReviewQueueWorkspace`):** Wire Admin submission triage queue (`SUBMITTED`, `UNDER_REVIEW`, `MORE_INFO_REQUIRED`, `SHORTLISTED`, `PUBLISHED`, `REJECTED`), `internalNotes`, and `Shortlisted -> Publish via Call Editor (sourceSubmissionId)` to Phase 6 Admin APIs.
 2. **Phase 9–11:** Complete any remaining Review Queue / Raids / Polish & Final Parity Audit items before Phase 11 sign-off.
+
+### Phase 9 Update — Alpha Publishing Integration & Provenance Complete
+- **Publication Lifecycle (`POST` / `PUT` / `PATCH /api/alphas`):**
+  - `POST` with `publishStatus: 'DRAFT'` and `sourceSubmissionId` saves the Draft with `sourceSubmissionId` while keeping the submission `SHORTLISTED` (no `publishedCallId`, no `PUBLISHED` event, no Telegram fan-out, ignored by reconciliation).
+  - `POST` (`PUBLISHED`) and `PUT`/`PATCH` (`DRAFT -> PUBLISHED`) record durable publication intent (`INTENT_RECORDED`), enforce `409 CONFLICT` on concurrent or duplicate `sourceSubmissionId` links, finalize submission provenance (`PUBLISHED`, `publishedCallId`, `PUBLISHED` event), and isolate post-commit finalization failures into `reconciliationPending: true` without duplicating Alpha calls.
+- **Reconciliation & Telegram Idempotency:**
+  - `reconcilePendingSubmissionPublications` matches only persisted `PUBLISHED` Alpha records (`resolvePublishStatus(c) === 'PUBLISHED'`), never auto-publishes from intents alone, and respects `ADMIN_REVIEW_RECONCILE_BATCH_SIZE=10`.
+  - `notifyNewCall` in `src/server/telegram.ts` enforces per-call notification idempotency (`claimNewCallNotification`).

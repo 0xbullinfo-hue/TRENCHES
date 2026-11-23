@@ -16,7 +16,7 @@ import {
 } from '@/lib/alpha-submissions';
 import { toInternalAlphaChain, type SubmissionChain } from '@/lib/chains';
 import { loadDb, saveDb, withDbLock } from '@/server/db';
-import { loadCallsRegistry } from '@/server/alphas-data';
+import { loadCallsRegistry, resolvePublishStatus } from '@/server/alphas-data';
 
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -377,6 +377,7 @@ export async function reconcilePendingSubmissionPublications(
     const callsBySourceId = new Map<string, { id: string; publishedAt?: string | null }>();
 
     for (const c of registry) {
+      if (resolvePublishStatus(c) !== 'PUBLISHED') continue;
       const srcId = (c as { sourceSubmissionId?: string | null }).sourceSubmissionId;
       if (srcId && !callsBySourceId.has(srcId)) {
         callsBySourceId.set(srcId, { id: c.id, publishedAt: c.publishedAt ?? null });
@@ -395,8 +396,9 @@ export async function reconcilePendingSubmissionPublications(
       }
       const marker = markers[sub.id];
       const matchedCall = callsBySourceId.get(sub.id);
-      const targetCallId = matchedCall?.id || marker?.callId;
-      if (!targetCallId) continue;
+      // Reconciler MUST verify an actual persisted PUBLISHED Alpha before transitioning submission
+      if (!matchedCall) continue;
+      const targetCallId = matchedCall.id;
 
       if (sub.status === 'SHORTLISTED' || sub.status === 'UNDER_REVIEW' || sub.status === 'SUBMITTED') {
         const pubAt = matchedCall?.publishedAt || marker?.recordedAt || nowIso;
@@ -636,6 +638,48 @@ export async function verifySourceSubmissionForPublish(
   return { ok: true, submission: sub };
 }
 
+export async function recordPublicationIntent(params: {
+  submissionId: string;
+  attemptId: string;
+  callId: string;
+}): Promise<
+  | { ok: true }
+  | { ok: false; statusCode: 404 | 409; message: string }
+> {
+  return await withDbLock(async () => {
+    const db = await loadDb();
+    const sub = (db.alpha_submissions ?? []).find((s) => s.id === params.submissionId);
+    if (!sub) {
+      return { ok: false, statusCode: 404, message: 'Source submission not found.' };
+    }
+    if (sub.status === 'PUBLISHED' || sub.publishedCallId) {
+      return {
+        ok: false,
+        statusCode: 409,
+        message: 'Source submission has already been published.',
+      };
+    }
+    if (sub.status !== 'SHORTLISTED') {
+      return {
+        ok: false,
+        statusCode: 409,
+        message: `Source submission must be SHORTLISTED before publication (current: ${sub.status}).`,
+      };
+    }
+    const markers = { ...(db.alpha_submission_reconcile_markers ?? {}) };
+    markers[params.submissionId] = {
+      submissionId: params.submissionId,
+      attemptId: params.attemptId,
+      callId: params.callId,
+      state: 'INTENT_RECORDED',
+      recordedAt: new Date().toISOString(),
+    };
+    db.alpha_submission_reconcile_markers = markers;
+    await saveDb(db);
+    return { ok: true };
+  });
+}
+
 export async function recordSubmissionReconcileMarker(
   submissionId: string,
   callId: string
@@ -643,9 +687,12 @@ export async function recordSubmissionReconcileMarker(
   await withDbLock(async () => {
     const db = await loadDb();
     const markers = { ...(db.alpha_submission_reconcile_markers ?? {}) };
+    const existing = markers[submissionId];
     markers[submissionId] = {
       submissionId,
       callId,
+      attemptId: existing?.attemptId ?? crypto.randomUUID(),
+      state: 'ALPHA_PERSISTED',
       recordedAt: new Date().toISOString(),
     };
     db.alpha_submission_reconcile_markers = markers;

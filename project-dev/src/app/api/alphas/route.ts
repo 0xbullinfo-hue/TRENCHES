@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server';
+import crypto from 'crypto';
 import { tierFor, allocationCap, calculateRequiredTokens, MEMBER_USD_TARGET, PRO_USD_TARGET, DEFAULT_GENESIS_USD_PRICE, TIERS, TierId } from '@/lib/tiers';
 import { resolveWalletEntitlement } from '@/server/entitlements';
 import {
@@ -25,6 +26,7 @@ import {
 import { getAuthSession, verifyAdminAuth, verifyWalletAuth } from '@/server/auth';
 import {
   finalizeSubmissionPublication,
+  recordPublicationIntent,
   recordSubmissionReconcileMarker,
   verifySourceSubmissionForPublish,
 } from '@/server/alpha-submissions';
@@ -49,6 +51,14 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60; // lets the post-response Telegram fan-out finish on serverless hosts
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
+
+class ConflictError extends Error {
+  statusCode = 409 as const;
+}
+
+class NotFoundError extends Error {
+  statusCode = 404 as const;
+}
 
 const MOTIFS: ArtMotif[] = [
   'pill',
@@ -544,6 +554,22 @@ export async function POST(req: NextRequest) {
       },
     };
 
+    const actualPublishStatus = resolvePublishStatus(newRecord);
+    if (sourceSubmissionId && actualPublishStatus === 'PUBLISHED') {
+      const intentRes = await recordPublicationIntent({
+        submissionId: sourceSubmissionId,
+        attemptId: crypto.randomUUID(),
+        callId: newRecord.id,
+      });
+      if (!intentRes.ok) {
+        return err(
+          intentRes.statusCode,
+          intentRes.statusCode === 409 ? 'CONFLICT' : 'BAD_REQUEST',
+          intentRes.message
+        );
+      }
+    }
+
     const saveRes = await withRegistryLock(async () => {
       const current = await loadCallsRegistry();
       if (sourceSubmissionId) {
@@ -551,11 +577,16 @@ export async function POST(req: NextRequest) {
           (c) => (c as { sourceSubmissionId?: string | null }).sourceSubmissionId === sourceSubmissionId
         );
         if (duplicateSource) {
-          throw new Error(`Submission ${sourceSubmissionId} has already been published as ${duplicateSource.id}.`);
+          throw new ConflictError(
+            `Submission ${sourceSubmissionId} has already been linked to Alpha call ${duplicateSource.id}.`
+          );
         }
         const subCheck = await verifySourceSubmissionForPublish(sourceSubmissionId);
         if (!subCheck.ok) {
-          throw new Error(subCheck.message);
+          if (subCheck.statusCode === 404) {
+            throw new NotFoundError(subCheck.message);
+          }
+          throw new ConflictError(subCheck.message);
         }
       }
       if (!newRecord.serialTag) {
@@ -569,17 +600,23 @@ export async function POST(req: NextRequest) {
       return err(500, 'STORE_UNAVAILABLE', `Persistence failed: ${saveRes.error}`);
     }
 
-    if (sourceSubmissionId) {
-      await recordSubmissionReconcileMarker(sourceSubmissionId, newRecord.id);
-      await finalizeSubmissionPublication({
-        submissionId: sourceSubmissionId,
-        callId: newRecord.id,
-        adminWallet: ADMIN_WALLET,
-      });
+    let reconciliationPending = false;
+    if (sourceSubmissionId && actualPublishStatus === 'PUBLISHED') {
+      try {
+        await recordSubmissionReconcileMarker(sourceSubmissionId, newRecord.id);
+        await finalizeSubmissionPublication({
+          submissionId: sourceSubmissionId,
+          callId: newRecord.id,
+          adminWallet: ADMIN_WALLET,
+        });
+      } catch (finErr) {
+        reconciliationPending = true;
+        console.error('[Alphas POST] Submission provenance finalization failed after Alpha commit:', finErr);
+      }
     }
 
     // Push to Telegram subscribers AFTER the response is sent (only when published, never for drafts).
-    if (publishStatus === 'PUBLISHED') {
+    if (actualPublishStatus === 'PUBLISHED') {
       try {
         after(() => notifyNewCall(newRecord).catch((e) => console.error('[TrenchLabs] Telegram fan-out failed:', e)));
       } catch {
@@ -590,11 +627,28 @@ export async function POST(req: NextRequest) {
 
     const updatedRegistry = await loadCallsRegistry();
     return NextResponse.json(
-      await buildAdminMutationAlphasResponse(ADMIN_WALLET, updatedRegistry),
+      {
+        ...(await buildAdminMutationAlphasResponse(ADMIN_WALLET, updatedRegistry)),
+        ...(reconciliationPending
+          ? {
+              reconciliationPending: true,
+              warning: 'Alpha call published; submission provenance reconciliation pending.',
+            }
+          : {}),
+      },
       { headers: NO_STORE }
     );
   } catch (e) {
-    return err(400, 'BAD_REQUEST', (e as Error).message || 'Invalid request body');
+    if (e instanceof ConflictError) {
+      return err(409, 'CONFLICT', e.message);
+    }
+    if (e instanceof NotFoundError) {
+      return err(404, 'BAD_REQUEST', e.message);
+    }
+    if (e instanceof SyntaxError) {
+      return err(400, 'BAD_REQUEST', 'Malformed JSON request body');
+    }
+    return err(500, 'STORE_UNAVAILABLE', (e as Error).message || 'Persistence error');
   }
 }
 
@@ -897,6 +951,34 @@ export async function PATCH(req: NextRequest) {
       if (nextPubStatus) {
         target.publishStatus = nextPubStatus;
         if (nextPubStatus === 'PUBLISHED') {
+          if (!wasPublished && target.sourceSubmissionId) {
+            const conflictingPublished = registry.find(
+              (c) =>
+                c.id !== target.id &&
+                (c as { sourceSubmissionId?: string | null }).sourceSubmissionId ===
+                  target.sourceSubmissionId &&
+                resolvePublishStatus(c) === 'PUBLISHED'
+            );
+            if (conflictingPublished) {
+              throw new ConflictError(
+                `Submission ${target.sourceSubmissionId} has already been published as ${conflictingPublished.id}.`
+              );
+            }
+            const subCheck = await verifySourceSubmissionForPublish(target.sourceSubmissionId);
+            if (!subCheck.ok) {
+              if (subCheck.statusCode === 404) throw new NotFoundError(subCheck.message);
+              throw new ConflictError(subCheck.message);
+            }
+            const intentRes = await recordPublicationIntent({
+              submissionId: target.sourceSubmissionId,
+              attemptId: crypto.randomUUID(),
+              callId: target.id,
+            });
+            if (!intentRes.ok) {
+              if (intentRes.statusCode === 404) throw new NotFoundError(intentRes.message);
+              throw new ConflictError(intentRes.message);
+            }
+          }
           if (!target.publishedAt) target.publishedAt = new Date().toISOString();
           if (!payload.statusLabel) {
             target.statusLabel = target.pinned ? 'PRIORITY CALL' : 'LIVE CALL';
@@ -921,20 +1003,57 @@ export async function PATCH(req: NextRequest) {
       return err(500, 'STORE_UNAVAILABLE', `Persistence failed: ${lockResult.saveRes.error}`);
     }
 
+    let reconciliationPending = false;
     if (lockResult.newlyPublished) {
       const recordToNotify = lockResult.newlyPublished;
-      after(() => notifyNewCall(recordToNotify).catch((e) => console.error('[TrenchLabs] Telegram fan-out failed:', e)));
+      if (recordToNotify.sourceSubmissionId) {
+        try {
+          await recordSubmissionReconcileMarker(recordToNotify.sourceSubmissionId, recordToNotify.id);
+          await finalizeSubmissionPublication({
+            submissionId: recordToNotify.sourceSubmissionId,
+            callId: recordToNotify.id,
+            adminWallet: ADMIN_WALLET,
+          });
+        } catch (finErr) {
+          reconciliationPending = true;
+          console.error('[Alphas PATCH/PUT] Submission provenance finalization failed after commit:', finErr);
+        }
+      }
+      try {
+        after(() => notifyNewCall(recordToNotify).catch((e) => console.error('[TrenchLabs] Telegram fan-out failed:', e)));
+      } catch {
+        void notifyNewCall(recordToNotify).catch((e) => console.error('[TrenchLabs] Telegram fan-out failed:', e));
+      }
     }
 
     const updatedRegistry = await loadCallsRegistry();
     return NextResponse.json(
-      await buildAdminMutationAlphasResponse(ADMIN_WALLET, updatedRegistry),
+      {
+        ...(await buildAdminMutationAlphasResponse(ADMIN_WALLET, updatedRegistry)),
+        ...(reconciliationPending
+          ? {
+              reconciliationPending: true,
+              warning: 'Alpha call published; submission provenance reconciliation pending.',
+            }
+          : {}),
+      },
       { headers: NO_STORE }
     );
   } catch (e) {
-    return err(400, 'BAD_REQUEST', (e as Error).message || 'Invalid PATCH payload');
+    if (e instanceof ConflictError) {
+      return err(409, 'CONFLICT', e.message);
+    }
+    if (e instanceof NotFoundError) {
+      return err(404, 'BAD_REQUEST', e.message);
+    }
+    if (e instanceof SyntaxError) {
+      return err(400, 'BAD_REQUEST', 'Malformed JSON request body');
+    }
+    return err(500, 'STORE_UNAVAILABLE', (e as Error).message || 'Invalid PATCH payload');
   }
 }
+
+export const PUT = PATCH;
 
 /** DELETE /api/alphas — Admin deletes a trade call (Cryptographically Verified, Request-Bound) */
 export async function DELETE(req: NextRequest) {
