@@ -226,7 +226,7 @@ test('Phase 2 [1/7]: Membership status strip renders all canonical strings inclu
       },
       hasExpiredProStake: false,
     }).membershipLabel,
-    'ADMIN ACCESS · REVIEW QUEUE ONLY'
+    'ADMIN ACCESS · FULL PLATFORM ACCESS'
   );
 
   assert.equal(
@@ -242,7 +242,7 @@ test('Phase 2 [1/7]: Membership status strip renders all canonical strings inclu
       },
       hasExpiredProStake: false,
     }).membershipLabel,
-    'ADMIN + PRO ACTIVE · REVIEW QUEUE & FULL ALPHA ACCESS'
+    'ADMIN + PRO ACTIVE · FULL PLATFORM ACCESS'
   );
 });
 
@@ -752,15 +752,13 @@ test('Phase 2 [8/8]: Unverified admin wallet does not reveal Admin sidebar tab u
       view.container.querySelector('[data-testid="tab-review-queue"]'),
       'Verified admin session must expose Review Queue sidebar item'
     );
-    assert.equal(
-      view.container.querySelector('[data-testid="tab-alpha-feed"]'),
-      null,
-      'D1: Free Admin must NOT receive Alpha Feed access in sidebar'
+    assert.ok(
+      Boolean(view.container.querySelector('[data-testid="tab-alpha-feed"]')),
+      'Verified admin session must expose Alpha Feed sidebar item'
     );
-    assert.equal(
-      view.container.querySelector('[data-testid="tab-submit-alpha"]'),
-      null,
-      'D1: Free Admin must NOT receive Submit Alpha access in sidebar'
+    assert.ok(
+      Boolean(view.container.querySelector('[data-testid="tab-submit-alpha"]')),
+      'Verified admin session must expose Submit Alpha sidebar item'
     );
   } finally {
     await view.unmount();

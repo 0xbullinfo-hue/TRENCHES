@@ -523,7 +523,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             data-testid="overview-quick-actions"
             className="flex flex-wrap items-center gap-2 pt-2 border-t border-default"
           >
-            {isVerifiedEntitled && onSelectTab && (
+            {(isVerifiedEntitled || isVerifiedAdmin) && onSelectTab && (
               <Button
                 type="button"
                 theme="ink"
@@ -535,7 +535,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                 Open Alpha Feed
               </Button>
             )}
-            {isVerifiedPro && onSelectTab && (
+            {(isVerifiedPro || isVerifiedAdmin) && onSelectTab && (
               <>
                 <Button
                   type="button"

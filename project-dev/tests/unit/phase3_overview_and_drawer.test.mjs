@@ -186,7 +186,7 @@ test('Phase 3 [1/8]: Membership strip uses configured GENESIS symbol, real stake
       tokenSymbol: 'GENESIS',
       tierExpiresAt: null,
     }),
-    'ADMIN ACCESS · REVIEW QUEUE ONLY'
+    'ADMIN ACCESS · FULL PLATFORM ACCESS'
   );
   assert.equal(
     formatMembershipStripLabel({
@@ -411,12 +411,9 @@ test('Phase 3 [3/8]: Latest Alpha enforces unentitled concise state vs collapse,
   );
   try {
     const text = freeAdminView.container.textContent;
-    assert.ok(text.includes('ADMIN ACCESS · REVIEW QUEUE ONLY'));
-    assert.ok(text.includes('New research has been published.'));
-    assert.equal(text.includes('$PDC'), false);
-    assert.equal(text.includes('$HWHALE'), false);
-    assert.equal(text.includes('Confidential Max Alpha'), false);
-    assert.equal(text.includes('Strong DEX liquidity'), false);
+    assert.ok(text.includes('ADMIN ACCESS · FULL PLATFORM ACCESS'));
+    assert.ok(text.includes('$PDC'));
+    assert.ok(text.includes('Strong DEX liquidity'));
     assert.equal(freeAdminView.container.querySelector('[data-testid="overview-block-raids-available"]'), null);
   } finally {
     await freeAdminView.unmount();
@@ -492,14 +489,14 @@ test('Phase 3 [3/8]: Latest Alpha enforces unentitled concise state vs collapse,
 });
 
 test('Phase 3 [4/8]: Raids renders real reward + timing and unverified Overview suppresses competing Stake upgrade CTA', async () => {
-  const now = new Date('2026-11-22T12:00:00.000Z').getTime();
+  const now = new Date('2026-11-27T12:00:00.000Z').getTime();
   const raidWithExpiry = makeSampleCampaign({
     id: 'raid-timed-1',
     title: 'Weekend Blitz',
     rewardAmount: '12,000 $H42',
-    expiresAt: '2026-11-25T12:00:00.000Z',
+    expiresAt: '2026-11-30T12:00:00.000Z',
   });
-  assert.equal(formatRaidTiming(raidWithExpiry, now), '3d left · Ends 25 NOV');
+  assert.equal(formatRaidTiming(raidWithExpiry, now), '3d left · Ends 30 NOV');
 
   const unverifiedView = await mountUi(
     React.createElement(
@@ -525,7 +522,7 @@ test('Phase 3 [4/8]: Raids renders real reward + timing and unverified Overview 
     assert.equal(unverifiedView.container.textContent.includes('Upgrade on Stake'), false);
     const raidBlock = unverifiedView.container.querySelector('[data-testid="overview-block-raids-available"]');
     assert.ok(raidBlock.textContent.includes('12,000 $H42'));
-    assert.ok(raidBlock.textContent.includes('Ends 25 NOV'));
+    assert.ok(raidBlock.textContent.includes('Ends 30 NOV'));
     assert.equal(raidBlock.className.includes('raid-'), false, 'Raids Block must use neutral Ink D6 styling');
   } finally {
     await unverifiedView.unmount();

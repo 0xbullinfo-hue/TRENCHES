@@ -246,12 +246,12 @@ test.describe('Phase 5 — Alpha Feed, Research Drawer & Pinned Direct Navigatio
             authenticated: true,
             cryptoVerified: true,
             wallet: memberWallet,
-            isAdmin: true, // Free/Member Admin still cannot bypass D1 PRO gate
+            isAdmin: false, // Member without PRO cannot bypass MAX_ALPHA PRO gate
             tier: 'member',
             membershipTier: 'member',
             dashboardTier: 'member',
             hasPublishedAlpha: true,
-            entitlement: { tier: 'member', membershipTier: 'member', isAdmin: true, dashboardTier: 'member' },
+            entitlement: { tier: 'member', membershipTier: 'member', isAdmin: false, dashboardTier: 'member' },
           }),
         });
       });

@@ -80,10 +80,10 @@ test('Entitlements: D1 separates Admin authorization from real Free / Member / P
   assert.equal(freeAdmin.membershipTier, 'free');
   assert.equal(freeAdmin.isAdmin, true);
   assert.equal(freeAdmin.permissions.canAccessAdmin, true);
-  assert.equal(freeAdmin.permissions.canAccessTerminal, false);
-  assert.equal(freeAdmin.permissions.canAccessProSignals, false);
-  assert.equal(freeAdmin.permissions.canViewUnmaskedCA, false);
-  assert.equal(freeAdmin.permissions.canReceiveTelegramAlerts, false);
+  assert.equal(freeAdmin.permissions.canAccessTerminal, true);
+  assert.equal(freeAdmin.permissions.canAccessProSignals, true);
+  assert.equal(freeAdmin.permissions.canViewUnmaskedCA, true);
+  assert.equal(freeAdmin.permissions.canReceiveTelegramAlerts, true);
 
   const memberAdmin = await resolveWalletEntitlement(adminWallet, {
     mockHoldingTokens: 1_500_000,
@@ -95,7 +95,7 @@ test('Entitlements: D1 separates Admin authorization from real Free / Member / P
   assert.equal(memberAdmin.isAdmin, true);
   assert.equal(memberAdmin.permissions.canAccessAdmin, true);
   assert.equal(memberAdmin.permissions.canAccessTerminal, true);
-  assert.equal(memberAdmin.permissions.canAccessProSignals, false);
+  assert.equal(memberAdmin.permissions.canAccessProSignals, true);
 
   const proAdmin = await resolveWalletEntitlement(adminWallet, {
     mockHoldingTokens: 0,

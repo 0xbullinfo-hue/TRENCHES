@@ -78,8 +78,8 @@ const MATRIX = [
       membershipTier: 'free',
       isAdmin: true,
     },
-    alphaFeed: false,
-    submitAlpha: false,
+    alphaFeed: true,
+    submitAlpha: true,
     reviewQueue: true,
   },
   {
@@ -94,7 +94,7 @@ const MATRIX = [
       isAdmin: true,
     },
     alphaFeed: true,
-    submitAlpha: false,
+    submitAlpha: true,
     reviewQueue: true,
   },
   {

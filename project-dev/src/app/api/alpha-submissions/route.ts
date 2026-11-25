@@ -55,7 +55,7 @@ async function requireVerifiedProSession(req: NextRequest) {
   const verified = await requireVerifiedSession(req);
   if (!verified.ok) return verified;
   const entitlement = await resolveWalletEntitlement(verified.wallet);
-  if (entitlement.membershipTier !== 'pro') {
+  if (entitlement.membershipTier !== 'pro' && !entitlement.isAdmin) {
     return {
       ok: false as const,
       res: jsonErr(403, 'PRO_REQUIRED', 'Active PRO membership is required for Alpha submissions.'),

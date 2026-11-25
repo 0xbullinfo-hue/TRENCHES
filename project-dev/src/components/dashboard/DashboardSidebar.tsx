@@ -117,11 +117,12 @@ export function resolveSidebarEntitlements(authSession?: Partial<AuthSessionStat
       membership === 'pro');
   const isPro =
     isVerifiedSession && (authSession?.tier === 'pro' || membership === 'pro');
+  const isAdmin = isVerifiedSession && Boolean(authSession?.isAdmin);
   return {
     isVerifiedSession,
-    isAdmin: isVerifiedSession && Boolean(authSession?.isAdmin),
-    canAccessAlphaFeed: isMember,
-    canAccessSubmitAlpha: isPro,
+    isAdmin,
+    canAccessAlphaFeed: isMember || isAdmin,
+    canAccessSubmitAlpha: isPro || isAdmin,
   };
 }
 

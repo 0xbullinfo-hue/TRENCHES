@@ -12,7 +12,7 @@ test('Alpha Feed Contract [1/3]: Sidebar has exactly one Alpha Feed item and enf
 
   assert.equal(resolveSidebarEntitlements({ walletConnected: false, cryptoVerified: false, tier: 'free', membershipTier: 'free', isAdmin: false }).canAccessAlphaFeed, false);
   assert.equal(resolveSidebarEntitlements({ walletConnected: true, cryptoVerified: true, tier: 'free', membershipTier: 'free', isAdmin: false }).canAccessAlphaFeed, false);
-  assert.equal(resolveSidebarEntitlements({ walletConnected: true, cryptoVerified: true, tier: 'free', membershipTier: 'free', isAdmin: true }).canAccessAlphaFeed, false);
+  assert.equal(resolveSidebarEntitlements({ walletConnected: true, cryptoVerified: true, tier: 'free', membershipTier: 'free', isAdmin: true }).canAccessAlphaFeed, true);
   assert.equal(resolveSidebarEntitlements({ walletConnected: true, cryptoVerified: true, tier: 'member', membershipTier: 'member', isAdmin: false }).canAccessAlphaFeed, true);
   assert.equal(resolveSidebarEntitlements({ walletConnected: true, cryptoVerified: true, tier: 'pro', membershipTier: 'pro', isAdmin: false }).canAccessAlphaFeed, true);
 });

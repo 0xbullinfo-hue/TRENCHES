@@ -128,6 +128,15 @@ export interface WalletEntitlement {
 }
 
 export function getFeaturePermissions(tier: MembershipTier, isAdmin = false): FeaturePermissions {
+  if (isAdmin) {
+    return {
+      canAccessTerminal: true,
+      canAccessProSignals: true,
+      canViewUnmaskedCA: true,
+      canReceiveTelegramAlerts: true,
+      canAccessAdmin: true,
+    };
+  }
   switch (tier) {
     case 'pro':
       return {
@@ -135,7 +144,7 @@ export function getFeaturePermissions(tier: MembershipTier, isAdmin = false): Fe
         canAccessProSignals: true,
         canViewUnmaskedCA: true,
         canReceiveTelegramAlerts: true,
-        canAccessAdmin: isAdmin,
+        canAccessAdmin: false,
       };
     case 'member':
       return {
@@ -143,7 +152,7 @@ export function getFeaturePermissions(tier: MembershipTier, isAdmin = false): Fe
         canAccessProSignals: false,
         canViewUnmaskedCA: true,
         canReceiveTelegramAlerts: true,
-        canAccessAdmin: isAdmin,
+        canAccessAdmin: false,
       };
     case 'free':
     case 'unknown':
@@ -153,7 +162,7 @@ export function getFeaturePermissions(tier: MembershipTier, isAdmin = false): Fe
         canAccessProSignals: false,
         canViewUnmaskedCA: false,
         canReceiveTelegramAlerts: false,
-        canAccessAdmin: isAdmin,
+        canAccessAdmin: false,
       };
   }
 }

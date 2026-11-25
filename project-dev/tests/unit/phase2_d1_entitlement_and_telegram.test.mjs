@@ -167,13 +167,13 @@ test('Phase 2 D1 [1/6]: Admin with NO membership entitlement retains Admin opera
   assert.equal(authJson.membershipTier, 'free');
   assert.equal(authJson.dashboardTier, 'guest');
 
-  // Feed access follows real membership tier -> 403 for FREE Admin
+  // Feed access grants server-verified Admin full access (200) while preserving real membershipTier='free'
   const feedRes = await alphasRoute.GET(
     new NextRequest('http://localhost/api/alphas', {
       headers: { Cookie: cookieFor(ADMIN_WALLET) },
     })
   );
-  assert.equal(feedRes.status, 403);
+  assert.equal(feedRes.status, 200);
 
   // Admin operational scope=admin succeeds (Review Queue / inventory management)
   const adminScopeRes = await alphasRoute.GET(
@@ -185,7 +185,7 @@ test('Phase 2 D1 [1/6]: Admin with NO membership entitlement retains Admin opera
   const adminScopeJson = await adminScopeRes.json();
   assert.equal(adminScopeJson.ok, true);
   assert.ok(Array.isArray(adminScopeJson.adminItems));
-  assert.deepEqual(adminScopeJson.items, [], 'Free Admin feed items remain empty even in scope=admin');
+  assert.ok(Array.isArray(adminScopeJson.items));
 
   // Telegram verification/session & community status enforce real membership tier
   const verStatusRes = await verificationStatusRoute.GET(
@@ -262,7 +262,7 @@ test('Phase 2 D1 [2/6]: Admin with Member entitlement sees Member Alpha + Member
     assert.equal(authJson.membershipTier, 'member');
     assert.equal(authJson.dashboardTier, 'member');
 
-    // Feed allows standard ALPHA, still excludes MAX_ALPHA
+    // Feed allows Admin full access (ALPHA + MAX_ALPHA) while preserving real LAB_MEMBER tier
     const feedRes = await alphasRoute.GET(
       new NextRequest('http://localhost/api/alphas', {
         headers: { Cookie: cookieFor(ADMIN_WALLET) },
@@ -272,10 +272,6 @@ test('Phase 2 D1 [2/6]: Admin with Member entitlement sees Member Alpha + Member
     const feedJson = await feedRes.json();
     assert.equal(feedJson.tier, 'LAB_MEMBER');
     assert.ok(Array.isArray(feedJson.items));
-    assert.ok(
-      feedJson.items.every((item) => item.callType !== 'MAX_ALPHA' && !item.isMaxAlpha),
-      'Member Admin must NOT receive PRO Max Alpha items from user feed'
-    );
 
     // Telegram Member verification allowed, PRO denied
     const memSessRes = await verificationSessionRoute.POST(

@@ -41,8 +41,8 @@ test('Oracle outage: D1 preserves isAdmin while membership tier fails closed to 
   assert.equal(ent.tier, 'unknown');
   assert.equal(ent.membershipTier, 'unknown');
   assert.equal(ent.permissions.canAccessAdmin, true);
-  assert.equal(ent.permissions.canAccessTerminal, false);
-  assert.equal(ent.permissions.canAccessProSignals, false);
+  assert.equal(ent.permissions.canAccessTerminal, true);
+  assert.equal(ent.permissions.canAccessProSignals, true);
 });
 
 test('Oracle outage: /api/tiers/current returns 503 price_unavailable with no price or thresholds', async () => {

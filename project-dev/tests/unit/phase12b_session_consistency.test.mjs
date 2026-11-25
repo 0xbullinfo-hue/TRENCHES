@@ -46,7 +46,7 @@ test('Phase 12B [1/4]: formatMembershipStripLabel matches D1 access for Admin wi
       isAdmin: true,
       tier: 'guest',
     }),
-    'ADMIN ACCESS · REVIEW QUEUE ONLY'
+    'ADMIN ACCESS · FULL PLATFORM ACCESS'
   );
   assert.equal(
     formatMembershipStripLabel({
@@ -57,7 +57,7 @@ test('Phase 12B [1/4]: formatMembershipStripLabel matches D1 access for Admin wi
       isAdmin: true,
       tier: 'member',
     }),
-    'ADMIN + MEMBER ACTIVE · REVIEW QUEUE & ALPHA CALLS'
+    'ADMIN + MEMBER ACTIVE · FULL PLATFORM ACCESS'
   );
   assert.equal(
     formatMembershipStripLabel({
@@ -68,7 +68,7 @@ test('Phase 12B [1/4]: formatMembershipStripLabel matches D1 access for Admin wi
       isAdmin: true,
       tier: 'pro',
     }),
-    'ADMIN + PRO ACTIVE · REVIEW QUEUE & FULL ALPHA ACCESS'
+    'ADMIN + PRO ACTIVE · FULL PLATFORM ACCESS'
   );
 });
 

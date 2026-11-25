@@ -220,7 +220,7 @@ test('Phase 2 D1 [3/5]: IncubatorHub grants Free Admin Review Queue while blocki
       await reviewView.unmount();
     }
 
-    // Direct URL to ALPHA_FEED shows MembershipRestrictionScreen for Free Admin (no admin bypass)
+    // Direct URL to ALPHA_FEED grants Free Admin full access (no MembershipRestrictionScreen)
     shims.updateUrl('http://localhost:3008/dashboard?tab=ALPHA_FEED&feed=ALPHA');
     const alphaBlockedView = await mountUi(
       React.createElement(
@@ -239,13 +239,13 @@ test('Phase 2 D1 [3/5]: IncubatorHub grants Free Admin Review Queue while blocki
     );
     try {
       await alphaBlockedView.flush(40);
-      assert.ok(alphaBlockedView.container.textContent.includes('MEMBER TIER REQUIRED'));
-      assert.ok(alphaBlockedView.container.textContent.includes('Alpha Calls are available to verified Members and PRO users.'));
+      assert.equal(alphaBlockedView.container.textContent.includes('MEMBER TIER REQUIRED'), false);
+      assert.ok(alphaBlockedView.container.querySelector('[data-testid="alpha-feed-tabs"]'));
     } finally {
       await alphaBlockedView.unmount();
     }
 
-    // Direct URL to SUBMIT_ALPHA shows PRO EXCLUSIVE restriction for Free Admin
+    // Direct URL to SUBMIT_ALPHA grants Free Admin full access (no PRO EXCLUSIVE restriction)
     shims.updateUrl('http://localhost:3008/dashboard?tab=SUBMIT_ALPHA');
     const submitBlockedView = await mountUi(
       React.createElement(
@@ -264,8 +264,8 @@ test('Phase 2 D1 [3/5]: IncubatorHub grants Free Admin Review Queue while blocki
     );
     try {
       await submitBlockedView.flush(40);
-      assert.ok(submitBlockedView.container.textContent.includes('SUBMIT ALPHA'));
-      assert.ok(submitBlockedView.container.textContent.includes('PRO EXCLUSIVE'));
+      assert.ok(submitBlockedView.container.textContent.includes('Submit Alpha'));
+      assert.equal(submitBlockedView.container.textContent.includes('PRO EXCLUSIVE'), false);
     } finally {
       await submitBlockedView.unmount();
     }

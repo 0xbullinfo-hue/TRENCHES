@@ -384,7 +384,7 @@ test('Backend Membership Matrix: PRO user & Admin receive all four categories (Â
   assert.ok(proItems.some((it) => it.callType === 'WATCHLIST'));
 
   const adminFeedItems = await alphasForTier('LOCKED', Date.now(), dummyRegistry, true, false);
-  assert.equal(adminFeedItems.length, 0, 'D1: Free Admin must NOT bypass tier restrictions on user feed');
+  assert.equal(adminFeedItems.length, 3, 'Server-verified Admin receives all published Alpha/Max Alpha/Watchlist items regardless of holding tier');
 
   const adminReviewItems = await alphasForTier('LOCKED', Date.now(), dummyRegistry, true, true);
   assert.equal(adminReviewItems.length, 3, 'Admin Review Queue mode (includeUnpublished=true) returns inventory');

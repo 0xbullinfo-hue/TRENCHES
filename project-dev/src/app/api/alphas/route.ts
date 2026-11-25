@@ -176,7 +176,7 @@ export async function GET(req: NextRequest) {
   const entitlement = await resolveWalletEntitlement(wallet);
   const balance = entitlement.memberEligibility.balanceTokens;
   const userTier = entitlement.membershipTier;
-  if (scope !== 'admin') {
+  if (scope !== 'admin' && !isAdmin) {
     if (userTier === 'unknown') {
       return err(502, 'RPC_UNAVAILABLE', 'Solana RPC unavailable. Retry shortly.');
     }
@@ -195,7 +195,7 @@ export async function GET(req: NextRequest) {
   }
 
   const requestedCallType = req.nextUrl.searchParams.get('callType')?.toUpperCase() as CallType | undefined;
-  if (requestedCallType && scope !== 'admin') {
+  if (requestedCallType && scope !== 'admin' && !isAdmin) {
     if (requestedCallType === 'WATCHLIST' || requestedCallType === 'MAX_ALPHA') {
       if (userTier !== 'pro') {
         return err(403, 'FORBIDDEN', `Access restricted. PRO membership is required to access ${requestedCallType}.`);
@@ -212,9 +212,9 @@ export async function GET(req: NextRequest) {
     return storeDown();
   }
   const baseItems =
-    resolvedTierId === 'LOCKED'
+    resolvedTierId === 'LOCKED' && !isAdmin
       ? []
-      : await alphasForTier(tier.id, Date.now(), registry, false, false);
+      : await alphasForTier(tier.id, Date.now(), registry, isAdmin, false);
 
   // Wire validated market telemetry into calls. Every item is labelled LIVE / CACHED / STALE /
   // UNAVAILABLE / MANUAL so the UI never presents recorded or stale numbers as live provider data.

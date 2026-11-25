@@ -92,7 +92,7 @@ test.describe('Phase 12A — Sidebar Entitlement Visibility & Direct URL Protect
     }
   });
 
-  test('Admin without PRO sees Review Queue only and cannot access Submit Alpha via direct URL', async ({
+  test('Admin without PRO sees all sidebar menus and can access Alpha Feed, Submit Alpha & Review Queue', async ({
     browser,
   }) => {
     const adminKp = Keypair.generate();
@@ -142,9 +142,9 @@ test.describe('Phase 12A — Sidebar Entitlement Visibility & Direct URL Protect
       }
 
       await expect(page.getByTestId('tab-review-queue')).toBeVisible({ timeout: 15000 });
-      await expect(page.getByTestId('tab-alpha-feed')).toHaveCount(0);
-      await expect(page.getByTestId('tab-submit-alpha')).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /Submit Alpha/i })).toHaveCount(0);
+      await expect(page.getByTestId('tab-alpha-feed')).toBeVisible();
+      await expect(page.getByTestId('tab-submit-alpha')).toBeVisible();
+      await expect(page.getByRole('button', { name: /Submit Alpha/i }).last()).toBeVisible();
     } finally {
       await ctx.close();
     }

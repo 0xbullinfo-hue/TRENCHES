@@ -129,7 +129,7 @@ test.describe('Definitive Alpha Feed Product Contract', () => {
     }
   });
 
-  test('Verified PRO sees both Alpha Calls and MAX Alpha feeds; Free Admin does not see Alpha Feed', async ({
+  test('Verified PRO sees both Alpha Calls and MAX Alpha feeds; Free Admin sees all sidebar menus, Alpha Feed (both tabs), Submit Alpha, and Review Queue without fake PRO', async ({
     browser,
   }) => {
     const proKp = Keypair.generate();
@@ -228,8 +228,8 @@ test.describe('Definitive Alpha Feed Product Contract', () => {
             ok: true,
             tier: 'LOCKED',
             isAdmin: true,
-            items: [],
-            adminItems: [],
+            items: [alphaCall, maxCall],
+            adminItems: [alphaCall, maxCall],
           }),
         });
       });
@@ -243,8 +243,30 @@ test.describe('Definitive Alpha Feed Product Contract', () => {
         await verifyBtn.click();
       }
 
-      await expect(adminPage.getByTestId('tab-review-queue')).toBeVisible({ timeout: 15000 });
-      await expect(adminPage.getByTestId('tab-alpha-feed')).toHaveCount(0);
+      // Admin sees every sidebar menu
+      await expect(adminPage.getByTestId('tab-overview')).toBeVisible({ timeout: 15000 });
+      await expect(adminPage.getByTestId('tab-alpha-feed')).toBeVisible();
+      await expect(adminPage.getByTestId('tab-submit-alpha')).toBeVisible();
+      await expect(adminPage.getByTestId('tab-raids')).toBeVisible();
+      await expect(adminPage.getByTestId('tab-stake')).toBeVisible();
+      await expect(adminPage.getByTestId('tab-review-queue')).toBeVisible();
+
+      // Membership status stays truthful (not falsely PRO)
+      await expect(adminPage.getByText('PRO TIER UNLOCKED')).toHaveCount(0);
+
+      // Admin can open Alpha Feed and both tabs
+      await adminPage.getByTestId('tab-alpha-feed').click();
+      await expect(adminPage.getByTestId('alpha-feed-tabs')).toBeVisible();
+      await expect(adminPage.getByRole('button', { name: 'Inspect Alpha Pulse ($APULSE) call' })).toBeVisible();
+      await adminPage.getByTestId('alpha-feed-tab-max-alpha').click();
+      await expect(adminPage.getByRole('button', { name: 'Inspect Max Conviction Vault ($MCV) call' })).toBeVisible();
+      await expect(adminPage.getByTestId('membership-restriction-screen')).toHaveCount(0);
+
+      // Admin can open Submit Alpha & Review Queue
+      await adminPage.getByTestId('tab-submit-alpha').click();
+      await expect(adminPage.getByTestId('submit-alpha-workspace').getByRole('button', { name: 'Submit Alpha' })).toBeVisible();
+      await adminPage.getByTestId('tab-review-queue').click();
+      await expect(adminPage.getByTestId('review-queue-workspace')).toBeVisible();
     } finally {
       await adminCtx.close();
     }

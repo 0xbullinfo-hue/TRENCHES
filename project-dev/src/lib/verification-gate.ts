@@ -115,6 +115,7 @@ export function hasMembershipForReturnTarget(
 ): boolean {
   const tier = entitlement.tier;
   const mTier = entitlement.membershipTier;
+  const isAdmin = Boolean(entitlement.isAdmin);
   const isPro = Boolean(entitlement.isPro || tier === 'pro' || mTier === 'pro');
   const isMember = Boolean(isPro || entitlement.isMember || tier === 'member' || mTier === 'member');
 
@@ -123,9 +124,10 @@ export function hasMembershipForReturnTarget(
     case 'RAIDS':
       return true;
     case 'ALPHA_FEED':
+      if (isAdmin) return true;
       return target.feed === 'MAX_ALPHA' ? isPro : isMember;
     case 'SUBMIT_ALPHA':
-      return isPro;
+      return isPro || isAdmin;
     default:
       return false;
   }
@@ -133,21 +135,23 @@ export function hasMembershipForReturnTarget(
 
 export function isReturnDestinationEntitled(
   target: Pick<VerificationReturnTo, 'workspace' | 'feed'>,
-  authState: Pick<AuthSessionState, 'cryptoVerified' | 'tier'>
+  authState: Pick<AuthSessionState, 'cryptoVerified' | 'tier'> & { isAdmin?: boolean }
 ): boolean {
   if (!authState.cryptoVerified) return false;
+  const isAdmin = Boolean(authState.isAdmin);
 
   switch (target.workspace) {
     case 'STAKE':
     case 'RAIDS':
       return true;
     case 'ALPHA_FEED':
+      if (isAdmin) return true;
       if (target.feed === 'MAX_ALPHA') {
         return authState.tier === 'pro';
       }
       return authState.tier === 'member' || authState.tier === 'pro';
     case 'SUBMIT_ALPHA':
-      return authState.tier === 'pro';
+      return authState.tier === 'pro' || isAdmin;
     default:
       return false;
   }

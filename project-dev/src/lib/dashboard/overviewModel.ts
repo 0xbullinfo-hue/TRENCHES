@@ -253,12 +253,21 @@ export function buildOverviewModel(params: {
     hasExpiredProStake,
   });
 
-  // Block 2: Latest Alpha teaser (strictly scoped by server-verified membership entitlement per D1).
-  const isVerifiedEntitled =
+  // Block 2: Latest Alpha teaser (verified Member/PRO, or server-verified Admin override).
+  const isVerifiedAdmin = Boolean(
     authSession.walletConnected &&
-    authSession.cryptoVerified &&
-    (authSession.tier === 'member' || authSession.tier === 'pro');
-  const isProTier = isVerifiedEntitled && authSession.tier === 'pro';
+      authSession.cryptoVerified &&
+      authSession.isAdmin
+  );
+  const isVerifiedEntitled = Boolean(
+    (authSession.walletConnected &&
+      authSession.cryptoVerified &&
+      (authSession.tier === 'member' || authSession.tier === 'pro')) ||
+      isVerifiedAdmin
+  );
+  const isProTier = Boolean(
+    (isVerifiedEntitled && authSession.tier === 'pro') || isVerifiedAdmin
+  );
 
   let eligibleAlphas: AlphaItem[] = [];
   let latestAlpha: AlphaItem | null = null;

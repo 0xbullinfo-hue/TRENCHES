@@ -261,8 +261,8 @@ test('V1.6 Fix D [5/6]: Configured Admin keeps independent Admin authorization a
   assert.equal(freeAdmin.isAdmin, true);
   assert.equal(freeAdmin.tier, 'free');
   assert.equal(freeAdmin.membershipTier, 'free');
-  assert.equal(freeAdmin.permissions.canAccessTerminal, false);
-  assert.equal(freeAdmin.permissions.canAccessProSignals, false);
+  assert.equal(freeAdmin.permissions.canAccessTerminal, true);
+  assert.equal(freeAdmin.permissions.canAccessProSignals, true);
   assert.equal(freeAdmin.permissions.canAccessAdmin, true);
 
   const proAdmin = await resolveWalletEntitlement(ADMIN_WALLET, {

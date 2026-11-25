@@ -778,12 +778,13 @@ export const IncubatorHub: React.FC = () => {
       case 'STAKE':
         return true;
       case 'ALPHA_FEED':
+        if (isVerifiedAdmin) return true;
         if (activeFeedTab === 'MAX_ALPHA') {
           return currentMembershipTier === 'PRO';
         }
         return currentMembershipTier === 'MEMBER' || currentMembershipTier === 'PRO';
       case 'SUBMIT_ALPHA':
-        return currentMembershipTier === 'PRO';
+        return currentMembershipTier === 'PRO' || isVerifiedAdmin;
       case 'REVIEW_QUEUE':
         return isVerifiedAdmin;
       default:
@@ -793,44 +794,45 @@ export const IncubatorHub: React.FC = () => {
 
   // Strictly scoped workspace datasets
   const alphaCallsList = useMemo(() => {
-    if (currentMembershipTier === 'FREE') return [];
+    if (currentMembershipTier === 'FREE' && !isVerifiedAdmin) return [];
+    const canSeeProCalls = isProTier || isVerifiedAdmin;
     return alphas.filter((a) => {
       if (a.callType === 'WATCHLIST') return false;
       const isAlphaFeed =
         a.callType === 'ALPHA' ||
         (!a.callType && !a.isMaxAlpha) ||
-        (isProTier && Boolean(a.destinations?.includes('ALPHA')));
+        (canSeeProCalls && Boolean(a.destinations?.includes('ALPHA')));
       if (!isAlphaFeed) return false;
-      if (!isProTier && (a.isMaxAlpha || a.callType === 'MAX_ALPHA')) return false;
+      if (!canSeeProCalls && (a.isMaxAlpha || a.callType === 'MAX_ALPHA')) return false;
       return true;
     });
-  }, [alphas, currentMembershipTier, isProTier]);
+  }, [alphas, currentMembershipTier, isProTier, isVerifiedAdmin]);
 
   const maxAlphaCallsList = useMemo(() => {
-    if (currentMembershipTier !== 'PRO') return [];
+    if (currentMembershipTier !== 'PRO' && !isVerifiedAdmin) return [];
     return alphas.filter(
       (a) =>
         a.callType === 'MAX_ALPHA' ||
         Boolean(a.isMaxAlpha) ||
         Boolean(a.destinations?.includes('MAX_ALPHA'))
     );
-  }, [alphas, currentMembershipTier]);
+  }, [alphas, currentMembershipTier, isVerifiedAdmin]);
 
   const totalPinnedCount = useMemo(() => {
     const savedCallCount =
-      currentMembershipTier === 'FREE'
+      currentMembershipTier === 'FREE' && !isVerifiedAdmin
         ? 0
         : alphas.filter(
             (a) =>
               watchlist.includes(a.id) &&
               a.callType !== 'WATCHLIST' &&
-              (isProTier || (!a.isMaxAlpha && a.callType !== 'MAX_ALPHA'))
+              (isProTier || isVerifiedAdmin || (!a.isMaxAlpha && a.callType !== 'MAX_ALPHA'))
           ).length;
     const savedRaidCount = favorites.filter(
       (f) => f.kind === 'RAID' && campaigns.some((c) => c.id === f.id)
     ).length;
     return savedCallCount + savedRaidCount;
-  }, [currentMembershipTier, alphas, watchlist, isProTier, favorites, campaigns]);
+  }, [currentMembershipTier, alphas, watchlist, isProTier, isVerifiedAdmin, favorites, campaigns]);
 
   const alphaCallsCount = alphaCallsList.length;
   const [reviewQueueSubmittedCount, setReviewQueueSubmittedCount] = useState<number | null>(null);
@@ -877,14 +879,17 @@ export const IncubatorHub: React.FC = () => {
         count: totalPinnedCount > 0 ? totalPinnedCount : undefined,
       },
       ALPHA_FEED: {
-        hidden: currentMembershipTier === 'FREE',
-        count: currentMembershipTier === 'FREE' ? undefined : alphaCallsCount,
+        hidden: currentMembershipTier === 'FREE' && !isVerifiedAdmin,
+        count:
+          currentMembershipTier === 'FREE' && !isVerifiedAdmin
+            ? undefined
+            : alphaCallsCount,
       },
       RAIDS: {
         count: campaigns.length,
       },
       SUBMIT_ALPHA: {
-        hidden: currentMembershipTier !== 'PRO',
+        hidden: currentMembershipTier !== 'PRO' && !isVerifiedAdmin,
       },
       REVIEW_QUEUE: {
         hidden: !isVerifiedAdmin,
@@ -939,7 +944,7 @@ export const IncubatorHub: React.FC = () => {
     const callId = url.searchParams.get('callId') || url.searchParams.get('alphaId');
     if (!callId) return;
     const match = currentTabBaseAlphas.find(
-      (item) => item.id === callId && !item.locked && !(item.isMaxAlpha && !isProTier)
+      (item) => item.id === callId && !item.locked && !(item.isMaxAlpha && !isProTier && !isVerifiedAdmin)
     );
     if (match) {
       queueMicrotask(() => setInspectedToken(match));
@@ -948,7 +953,7 @@ export const IncubatorHub: React.FC = () => {
       url.searchParams.delete('alphaId');
       window.history.replaceState(window.history.state, '', url.toString());
     }
-  }, [currentTab, isCurrentTabAuthorized, currentTabBaseAlphas, isProTier]);
+  }, [currentTab, isCurrentTabAuthorized, currentTabBaseAlphas, isProTier, isVerifiedAdmin]);
 
   const chainCounts = useMemo(() => {
     const counts: Record<string, number> = { ALL: currentTabBaseAlphas.length };
@@ -1025,7 +1030,7 @@ export const IncubatorHub: React.FC = () => {
 
   // User-facing call card renderer (admin controls intentionally excluded outside Review Queue)
   const renderUserAlphaCard = (coin: AlphaItem) => {
-    if (coin.isMaxAlpha && !isProTier) return null;
+    if (coin.isMaxAlpha && !isProTier && !isVerifiedAdmin) return null;
     return (
       <AlphaCallCard
         key={coin.id}
@@ -1352,7 +1357,7 @@ export const IncubatorHub: React.FC = () => {
               </div>
             ) : currentTab === 'ALPHA_FEED' ? (
               <div className="space-y-5">
-                {currentMembershipTier !== 'FREE' && (
+                {(currentMembershipTier !== 'FREE' || isVerifiedAdmin) && (
                   <div
                     role="tablist"
                     aria-label="Alpha Feed categories"

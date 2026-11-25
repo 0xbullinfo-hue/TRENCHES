@@ -323,7 +323,7 @@ test('Amendment 04 §9 [3/4]: Admin displays Admin access on Overview and actual
     alphas: [],
     campaigns: [],
   });
-  assert.equal(overview.membershipLabel, 'ADMIN ACCESS · REVIEW QUEUE ONLY');
+  assert.equal(overview.membershipLabel, 'ADMIN ACCESS · FULL PLATFORM ACCESS');
 
   const genesis = makeMockGenesisContext({
     connected: true,

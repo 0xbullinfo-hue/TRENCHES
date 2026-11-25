@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   }
 
   const entitlement = await resolveWalletEntitlement(session.wallet);
-  if (entitlement.membershipTier !== 'pro') {
+  if (entitlement.membershipTier !== 'pro' && !entitlement.isAdmin) {
     return NextResponse.json(
       { ok: false, error: 'PRO_REQUIRED', message: 'Active PRO membership is required.' },
       { status: 403, headers: NO_STORE }

@@ -252,7 +252,7 @@ test('Audit §1 [1-6]: POST vs GET authorization separation, PRO expiry access, 
   assert.equal(ownerRespondJson.submission.status, 'UNDER_REVIEW');
   assert.equal('internalNotes' in ownerRespondJson.submission, false);
 
-  // 6. Admin status does NOT grant submission creation to Free/Member wallets (403)
+  // 6. Server-verified Admin CAN create submissions regardless of holding/staking tier (201), while non-Admin non-PRO gets 403
   const adminFreeRes = await submitPost(
     new NextRequest('http://127.0.0.1:3000/api/alpha-submissions', {
       method: 'POST',
@@ -270,7 +270,26 @@ test('Audit §1 [1-6]: POST vs GET authorization separation, PRO expiry access, 
       }),
     })
   );
-  assert.equal(adminFreeRes.status, 403);
+  assert.equal(adminFreeRes.status, 201);
+
+  const otherFreeRes = await submitPost(
+    new NextRequest('http://127.0.0.1:3000/api/alpha-submissions', {
+      method: 'POST',
+      headers: {
+        cookie: otherCookie,
+        'idempotency-key': crypto.randomUUID(),
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        chain: 'SOLANA',
+        ca: Keypair.generate().publicKey.toBase58(),
+        ticker: 'NONPRO',
+        xUrl: 'https://x.com/nonpro/status/1',
+        websiteUrl: 'https://nonpro.xyz',
+      }),
+    })
+  );
+  assert.equal(otherFreeRes.status, 403);
 });
 
 test('Audit §3 & §5: HTTP 400, 401, 403, 409, 413, 429 (Retry-After), 503 & trustedClientIp', async () => {

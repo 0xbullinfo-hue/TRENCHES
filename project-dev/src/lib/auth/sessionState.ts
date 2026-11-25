@@ -171,12 +171,12 @@ export function formatMembershipStripLabel(
   }
   if (state.isAdmin) {
     if (state.tier === 'pro') {
-      return 'ADMIN + PRO ACTIVE · REVIEW QUEUE & FULL ALPHA ACCESS';
+      return 'ADMIN + PRO ACTIVE · FULL PLATFORM ACCESS';
     }
     if (state.tier === 'member') {
-      return 'ADMIN + MEMBER ACTIVE · REVIEW QUEUE & ALPHA CALLS';
+      return 'ADMIN + MEMBER ACTIVE · FULL PLATFORM ACCESS';
     }
-    return 'ADMIN ACCESS · REVIEW QUEUE ONLY';
+    return 'ADMIN ACCESS · FULL PLATFORM ACCESS';
   }
   if (state.tier === 'pro') {
     const formattedAmount = formatStakedTokenAmount(state.stakedAmount);

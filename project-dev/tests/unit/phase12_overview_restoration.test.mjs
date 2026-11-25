@@ -161,10 +161,11 @@ test('Phase 12 [2/4]: Admin without PRO keeps D1 isolation (no MAX_ALPHA or Subm
     assert.ok(view.container.querySelector('[data-testid="overview-admin-pill"]'));
     const quick = view.container.querySelector('[data-testid="overview-quick-actions"]')?.textContent || '';
     assert.ok(quick.includes('Review Queue'));
-    assert.equal(quick.includes('Open Max Alpha'), false);
-    assert.equal(quick.includes('Submit Alpha'), false);
-    assert.equal(view.container.textContent.includes('$SMAX'), false);
-    assert.ok(view.container.querySelector('[data-testid="overview-latest-alpha-unentitled"]'));
+    assert.ok(quick.includes('Open Alpha Feed'));
+    assert.ok(quick.includes('Open Max Alpha'));
+    assert.ok(quick.includes('Submit Alpha'));
+    assert.ok(view.container.textContent.includes('$SMAX'));
+    assert.equal(view.container.querySelector('[data-testid="overview-latest-alpha-unentitled"]'), null);
   } finally {
     await view.unmount();
   }
