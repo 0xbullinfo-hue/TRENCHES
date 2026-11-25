@@ -236,8 +236,7 @@ test.describe('Phase 12 — Overview Dashboard Restoration E2E', () => {
       }
 
       await expect(page.getByTestId('overview-admin-pill')).toBeVisible({ timeout: 15000 });
-      await expect(page.getByTestId('overview-quick-actions')).toContainText('Review Queue');
-      await expect(page.getByTestId('overview-quick-actions')).not.toContainText('Submit Alpha');
+      await expect(page.getByTestId('overview-quick-actions')).toHaveCount(0);
       await expect(page.getByTestId('overview-verification-pill')).toHaveText('VERIFIED');
       await expect(page.getByTestId('overview-latest-alpha-unentitled')).toBeVisible();
 

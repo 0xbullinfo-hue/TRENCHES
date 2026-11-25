@@ -159,11 +159,7 @@ test('Phase 12 [2/4]: Admin without PRO keeps D1 isolation (no MAX_ALPHA or Subm
 
   try {
     assert.ok(view.container.querySelector('[data-testid="overview-admin-pill"]'));
-    const quick = view.container.querySelector('[data-testid="overview-quick-actions"]')?.textContent || '';
-    assert.ok(quick.includes('Review Queue'));
-    assert.ok(quick.includes('Open Alpha Feed'));
-    assert.ok(quick.includes('Open Max Alpha'));
-    assert.ok(quick.includes('Submit Alpha'));
+    assert.equal(view.container.querySelector('[data-testid="overview-quick-actions"]'), null);
     assert.ok(view.container.textContent.includes('$SMAX'));
     assert.equal(view.container.querySelector('[data-testid="overview-latest-alpha-unentitled"]'), null);
   } finally {
@@ -222,11 +218,7 @@ test('Phase 12 [3/4]: PRO Overview displays welcome, countdown, Telegram status,
     assert.ok(details.includes('35,000 $H42'));
     assert.ok(details.includes('Telegram: Connected'));
     assert.ok(view.container.querySelector('[data-testid="overview-expiry-countdown"]'));
-    const quick = view.container.querySelector('[data-testid="overview-quick-actions"]')?.textContent || '';
-    assert.ok(quick.includes('Open Alpha Feed'));
-    assert.ok(quick.includes('Open Max Alpha'));
-    assert.ok(quick.includes('Submit Alpha'));
-    assert.equal(quick.includes('Review Queue'), false);
+    assert.equal(view.container.querySelector('[data-testid="overview-quick-actions"]'), null);
     assert.ok(view.container.textContent.includes('$APEX'));
   } finally {
     await view.unmount();

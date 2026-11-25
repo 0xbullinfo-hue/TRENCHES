@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Coins,
+  History,
   LayoutDashboard,
   Menu,
   RadioTower,
@@ -16,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { GenesisContext } from '@/context/GenesisContext';
+import { useOptionalAccountDrawer } from '@/context/AccountDrawerContext';
 import type { AuthSessionState } from '@/lib/auth/sessionState';
 import { getFocusableElements, handleFocusTrapKeyDown } from '@/lib/ui/focusTrap';
 import {
@@ -35,8 +37,10 @@ export type {
   Workspace,
 } from './DashboardNavigationContext';
 
+export type SidebarNavId = Workspace | 'ACCOUNT_HISTORY';
+
 interface NavItem {
-  id: Workspace;
+  id: SidebarNavId;
   label: string;
   description: string;
   icon: React.ElementType;
@@ -50,6 +54,20 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     description: 'Membership status, live Alpha teaser & Raids',
     icon: LayoutDashboard,
     testId: 'tab-overview',
+  },
+  {
+    id: 'RAIDS',
+    label: 'Raids',
+    description: 'Community X reward campaigns & proof review',
+    icon: RadioTower,
+    testId: 'tab-raids',
+  },
+  {
+    id: 'STAKE',
+    label: 'Stake / Go PRO',
+    description: 'StakePoint staking & PRO access',
+    icon: Coins,
+    testId: 'tab-stake',
   },
   {
     id: 'ALPHA_FEED',
@@ -66,25 +84,18 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     testId: 'tab-submit-alpha',
   },
   {
-    id: 'RAIDS',
-    label: 'Raids',
-    description: 'Community X reward campaigns & proof review',
-    icon: RadioTower,
-    testId: 'tab-raids',
-  },
-  {
-    id: 'STAKE',
-    label: 'Stake',
-    description: 'StakePoint staking & PRO access',
-    icon: Coins,
-    testId: 'tab-stake',
-  },
-  {
     id: 'REVIEW_QUEUE',
     label: 'Review Queue',
     description: 'Admin submission review & content management',
     icon: ShieldCheck,
     testId: 'tab-review-queue',
+  },
+  {
+    id: 'ACCOUNT_HISTORY',
+    label: 'Account & History',
+    description: 'Account settings, Telegram alerts & call history',
+    icon: History,
+    testId: 'tab-account-history',
   },
 ];
 
@@ -97,6 +108,8 @@ interface DashboardSidebarProps {
   isAdmin?: boolean;
   canAccessAlphaFeed?: boolean;
   canAccessSubmitAlpha?: boolean;
+  canAccessAccountHistory?: boolean;
+  onOpenAccountHistory?: () => void;
 }
 
 export function resolveSidebarEntitlements(authSession?: Partial<AuthSessionState> | null): {
@@ -104,6 +117,7 @@ export function resolveSidebarEntitlements(authSession?: Partial<AuthSessionStat
   isAdmin: boolean;
   canAccessAlphaFeed: boolean;
   canAccessSubmitAlpha: boolean;
+  canAccessAccountHistory: boolean;
 } {
   const isVerifiedSession = Boolean(
     authSession?.walletConnected && authSession?.cryptoVerified
@@ -123,6 +137,7 @@ export function resolveSidebarEntitlements(authSession?: Partial<AuthSessionStat
     isAdmin,
     canAccessAlphaFeed: isMember || isAdmin,
     canAccessSubmitAlpha: isPro || isAdmin,
+    canAccessAccountHistory: isVerifiedSession,
   };
 }
 
@@ -133,9 +148,12 @@ export function DashboardSidebar({
   isAdmin: isAdminProp,
   canAccessAlphaFeed: canAccessAlphaFeedProp,
   canAccessSubmitAlpha: canAccessSubmitAlphaProp,
+  canAccessAccountHistory: canAccessAccountHistoryProp,
+  onOpenAccountHistory: onOpenAccountHistoryProp,
 }: DashboardSidebarProps = {}) {
   const navCtx = useDashboardNavigation();
   const genesis = React.useContext(GenesisContext);
+  const drawer = useOptionalAccountDrawer();
 
   const authSession = genesis?.authSession;
   const derived = resolveSidebarEntitlements(authSession);
@@ -143,6 +161,8 @@ export function DashboardSidebar({
   const isAdmin = isAdminProp ?? derived.isAdmin;
   const canAccessAlphaFeed = canAccessAlphaFeedProp ?? derived.canAccessAlphaFeed;
   const canAccessSubmitAlpha = canAccessSubmitAlphaProp ?? derived.canAccessSubmitAlpha;
+  const canAccessAccountHistory =
+    canAccessAccountHistoryProp ?? derived.canAccessAccountHistory;
 
   const active = activeProp ?? navCtx?.activeWorkspace ?? 'OVERVIEW';
   const onSelect = onSelectProp ?? navCtx?.selectWorkspace;
@@ -156,13 +176,14 @@ export function DashboardSidebar({
   const availableItems = useMemo(
     () =>
       DASHBOARD_NAV_ITEMS.filter((item) => {
+        if (item.id === 'ACCOUNT_HISTORY') return canAccessAccountHistory;
         if (itemState[item.id]?.hidden) return false;
         if (item.id === 'ALPHA_FEED') return canAccessAlphaFeed;
         if (item.id === 'SUBMIT_ALPHA') return canAccessSubmitAlpha;
         if (item.id === 'REVIEW_QUEUE') return isAdmin;
         return true;
       }),
-    [canAccessAlphaFeed, canAccessSubmitAlpha, isAdmin, itemState]
+    [canAccessAccountHistory, canAccessAlphaFeed, canAccessSubmitAlpha, isAdmin, itemState]
   );
 
   const activeItem = DASHBOARD_NAV_ITEMS.find((i) => i.id === active) ?? availableItems[0];
@@ -251,8 +272,10 @@ export function DashboardSidebar({
     : 'md:w-[228px] md:min-w-[228px] lg:w-[248px] lg:min-w-[248px]';
 
   const renderItem = (item: NavItem) => {
-    const isActive = item.id === active;
-    const state = itemState[item.id] ?? {};
+    const isAccountHistory = item.id === 'ACCOUNT_HISTORY';
+    const isDrawerOpen = Boolean(drawer?.isOpen);
+    const isActive = isAccountHistory ? isDrawerOpen : item.id === active && !isDrawerOpen;
+    const state = isAccountHistory ? {} : (itemState[item.id as Workspace] ?? {});
     const Icon = item.icon;
     const classes = `group relative flex min-h-[44px] w-full items-center gap-3 rounded-input px-3 text-left font-sans text-[13px] font-semibold transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring ${
       isActive
@@ -298,11 +321,37 @@ export function DashboardSidebar({
 
     const title = collapsed ? item.label : item.description;
 
+    if (isAccountHistory) {
+      return (
+        <button
+          key={item.id}
+          type="button"
+          data-testid={item.testId}
+          title={title}
+          aria-label={collapsed ? item.label : undefined}
+          aria-expanded={isDrawerOpen}
+          onClick={() => {
+            if (onOpenAccountHistoryProp) {
+              onOpenAccountHistoryProp();
+            } else {
+              drawer?.openDrawer('HISTORY');
+            }
+            setMobileOpen(false);
+          }}
+          className={classes}
+        >
+          {content}
+        </button>
+      );
+    }
+
+    const workspaceId = item.id as Workspace;
+
     if (!onSelect) {
       return (
         <Link
           key={item.id}
-          href={workspaceHref(item.id)}
+          href={workspaceHref(workspaceId)}
           data-testid={item.testId}
           title={title}
           aria-label={collapsed ? item.label : undefined}
@@ -324,7 +373,7 @@ export function DashboardSidebar({
         aria-label={collapsed ? item.label : undefined}
         aria-current={isActive ? 'page' : undefined}
         onClick={() => {
-          onSelect(item.id);
+          onSelect(workspaceId);
           setMobileOpen(false);
         }}
         className={classes}

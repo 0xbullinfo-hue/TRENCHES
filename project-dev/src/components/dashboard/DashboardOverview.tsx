@@ -361,7 +361,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         data-block-count={model.persistentBlockCount}
         className="space-y-4"
       >
-        {/* Block 1: Welcome, Personalized Account Summary, Compact Onboarding & Quick Actions */}
+        {/* Block 1: Welcome, Personalized Account Summary & Compact Onboarding */}
         <section
           data-testid="overview-block-membership"
           aria-label="Membership status"
@@ -517,85 +517,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               onDismissComplete={() => drawer?.markOnboardingDismissed(resolvedWallet)}
             />
           )}
-
-          {/* Permission-aware Quick Actions (secondary controls only) */}
-          <div
-            data-testid="overview-quick-actions"
-            className="flex flex-wrap items-center gap-2 pt-2 border-t border-default"
-          >
-            {(isVerifiedEntitled || isVerifiedAdmin) && onSelectTab && (
-              <Button
-                type="button"
-                theme="ink"
-                variant="secondary"
-                size="sm"
-                onClick={() => onSelectTab('ALPHA_FEED', 'ALPHA')}
-                className="font-mono text-xs uppercase tracking-wide"
-              >
-                Open Alpha Feed
-              </Button>
-            )}
-            {(isVerifiedPro || isVerifiedAdmin) && onSelectTab && (
-              <>
-                <Button
-                  type="button"
-                  theme="ink"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onSelectTab('ALPHA_FEED', 'MAX_ALPHA')}
-                  className="font-mono text-xs uppercase tracking-wide"
-                >
-                  Open Max Alpha
-                </Button>
-                <Button
-                  type="button"
-                  theme="ink"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onSelectTab('SUBMIT_ALPHA')}
-                  className="font-mono text-xs uppercase tracking-wide"
-                >
-                  Submit Alpha
-                </Button>
-              </>
-            )}
-            {isVerifiedAdmin && onSelectTab && (
-              <Button
-                type="button"
-                theme="ink"
-                variant="secondary"
-                size="sm"
-                onClick={() => onSelectTab('REVIEW_QUEUE')}
-                className="font-mono text-xs uppercase tracking-wide"
-              >
-                Review Queue
-              </Button>
-            )}
-            {onSelectTab && (
-              <Button
-                type="button"
-                theme="ink"
-                variant="secondary"
-                size="sm"
-                onClick={() => onSelectTab('RAIDS')}
-                className="font-mono text-xs uppercase tracking-wide"
-              >
-                Raids
-              </Button>
-            )}
-            {drawer && (
-              <Button
-                type="button"
-                theme="ink"
-                variant="secondary"
-                size="sm"
-                onClick={() => drawer.openDrawer('HISTORY')}
-                className="font-mono text-xs uppercase tracking-wide"
-              >
-                Account &amp; History
-              </Button>
-            )}
-          </div>
         </section>
 
         {/* Block 2: Latest Alpha Teaser (Entitled OR concise unentitled availability notice; collapsed when empty) */}

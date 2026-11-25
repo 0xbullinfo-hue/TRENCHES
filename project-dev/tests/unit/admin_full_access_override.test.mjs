@@ -40,7 +40,8 @@ test('Admin Full Access [2/4]: Sidebar & return-target gates grant Admin every m
   assert.equal(adminEnt.isAdmin, true);
   assert.equal(adminEnt.canAccessAlphaFeed, true);
   assert.equal(adminEnt.canAccessSubmitAlpha, true);
-  assert.equal(DASHBOARD_NAV_ITEMS.length, 6);
+  assert.equal(adminEnt.canAccessAccountHistory, true);
+  assert.equal(DASHBOARD_NAV_ITEMS.length, 7);
 
   assert.equal(
     hasMembershipForReturnTarget({ workspace: 'ALPHA_FEED', feed: 'MAX_ALPHA' }, { tier: 'free', membershipTier: 'free', isAdmin: true }),

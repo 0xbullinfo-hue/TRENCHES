@@ -151,6 +151,11 @@ test('Phase 12A [1/2]: resolveSidebarEntitlements & DashboardSidebar enforce all
         row.reviewQueue,
         `${row.name}: rendered tab-review-queue`
       );
+      assert.equal(
+        Boolean(container.querySelector('[data-testid="tab-account-history"]')),
+        Boolean(row.session.walletConnected && row.session.cryptoVerified),
+        `${row.name}: rendered tab-account-history`
+      );
       assert.ok(container.querySelector('[data-testid="tab-overview"]'));
       assert.ok(container.querySelector('[data-testid="tab-raids"]'));
       assert.ok(container.querySelector('[data-testid="tab-stake"]'));
