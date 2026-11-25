@@ -772,13 +772,32 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                     </span>
                   </li>
                   <li className="flex items-center gap-2 text-text-secondary">
+                    {authSession.walletConnected && (authSession.tier === 'member' || authSession.tier === 'pro') ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-mint-400 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Circle className="w-3.5 h-3.5 text-text-secondary shrink-0" aria-hidden="true" />
+                    )}
+                    <span>
+                      3. Member holding or PRO stake{' '}
+                      {authSession.tier !== 'pro' && (
+                        <button
+                          type="button"
+                          onClick={() => navigateTo('STAKE')}
+                          className="text-mint-400 underline ml-1 tl-focus-ring rounded px-0.5"
+                        >
+                          Open Stake
+                        </button>
+                      )}
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-2 text-text-secondary">
                     {drawer.telegramConnected ? (
                       <CheckCircle2 className="w-3.5 h-3.5 text-mint-400 shrink-0" aria-hidden="true" />
                     ) : (
-                      <Circle className="w-3.5 h-3.5 text-text-tertiary shrink-0" aria-hidden="true" />
+                      <Circle className="w-3.5 h-3.5 text-text-secondary shrink-0" aria-hidden="true" />
                     )}
                     <span>
-                      3. Telegram connected{' '}
+                      4. Telegram connected{' '}
                       {!drawer.telegramConnected && (
                         <button
                           type="button"
@@ -791,12 +810,26 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                     </span>
                   </li>
                   <li className="flex items-center gap-2 text-text-secondary">
-                    {onboardingComplete ? (
+                    {drawer.alphaExplored || onboardingComplete ? (
                       <CheckCircle2 className="w-3.5 h-3.5 text-mint-400 shrink-0" aria-hidden="true" />
                     ) : (
-                      <Circle className="w-3.5 h-3.5 text-text-tertiary shrink-0" aria-hidden="true" />
+                      <Circle className="w-3.5 h-3.5 text-text-secondary shrink-0" aria-hidden="true" />
                     )}
-                    <span>4. Onboarding completed or dismissed</span>
+                    <span>
+                      5. First Alpha explored{' '}
+                      {!drawer.alphaExplored && !onboardingComplete && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            drawer.markAlphaExplored(publicKeyBase58);
+                            navigateTo('ALPHA_FEED', 'ALPHA');
+                          }}
+                          className="text-mint-400 underline ml-1 tl-focus-ring rounded px-0.5"
+                        >
+                          Browse Calls
+                        </button>
+                      )}
+                    </span>
                   </li>
                 </ul>
               </section>
@@ -806,8 +839,13 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                 isWalletConnected={connected}
                 isVerified={authSession.cryptoVerified}
                 isUnlockedOverride={isUnlocked}
+                onVerifyWallet={() => navigateTo('OVERVIEW')}
+                onConnectTelegram={() => drawer.setActiveTab('NOTIFICATIONS')}
                 onDismissComplete={() => drawer.markOnboardingDismissed(publicKeyBase58)}
-                onExploreCalls={() => navigateTo('ALPHA_FEED', 'ALPHA')}
+                onExploreCalls={() => {
+                  drawer.markAlphaExplored(publicKeyBase58);
+                  navigateTo('ALPHA_FEED', 'ALPHA');
+                }}
               />
             </div>
           )}

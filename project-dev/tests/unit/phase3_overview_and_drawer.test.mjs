@@ -663,7 +663,7 @@ test('Phase 3 [6/8]: AccountDrawer enforces body scroll lock, ARIA tabpanels, ar
   );
   try {
     const txt = unverifiedChecklist.container.textContent;
-    assert.ok(txt.includes('0 of 4 Complete'));
+    assert.ok(txt.includes('1 of 5 Complete'));
     assert.ok(txt.includes('sign once in Overview to verify'));
     assert.equal(txt.includes('Wallet successfully authenticated'), false);
   } finally {

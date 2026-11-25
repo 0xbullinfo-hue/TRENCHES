@@ -290,5 +290,6 @@ export interface Campaign {
   userSubmission?: CampaignSubmission | null;
   pinned?: boolean;
   pinnedAt?: string | null;
+  isTestFixture?: boolean;
 }
 

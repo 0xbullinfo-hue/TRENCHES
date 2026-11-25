@@ -121,12 +121,12 @@ test.describe('Phase 3 — Overview, Contextual Notices, Header & Account Drawer
       // Verify OnboardingChecklist does NOT say verified when unverified
       await page.getByTestId('account-drawer-trigger').click();
       await page.getByTestId('drawer-tab-getting-started').click();
-      await expect(page.getByTestId('onboarding-checklist')).toContainText(
-        'sign once in Overview to verify'
-      );
-      await expect(page.getByTestId('onboarding-checklist')).not.toContainText(
-        'Wallet successfully authenticated'
-      );
+      await expect(
+        page.getByTestId('drawer-panel-getting-started').getByTestId('onboarding-checklist')
+      ).toContainText('sign once in Overview to verify');
+      await expect(
+        page.getByTestId('drawer-panel-getting-started').getByTestId('onboarding-checklist')
+      ).not.toContainText('Wallet successfully authenticated');
 
       // Drawer accessibility: focus trap, scroll lock, arrow keys, Escape -> focus return
       const overflowWhenOpen = await page.evaluate(() => document.body.style.overflow);

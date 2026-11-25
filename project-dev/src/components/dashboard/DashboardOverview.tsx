@@ -18,6 +18,9 @@ import {
 } from 'lucide-react';
 import { Button, getButtonClass } from '@/components/ui/Button';
 import { LaunchLockedButton } from '@/components/LaunchLockedButton';
+import { OnboardingChecklist } from '@/components/dashboard/OnboardingChecklist';
+import { ProProgressBar } from '@/components/dashboard/ProProgressBar';
+import { useOptionalAccountDrawer } from '@/context/AccountDrawerContext';
 import { GenesisContext, useOptionalVerificationDismissal } from '@/context/GenesisContext';
 import { BUY_LINKS, BUY_LOCK } from '@/lib/config';
 import { formatTokenTicker } from '@/lib/format-token-ticker';
@@ -25,7 +28,9 @@ import { DISCONNECTED_AUTH_SESSION, type AuthSessionState } from '@/lib/auth/ses
 import {
   buildOverviewModel,
   formatAlphaPublishedTime,
+  formatMembershipCountdown,
   formatRaidTiming,
+  getRaidParticipationLabel,
   persistDismissedOverviewNoticeId,
   readDismissedOverviewNoticeIds,
   type OverviewContextualNotice,
@@ -79,7 +84,15 @@ export interface DashboardOverviewProps {
   onUnpinPost?: (kind: FavoritePostKind, id: string) => void;
   onSelectFilter?: (filter: 'all' | 'new') => void;
   onSelectTab?: (
-    tab: 'ALPHA_FEED' | 'RAIDS' | 'STAKE' | 'ALPHA' | 'SOCIAL' | 'MAX_ALPHA',
+    tab:
+      | 'ALPHA_FEED'
+      | 'RAIDS'
+      | 'STAKE'
+      | 'SUBMIT_ALPHA'
+      | 'REVIEW_QUEUE'
+      | 'ALPHA'
+      | 'SOCIAL'
+      | 'MAX_ALPHA',
     feed?: 'ALPHA' | 'MAX_ALPHA'
   ) => void;
   children?: React.ReactNode;
@@ -113,6 +126,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   onSelectTab,
 }) => {
   const genesis = React.useContext(GenesisContext);
+  const drawer = useOptionalAccountDrawer();
   const dismissalCtx = useOptionalVerificationDismissal();
 
   const contextAuthSession = genesis?.authSession;
@@ -243,6 +257,30 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   );
 
   const showVerifyBanner = model.showVerificationBanner && Boolean(onVerifyWallet);
+  const isVerifiedEntitled =
+    effectiveAuthSession.walletConnected &&
+    effectiveAuthSession.cryptoVerified &&
+    (effectiveAuthSession.tier === 'member' || effectiveAuthSession.tier === 'pro');
+  const isVerifiedPro = isVerifiedEntitled && effectiveAuthSession.tier === 'pro';
+  const isVerifiedAdmin = Boolean(
+    effectiveAuthSession.walletConnected &&
+      effectiveAuthSession.cryptoVerified &&
+      effectiveAuthSession.isAdmin
+  );
+  const expiryCountdown = effectiveAuthSession.cryptoVerified
+    ? formatMembershipCountdown(effectiveAuthSession.tierExpiresAt)
+    : null;
+  const showCompactOnboarding = Boolean(
+    effectiveAuthSession.walletConnected &&
+      resolvedWallet &&
+      (drawer ? drawer.showGettingStartedTab && !drawer.onboardingDismissed : true)
+  );
+  const raidParticipation = model.raidsTeaser
+    ? getRaidParticipationLabel(model.raidsTeaser.featuredRaid)
+    : null;
+  const pendingActivityCount = drawer
+    ? drawer.actionableNotifications.filter((n) => !n.acknowledged).length
+    : pendingSubmissionCount;
 
   return (
     <div className="space-y-4">
@@ -323,88 +361,239 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         data-block-count={model.persistentBlockCount}
         className="space-y-4"
       >
-        {/* Block 1: Canonical Membership Status Strip */}
+        {/* Block 1: Welcome, Personalized Account Summary, Compact Onboarding & Quick Actions */}
         <section
           data-testid="overview-block-membership"
           aria-label="Membership status"
-          className="bg-surface border border-default rounded-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+          className="bg-surface border border-default rounded-card p-5 space-y-4"
         >
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                <ShieldCheck className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
-                <span>Membership Status</span>
-              </span>
-              {effectiveAuthSession.walletConnected && shortAddress && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-mint-300 tabular-nums">
-                  <Wallet className="w-3 h-3 text-mint-400" aria-hidden="true" />
-                  <span>{shortAddress}</span>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+                  <ShieldCheck className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
+                  <span>Welcome to the Lab</span>
                 </span>
+                {effectiveAuthSession.walletConnected && shortAddress && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-mint-300 tabular-nums">
+                    <Wallet className="w-3 h-3 text-mint-400" aria-hidden="true" />
+                    <span>{shortAddress}</span>
+                  </span>
+                )}
+                <span
+                  data-testid="overview-verification-pill"
+                  className={`inline-flex items-center px-2 py-0.5 rounded-badge border font-mono text-[10px] font-semibold uppercase tracking-[0.05em] ${
+                    !effectiveAuthSession.walletConnected
+                      ? 'border-graphite-600 bg-graphite-750 text-text-secondary'
+                      : effectiveAuthSession.cryptoVerified
+                      ? 'border-mint-700 bg-mint-900/40 text-mint-300'
+                      : 'border-status-warning/40 bg-status-warning/10 text-status-warning'
+                  }`}
+                >
+                  {!effectiveAuthSession.walletConnected
+                    ? 'GUEST'
+                    : effectiveAuthSession.cryptoVerified
+                    ? 'VERIFIED'
+                    : 'UNVERIFIED'}
+                </span>
+                {isVerifiedAdmin && (
+                  <span
+                    data-testid="overview-admin-pill"
+                    className="inline-flex items-center px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary"
+                  >
+                    ADMIN
+                  </span>
+                )}
+              </div>
+
+              <h1
+                data-testid="overview-membership-status"
+                className="font-mono text-sm sm:text-base font-bold text-text-primary tracking-wide uppercase tabular-nums"
+              >
+                {model.membershipLabel}
+              </h1>
+
+              {effectiveAuthSession.walletConnected && effectiveAuthSession.cryptoVerified && (
+                <div
+                  data-testid="overview-account-details"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-text-secondary tabular-nums"
+                >
+                  <span>
+                    Stake:{' '}
+                    {effectiveAuthSession.stakedAmount && effectiveAuthSession.stakedAmount > 0
+                      ? `${effectiveAuthSession.stakedAmount.toLocaleString()} $H42`
+                      : 'No active stake'}
+                  </span>
+                  {expiryCountdown && (
+                    <span data-testid="overview-expiry-countdown">{expiryCountdown}</span>
+                  )}
+                  <span>
+                    Telegram: {drawer?.telegramConnected || effectiveAuthSession.telegramConnected ? 'Connected' : 'Not linked'}
+                  </span>
+                </div>
               )}
             </div>
-            <h1
-              data-testid="overview-membership-status"
-              className="font-mono text-sm sm:text-base font-bold text-text-primary tracking-wide uppercase tabular-nums"
-            >
-              {model.membershipLabel}
-            </h1>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {!effectiveAuthSession.walletConnected && onConnectWallet && (
+                <Button
+                  type="button"
+                  theme="ink"
+                  variant="primary"
+                  size="sm"
+                  data-testid="overview-connect-wallet-btn"
+                  onClick={onConnectWallet}
+                  className="uppercase tracking-wide"
+                >
+                  Connect Wallet
+                </Button>
+              )}
+
+              {effectiveAuthSession.walletConnected &&
+                effectiveAuthSession.cryptoVerified &&
+                effectiveAuthSession.tier !== 'pro' &&
+                onSelectTab && (
+                  <Button
+                    type="button"
+                    theme="ink"
+                    variant="secondary"
+                    size="sm"
+                    data-testid="overview-stake-nav-btn"
+                    onClick={() => onSelectTab('STAKE')}
+                    className="font-mono uppercase tracking-wide"
+                  >
+                    <span>View Stake</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Button>
+                )}
+
+              {BUY_LOCK ? (
+                <LaunchLockedButton
+                  theme="ink"
+                  className="h-10 px-3.5 rounded-input font-sans text-xs font-semibold uppercase tracking-wide inline-flex items-center gap-1.5"
+                >
+                  <span>Buy $H42</span>
+                </LaunchLockedButton>
+              ) : (
+                <a
+                  href={BUY_LINKS.pump}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={getButtonClass({
+                    theme: 'ink',
+                    variant: 'secondary',
+                    size: 'sm',
+                    className: 'uppercase tracking-wide',
+                  })}
+                >
+                  <span>Buy $H42</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {!effectiveAuthSession.walletConnected && onConnectWallet && (
+          {genesis && effectiveAuthSession.walletConnected && effectiveAuthSession.cryptoVerified && !isVerifiedPro && (
+            <ProProgressBar isPro={isVerifiedPro} className="p-4 bg-graphite-850" />
+          )}
+
+          {showCompactOnboarding && (
+            <OnboardingChecklist
+              compact
+              walletAddress={resolvedWallet ?? undefined}
+              isWalletConnected={effectiveAuthSession.walletConnected}
+              isVerified={effectiveAuthSession.cryptoVerified}
+              isUnlockedOverride={isVerifiedEntitled}
+              telegramConnectedOverride={
+                drawer?.telegramConnected ?? effectiveAuthSession.telegramConnected
+              }
+              onVerifyWallet={showVerifyBanner ? undefined : onVerifyWallet}
+              onConnectTelegram={() => drawer?.openDrawer('NOTIFICATIONS')}
+              onOpenStake={onSelectTab ? () => onSelectTab('STAKE') : undefined}
+              onExploreCalls={() => {
+                drawer?.markAlphaExplored(resolvedWallet);
+                onSelectTab?.('ALPHA_FEED', 'ALPHA');
+              }}
+              onDismissComplete={() => drawer?.markOnboardingDismissed(resolvedWallet)}
+            />
+          )}
+
+          {/* Permission-aware Quick Actions (secondary controls only) */}
+          <div
+            data-testid="overview-quick-actions"
+            className="flex flex-wrap items-center gap-2 pt-2 border-t border-default"
+          >
+            {isVerifiedEntitled && onSelectTab && (
               <Button
                 type="button"
                 theme="ink"
-                variant="primary"
+                variant="secondary"
                 size="sm"
-                data-testid="overview-connect-wallet-btn"
-                onClick={onConnectWallet}
-                className="uppercase tracking-wide"
+                onClick={() => onSelectTab('ALPHA_FEED', 'ALPHA')}
+                className="font-mono text-xs uppercase tracking-wide"
               >
-                Connect Wallet
+                Open Alpha Feed
               </Button>
             )}
-
-            {effectiveAuthSession.walletConnected &&
-              effectiveAuthSession.cryptoVerified &&
-              effectiveAuthSession.tier !== 'pro' &&
-              onSelectTab && (
+            {isVerifiedPro && onSelectTab && (
+              <>
                 <Button
                   type="button"
                   theme="ink"
                   variant="secondary"
                   size="sm"
-                  data-testid="overview-stake-nav-btn"
-                  onClick={() => onSelectTab('STAKE')}
-                  className="font-mono uppercase tracking-wide"
+                  onClick={() => onSelectTab('ALPHA_FEED', 'MAX_ALPHA')}
+                  className="font-mono text-xs uppercase tracking-wide"
                 >
-                  <span>View Stake</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  Open Max Alpha
                 </Button>
-              )}
-
-            {BUY_LOCK ? (
-              <LaunchLockedButton
+                <Button
+                  type="button"
+                  theme="ink"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onSelectTab('SUBMIT_ALPHA')}
+                  className="font-mono text-xs uppercase tracking-wide"
+                >
+                  Submit Alpha
+                </Button>
+              </>
+            )}
+            {isVerifiedAdmin && onSelectTab && (
+              <Button
+                type="button"
                 theme="ink"
-                className="h-10 px-3.5 rounded-input font-sans text-xs font-semibold uppercase tracking-wide inline-flex items-center gap-1.5"
+                variant="secondary"
+                size="sm"
+                onClick={() => onSelectTab('REVIEW_QUEUE')}
+                className="font-mono text-xs uppercase tracking-wide"
               >
-                <span>Buy $H42</span>
-              </LaunchLockedButton>
-            ) : (
-              <a
-                href={BUY_LINKS.pump}
-                target="_blank"
-                rel="noreferrer"
-                className={getButtonClass({
-                  theme: 'ink',
-                  variant: 'secondary',
-                  size: 'sm',
-                  className: 'uppercase tracking-wide',
-                })}
+                Review Queue
+              </Button>
+            )}
+            {onSelectTab && (
+              <Button
+                type="button"
+                theme="ink"
+                variant="secondary"
+                size="sm"
+                onClick={() => onSelectTab('RAIDS')}
+                className="font-mono text-xs uppercase tracking-wide"
               >
-                <span>Buy $H42</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
+                Raids
+              </Button>
+            )}
+            {drawer && (
+              <Button
+                type="button"
+                theme="ink"
+                variant="secondary"
+                size="sm"
+                onClick={() => drawer.openDrawer('HISTORY')}
+                className="font-mono text-xs uppercase tracking-wide"
+              >
+                Account &amp; History
+              </Button>
             )}
           </div>
         </section>
@@ -428,7 +617,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                       )}
                       <span>{featuredIsMax ? 'Latest Max Alpha' : 'Latest Alpha'}</span>
                     </span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-tertiary">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
                       {model.latestAlpha.chain}
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono text-xs text-text-tertiary tabular-nums">
@@ -493,10 +682,26 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           >
             <div className="space-y-1.5 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-tertiary">
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
                   <Gift className="w-3 h-3 text-text-secondary" aria-hidden="true" />
                   <span>Raids Available ({model.raidsTeaser.activeCount})</span>
                 </span>
+                {raidParticipation && (
+                  <span
+                    data-testid="overview-raid-participation"
+                    className={`inline-flex items-center px-2 py-0.5 rounded-badge border font-mono text-[10px] font-semibold uppercase tracking-[0.05em] ${
+                      raidParticipation === 'APPROVED'
+                        ? 'border-mint-700 bg-mint-900/40 text-mint-300'
+                        : raidParticipation === 'PENDING REVIEW'
+                        ? 'border-status-warning/40 bg-status-warning/10 text-status-warning'
+                        : raidParticipation === 'REJECTED'
+                        ? 'border-status-error/40 bg-status-error/10 text-status-error'
+                        : 'border-graphite-600 bg-graphite-750 text-text-secondary'
+                    }`}
+                  >
+                    {raidParticipation}
+                  </span>
+                )}
                 <span className="font-mono text-xs font-semibold text-text-primary tabular-nums">
                   Reward {formatTokenTicker(model.raidsTeaser.featuredRaid.rewardAmount)}
                 </span>
@@ -538,8 +743,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         )}
       </div>
 
-      {/* Block 4: Optional Contextual Notice (real events only; sticky dismissal by event ID) */}
-      {model.contextualNotice && (
+      {/* Block 4: Optional Contextual Notice & Activity Summary */}
+      {model.contextualNotice ? (
         <section
           data-testid="overview-block-contextual-notice"
           data-event-id={model.contextualNotice.id}
@@ -595,6 +800,30 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             </button>
           </div>
         </section>
+      ) : (
+        pendingActivityCount > 0 &&
+        drawer && (
+          <section
+            data-testid="overview-activity-summary"
+            aria-label="Account activity summary"
+            className="bg-surface border border-default rounded-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="font-mono text-xs text-text-secondary">
+              {pendingActivityCount} unacknowledged account{' '}
+              {pendingActivityCount === 1 ? 'notification' : 'notifications'} in History.
+            </div>
+            <Button
+              type="button"
+              theme="ink"
+              variant="secondary"
+              size="sm"
+              onClick={() => drawer.openDrawer('HISTORY')}
+              className="font-mono text-xs uppercase tracking-wide shrink-0"
+            >
+              Review Activity
+            </Button>
+          </section>
+        )
       )}
     </div>
   );

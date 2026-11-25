@@ -259,7 +259,9 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
     await page.getByTestId('drawer-tab-notifications').click();
     await expect(page.getByTestId('telegram-verification-card')).toBeVisible();
     await page.getByTestId('drawer-tab-wallet').click();
-    await expect(page.getByTestId('pro-progress-bar')).toBeVisible();
+    await expect(
+      page.getByTestId('drawer-panel-wallet').getByTestId('pro-progress-bar')
+    ).toBeVisible();
     await page.getByTestId('close-account-drawer').click();
 
     // 2. Alpha Feed workspace + Alpha Calls internal tab + isolated filters

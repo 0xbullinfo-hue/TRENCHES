@@ -44,6 +44,49 @@ export interface OverviewModel {
 const RESTRICTED_MAX_ALPHA_PATTERN = /\bmax[\s_-]*alpha\b/i;
 const OVERVIEW_NOTICE_DISMISSED_PREFIX = 'trenchlabs:overview_notice_dismissed:';
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const SYNTHETIC_TEST_TWEET_URL_RE =
+  /^https:\/\/x\.com\/TrenchLabsHQ\/status\/1000000000000000\d{3}$/i;
+
+/**
+ * Identifies test-harness campaign fixtures strictly by provenance (explicit flag
+ * or synthetic 1000000000000000xxx status URL), never by title keywords.
+ */
+export function isTestFixtureCampaign(
+  campaign: Pick<Campaign, 'tweetUrl' | 'isTestFixture'>
+): boolean {
+  if (campaign.isTestFixture === true) return true;
+  return SYNTHETIC_TEST_TWEET_URL_RE.test((campaign.tweetUrl ?? '').trim());
+}
+
+export function formatMembershipCountdown(
+  tierExpiresAt?: string | null,
+  now = Date.now()
+): string | null {
+  if (!tierExpiresAt) return null;
+  const expMs = new Date(tierExpiresAt).getTime();
+  if (!Number.isFinite(expMs)) return null;
+  const dateStr = formatMembershipExpiryDate(tierExpiresAt);
+  const diffMs = expMs - now;
+  if (diffMs <= 0) {
+    return dateStr ? `Expired ${dateStr}` : 'Expired';
+  }
+  const daysLeft = Math.ceil(diffMs / (24 * 60 * 60 * 1000));
+  if (daysLeft <= 1) {
+    const hoursLeft = Math.max(1, Math.ceil(diffMs / (60 * 60 * 1000)));
+    return `Expires in ${hoursLeft}h${dateStr ? ` · ${dateStr}` : ''}`;
+  }
+  return `Expires in ${daysLeft}d${dateStr ? ` · ${dateStr}` : ''}`;
+}
+
+export function getRaidParticipationLabel(
+  campaign: Pick<Campaign, 'userSubmission'>
+): 'APPROVED' | 'PENDING REVIEW' | 'REJECTED' | 'NOT ENTERED' {
+  const status = campaign.userSubmission?.status;
+  if (status === 'AIRDROPPED') return 'APPROVED';
+  if (status === 'REJECTED') return 'REJECTED';
+  if (status === 'PENDING' || status === 'VERIFIED') return 'PENDING REVIEW';
+  return 'NOT ENTERED';
+}
 
 export function getOverviewNoticeDismissedStorageKey(walletAddress?: string | null): string {
   const normalized = walletAddress?.trim().toLowerCase() || 'guest';
@@ -235,9 +278,12 @@ export function buildOverviewModel(params: {
   // Unentitled users (Guest, Free, Unverified, Free Admin) see ONLY a concise availability line when boolean confirms published research exists.
   const showUnentitledAlphaTeaser = !isVerifiedEntitled && Boolean(hasPublishedAlpha);
 
-  // Block 3: Raids Available teaser (derived from active, non-expired campaigns).
+  // Block 3: Raids Available teaser (derived from genuine active, non-expired campaigns).
   const activeRaids = campaigns.filter(
-    (c) => c.status === 'ACTIVE' && (!c.expiresAt || new Date(c.expiresAt).getTime() > now)
+    (c) =>
+      !isTestFixtureCampaign(c) &&
+      c.status === 'ACTIVE' &&
+      (!c.expiresAt || new Date(c.expiresAt).getTime() > now)
   );
   const raidsTeaser: OverviewRaidsTeaser | null =
     activeRaids.length > 0

@@ -37,6 +37,8 @@ export interface AccountDrawerContextValue {
   showGettingStartedTab: boolean;
   telegramConnected: boolean;
   setTelegramConnected: (connected: boolean) => void;
+  alphaExplored: boolean;
+  markAlphaExplored: (wallet?: string | null) => void;
   onboardingDismissed: boolean;
   markOnboardingDismissed: (wallet?: string | null) => void;
   showFirstOpenHelper: boolean;
@@ -53,6 +55,8 @@ const AccountDrawerContext = createContext<AccountDrawerContextValue | undefined
 
 const ONBOARDING_DISMISSED_KEY = (wallet: string) =>
   `trenchlabs_onboarding_dismissed_v1:${wallet}`;
+const ALPHA_EXPLORED_KEY = (wallet: string) =>
+  `trenchlabs_alpha_explored_v1:${wallet}`;
 const FIRST_OPEN_HELPER_SESSION_KEY = (wallet: string) =>
   `trenchlabs:drawer_helper_dismissed:${wallet.toLowerCase()}`;
 
@@ -62,6 +66,15 @@ function readOnboardingDismissed(wallet: string | null | undefined): boolean {
   if (!wallet || typeof window === 'undefined') return false;
   try {
     return window.localStorage.getItem(ONBOARDING_DISMISSED_KEY(wallet)) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function readAlphaExplored(wallet: string | null | undefined): boolean {
+  if (!wallet || typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(ALPHA_EXPLORED_KEY(wallet)) === 'true';
   } catch {
     return false;
   }
@@ -87,6 +100,7 @@ export function AccountDrawerProvider({
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTabState] = useState<AccountDrawerTab>('CONTENT');
   const [telegramConnected, setTelegramConnected] = useState(false);
+  const [alphaExplored, setAlphaExplored] = useState(false);
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [acknowledgedKeys, setAcknowledgedKeys] = useState<Set<string>>(() => new Set());
   const [campaignsSnapshot, setCampaignsSnapshot] = useState<Campaign[]>([]);
@@ -109,6 +123,7 @@ export function AccountDrawerProvider({
     queueMicrotask(() => {
       setCampaignsSnapshot([]);
       setOnboardingDismissed(readOnboardingDismissed(activeWallet));
+      setAlphaExplored(readAlphaExplored(activeWallet));
     });
   }, [activeWallet]);
 
@@ -189,6 +204,20 @@ export function AccountDrawerProvider({
       }
     };
   }, [syncTelegramStatus, refreshDrawerActivity]);
+
+  const markAlphaExplored = useCallback(
+    (walletOverride?: string | null) => {
+      const targetWallet = walletOverride ?? activeWallet;
+      if (!targetWallet) return;
+      try {
+        window.localStorage.setItem(ALPHA_EXPLORED_KEY(targetWallet), 'true');
+      } catch {
+        // ignore
+      }
+      setAlphaExplored(true);
+    },
+    [activeWallet]
+  );
 
   // Listen to storage dismissal updates cleanly across OnboardingChecklist and Drawer
   const markOnboardingDismissed = useCallback(
@@ -338,6 +367,8 @@ export function AccountDrawerProvider({
       showGettingStartedTab,
       telegramConnected,
       setTelegramConnected,
+      alphaExplored,
+      markAlphaExplored,
       onboardingDismissed,
       markOnboardingDismissed,
       showFirstOpenHelper,
@@ -355,6 +386,8 @@ export function AccountDrawerProvider({
       setActiveTab,
       showGettingStartedTab,
       telegramConnected,
+      alphaExplored,
+      markAlphaExplored,
       onboardingDismissed,
       markOnboardingDismissed,
       showFirstOpenHelper,

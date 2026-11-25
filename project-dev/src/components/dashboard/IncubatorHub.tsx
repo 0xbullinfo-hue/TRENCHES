@@ -1129,18 +1129,25 @@ export const IncubatorHub: React.FC = () => {
           onConnectWallet={connectWallet}
           onVerifyWallet={() => requestUnlockSignature()}
           onOpenAlpha={(coin, destination) => {
+            drawer?.markAlphaExplored(publicKeyBase58);
             handleSelectTab('ALPHA_FEED', destination);
             setInspectedToken(coin);
           }}
           onSelectTab={(tab, feed) => {
             if (tab === 'ALPHA' || (tab === 'ALPHA_FEED' && feed !== 'MAX_ALPHA')) {
+              drawer?.markAlphaExplored(publicKeyBase58);
               handleSelectTab('ALPHA_FEED', 'ALPHA');
             } else if (tab === 'MAX_ALPHA' || (tab === 'ALPHA_FEED' && feed === 'MAX_ALPHA')) {
+              drawer?.markAlphaExplored(publicKeyBase58);
               handleSelectTab('ALPHA_FEED', 'MAX_ALPHA');
             } else if (tab === 'SOCIAL' || tab === 'RAIDS') {
               handleSelectTab('RAIDS');
             } else if (tab === 'STAKE') {
               handleSelectTab('STAKE');
+            } else if (tab === 'SUBMIT_ALPHA') {
+              handleSelectTab('SUBMIT_ALPHA');
+            } else if (tab === 'REVIEW_QUEUE') {
+              handleSelectTab('REVIEW_QUEUE');
             }
           }}
         />

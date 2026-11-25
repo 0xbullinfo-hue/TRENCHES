@@ -270,7 +270,7 @@ test('DashboardOverview renders simplified dynamic blocks (no relocated cards) w
     assert.equal(view.container.querySelector('[data-testid="overview-persistent-blocks"]')?.getAttribute('data-block-count'), '3');
 
     // Old Overview panels must be absent (relocated to Account Drawer)
-    assert.ok(!text.includes('Welcome to the Lab'));
+    assert.ok(text.includes('Welcome to the Lab'));
     assert.ok(!text.includes('New Calls'));
     assert.equal(view.container.querySelector('[data-testid="my-pinned-posts"]'), null);
     assert.equal(view.container.querySelector('[data-testid="user-call-history"]'), null);
