@@ -1385,7 +1385,7 @@ export const IncubatorHub: React.FC = () => {
                           : 'text-text-secondary hover:text-text-primary border border-transparent'
                       }`}
                     >
-                      Max Alpha
+                      MAX Alpha
                     </button>
                   </div>
                 )}
