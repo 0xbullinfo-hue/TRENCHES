@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { GenesisContext } from '@/context/GenesisContext';
+import type { AuthSessionState } from '@/lib/auth/sessionState';
 import { getFocusableElements, handleFocusTrapKeyDown } from '@/lib/ui/focusTrap';
 import {
   useDashboardNavigation,
@@ -98,6 +99,32 @@ interface DashboardSidebarProps {
   canAccessSubmitAlpha?: boolean;
 }
 
+export function resolveSidebarEntitlements(authSession?: Partial<AuthSessionState> | null): {
+  isVerifiedSession: boolean;
+  isAdmin: boolean;
+  canAccessAlphaFeed: boolean;
+  canAccessSubmitAlpha: boolean;
+} {
+  const isVerifiedSession = Boolean(
+    authSession?.walletConnected && authSession?.cryptoVerified
+  );
+  const membership = authSession?.membershipTier;
+  const isMember =
+    isVerifiedSession &&
+    (authSession?.tier === 'member' ||
+      authSession?.tier === 'pro' ||
+      membership === 'member' ||
+      membership === 'pro');
+  const isPro =
+    isVerifiedSession && (authSession?.tier === 'pro' || membership === 'pro');
+  return {
+    isVerifiedSession,
+    isAdmin: isVerifiedSession && Boolean(authSession?.isAdmin),
+    canAccessAlphaFeed: isMember,
+    canAccessSubmitAlpha: isPro,
+  };
+}
+
 export function DashboardSidebar({
   active: activeProp,
   onSelect: onSelectProp,
@@ -110,16 +137,11 @@ export function DashboardSidebar({
   const genesis = React.useContext(GenesisContext);
 
   const authSession = genesis?.authSession;
-  const isVerifiedSession = Boolean(authSession?.walletConnected && authSession?.cryptoVerified);
+  const derived = resolveSidebarEntitlements(authSession);
 
-  const verifiedAdminFromContext = isVerifiedSession && Boolean(authSession?.isAdmin);
-  const canAlphaFromContext =
-    isVerifiedSession && (authSession?.tier === 'member' || authSession?.tier === 'pro');
-  const canSubmitFromContext = isVerifiedSession && authSession?.tier === 'pro';
-
-  const isAdmin = isAdminProp ?? verifiedAdminFromContext;
-  const canAccessAlphaFeed = canAccessAlphaFeedProp ?? canAlphaFromContext;
-  const canAccessSubmitAlpha = canAccessSubmitAlphaProp ?? canSubmitFromContext;
+  const isAdmin = isAdminProp ?? derived.isAdmin;
+  const canAccessAlphaFeed = canAccessAlphaFeedProp ?? derived.canAccessAlphaFeed;
+  const canAccessSubmitAlpha = canAccessSubmitAlphaProp ?? derived.canAccessSubmitAlpha;
 
   const active = activeProp ?? navCtx?.activeWorkspace ?? 'OVERVIEW';
   const onSelect = onSelectProp ?? navCtx?.selectWorkspace;
@@ -263,7 +285,7 @@ export function DashboardSidebar({
               className={`min-w-[22px] rounded-badge px-2 py-0.5 text-center font-mono text-[10px] font-semibold uppercase tracking-[0.05em] tnum ${
                 isActive
                   ? 'border border-mint-700 bg-mint-900/40 text-mint-300'
-                  : 'border border-graphite-600 bg-graphite-750 text-text-tertiary'
+                  : 'border border-graphite-600 bg-graphite-750 text-text-secondary'
               }`}
             >
               {state.count}
