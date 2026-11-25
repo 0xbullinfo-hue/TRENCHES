@@ -324,7 +324,7 @@ test.describe('Phase 3 — Overview, Contextual Notices, Header & Account Drawer
         await adminPage.goto(`${BASE_URL}/dashboard`, { waitUntil: 'networkidle' });
         await connectInjectedPhantom(adminPage);
         await expect(adminPage.getByTestId('overview-membership-status')).toContainText(
-          'ADMIN ACCESS · FULL RESEARCH DESK ACCESS',
+          'ADMIN ACCESS · REVIEW QUEUE ONLY',
           { timeout: 15000 }
         );
         await expect(adminPage.getByTestId('overview-latest-alpha-unentitled')).toContainText(

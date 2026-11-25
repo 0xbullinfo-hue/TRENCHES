@@ -186,7 +186,7 @@ test('Phase 3 [1/8]: Membership strip uses configured GENESIS symbol, real stake
       tokenSymbol: 'GENESIS',
       tierExpiresAt: null,
     }),
-    'ADMIN ACCESS · FULL RESEARCH DESK ACCESS'
+    'ADMIN ACCESS · REVIEW QUEUE ONLY'
   );
   assert.equal(
     formatMembershipStripLabel({
@@ -411,7 +411,7 @@ test('Phase 3 [3/8]: Latest Alpha enforces unentitled concise state vs collapse,
   );
   try {
     const text = freeAdminView.container.textContent;
-    assert.ok(text.includes('ADMIN ACCESS · FULL RESEARCH DESK ACCESS'));
+    assert.ok(text.includes('ADMIN ACCESS · REVIEW QUEUE ONLY'));
     assert.ok(text.includes('New research has been published.'));
     assert.equal(text.includes('$PDC'), false);
     assert.equal(text.includes('$HWHALE'), false);

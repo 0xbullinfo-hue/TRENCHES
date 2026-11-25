@@ -170,7 +170,13 @@ export function formatMembershipStripLabel(
     return 'WALLET CONNECTED · VERIFY TO VIEW MEMBERSHIP';
   }
   if (state.isAdmin) {
-    return 'ADMIN ACCESS · FULL RESEARCH DESK ACCESS';
+    if (state.tier === 'pro') {
+      return 'ADMIN + PRO ACTIVE · REVIEW QUEUE & FULL ALPHA ACCESS';
+    }
+    if (state.tier === 'member') {
+      return 'ADMIN + MEMBER ACTIVE · REVIEW QUEUE & ALPHA CALLS';
+    }
+    return 'ADMIN ACCESS · REVIEW QUEUE ONLY';
   }
   if (state.tier === 'pro') {
     const formattedAmount = formatStakedTokenAmount(state.stakedAmount);

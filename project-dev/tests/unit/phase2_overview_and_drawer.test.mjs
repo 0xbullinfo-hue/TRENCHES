@@ -226,7 +226,7 @@ test('Phase 2 [1/7]: Membership status strip renders all canonical strings inclu
       },
       hasExpiredProStake: false,
     }).membershipLabel,
-    'ADMIN ACCESS · FULL RESEARCH DESK ACCESS'
+    'ADMIN ACCESS · REVIEW QUEUE ONLY'
   );
 
   assert.equal(
@@ -242,7 +242,7 @@ test('Phase 2 [1/7]: Membership status strip renders all canonical strings inclu
       },
       hasExpiredProStake: false,
     }).membershipLabel,
-    'ADMIN ACCESS · FULL RESEARCH DESK ACCESS'
+    'ADMIN + PRO ACTIVE · REVIEW QUEUE & FULL ALPHA ACCESS'
   );
 });
 
