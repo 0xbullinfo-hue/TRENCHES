@@ -37,7 +37,7 @@ async function auditViewport(page: Page, label: string) {
     ).length;
 
     const sectionIds = Array.from(document.querySelectorAll('main section[id]')).map((s) => s.id);
-    const mascot = document.querySelector('img[alt="TrenchLabs Mascot"]');
+    const mascot = document.querySelector('img[alt="TrenchLabs Mascot"]') as HTMLImageElement | null;
     const mascotRect = mascot ? mascot.getBoundingClientRect() : null;
 
     return {
@@ -48,6 +48,7 @@ async function auditViewport(page: Page, label: string) {
       disabledWalletBtns,
       sectionIds,
       mascotHeight: mascotRect ? mascotRect.height : 0,
+      mascotComplete: mascot ? mascot.complete && mascot.naturalWidth > 0 : false,
     };
   });
 
@@ -57,14 +58,16 @@ async function auditViewport(page: Page, label: string) {
   ).toBe(false);
   expect(metrics.primaryCtas, `${label}: strictly 1 primary bg-mint-400 CTA`).toBe(1);
   expect(metrics.disabledWalletBtns, `${label}: zero disabled wallet/buy CTA buttons`).toBe(0);
-  expect(metrics.mascotHeight, `${label}: compact mascot footprint <= 96px`).toBeLessThanOrEqual(96);
-  expect(metrics.sectionIds, `${label}: canonical Phase 2 8-section order`).toEqual([
+  expect(metrics.mascotComplete, `${label}: restored bold hero mascot loaded`).toBe(true);
+  expect(metrics.mascotHeight, `${label}: prominent hero mascot height >= 200px`).toBeGreaterThanOrEqual(200);
+  expect(metrics.sectionIds, `${label}: canonical Phase 2 10-section order`).toEqual([
     'hero-section',
-    'value-proposition',
-    'product-preview',
-    'ledger-section',
-    'pipeline-section',
+    'unified-intro-card',
+    'curated-incubator',
     'how-it-works',
+    'pipeline-section',
+    'ledger-section',
+    'product-preview',
     'choose-your-access',
     'methodology-and-risk',
     'community-section',
@@ -79,9 +82,9 @@ async function auditViewport(page: Page, label: string) {
   expect(severe, `${label}: zero critical/serious axe-core violations`).toEqual([]);
 }
 
-test.describe('Phase 2 — Landing Page Hierarchy, Hero UX & 5-Viewport Responsive Audit', () => {
+test.describe('Phase 2 — Restored Bold Hero, Unified Card, Curated Incubator & 5-Viewport Audit', () => {
   for (const vp of VIEWPORTS) {
-    test(`${vp.name} (${vp.width}x${vp.height}): hierarchy, hero, sanitized preview & a11y`, async ({
+    test(`${vp.name} (${vp.width}x${vp.height}): 10-section hierarchy, restored hero image, unified card & a11y`, async ({
       browser,
     }) => {
       const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
@@ -93,15 +96,23 @@ test.describe('Phase 2 — Landing Page Hierarchy, Hero UX & 5-Viewport Responsi
         await expect(
           page.getByRole('heading', { level: 1, name: /ON-CHAIN RESEARCH\. BUILT IN THE TRENCHES\./i })
         ).toBeVisible({ timeout: 15000 });
-        await expect(page.getByTestId('hero-product-preview')).toBeVisible();
-        await expect(page.getByTestId('value-proposition-section')).toBeVisible();
-        await expect(page.getByTestId('product-preview-section')).toBeVisible();
-        await expect(page.getByTestId('pipeline-section')).toBeVisible();
-        await expect(page.getByTestId('methodology-and-risk-section')).toBeVisible();
-
-        // Secondary navigation CTA routes to /ledger cleanly
-        const ledgerCta = page.locator('#hero-section a[href="/ledger"]').first();
-        await expect(ledgerCta).toBeVisible();
+        await expect(page.getByTestId('unified-intro-card')).toBeVisible();
+        await expect(page.getByTestId('unified-intro-card')).toContainText('TRENCHLABS HQ');
+        await expect(page.getByTestId('unified-intro-card')).toContainText('CURATED INCUBATOR');
+        await expect(page.getByTestId('unified-intro-card')).toContainText(
+          'PRODUCT PREVIEW · RESEARCH FORMAT'
+        );
+        await expect(page.getByTestId('unified-intro-card')).toContainText('JOIN THE COMMUNITY');
+        await expect(page.getByTestId('value-proposition-section')).toContainText(
+          'CURATED RESEARCH INCUBATOR FOR ON-CHAIN COMMUNITIES'
+        );
+        await expect(page.getByTestId('pipeline-section')).toContainText('$LITY');
+        await expect(page.getByTestId('pipeline-section')).toContainText('$BC400');
+        await expect(page.getByTestId('pipeline-section')).toContainText('$WATER');
+        await expect(page.getByTestId('pipeline-section')).toContainText('$AZUKI');
+        await expect(page.locator('#choose-your-access')).toContainText(
+          'GENESIS ($H42) IS YOUR ACCESS KEY.'
+        );
 
         await auditViewport(page, vp.name);
 

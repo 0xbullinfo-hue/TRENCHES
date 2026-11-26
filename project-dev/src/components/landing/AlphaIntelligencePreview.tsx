@@ -14,15 +14,15 @@ export const AlphaIntelligencePreview: React.FC = () => {
         {/* Section Header */}
         <div className="pb-6 border-b border-default">
           <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
-            PRODUCT PREVIEW · CALL ANATOMY
+            MEMBER EVALUATION GUIDE
           </span>
           <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
-            INSIDE AN ALPHA RESEARCH CALL
+            HOW MEMBERS REVIEW ALPHA &amp; EVALUATE GUIDED ENTRY
           </h2>
           <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
-            Every published research entry uses a consistent structure for valuation baseline,
-            invalidation level, target milestones, and contract provenance so members evaluate setups
-            without guesswork.
+            Members never blindly chase alerts. Each published call pairs curated thesis context
+            with guided entry parameters, invalidation bounds, and live telemetry freshness so you
+            assess risk independently.
           </p>
         </div>
 

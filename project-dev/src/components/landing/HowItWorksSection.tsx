@@ -6,31 +6,31 @@ import { Compass, LineChart, ShieldCheck, Users } from 'lucide-react';
 const STAGES = [
   {
     step: '01',
-    title: 'DISCOVER & SUBMIT',
+    title: 'TRENCHLABS FINDS & INVESTIGATES',
     icon: Compass,
     description:
-      'Researchers and senior community contributors submit on-chain setups with supporting thesis links into the curated Review Queue.',
+      'TRENCHLABS monitors on-chain trenches and emerging liquidity to investigate contract fundamentals, distribution, and catalysts firsthand.',
   },
   {
     step: '02',
-    title: 'STRUCTURE & FRAME',
+    title: 'CURATES & FRAMES RISK',
     icon: LineChart,
     description:
-      'Setups are reviewed and standardized with entry valuation baselines, risk ratings (1–5), invalidation stop-losses, and target milestones.',
+      'Findings are filtered through TRENCHLABS evaluation standards, establishing an entry valuation baseline, risk rating (1–5), and stop-loss invalidation.',
   },
   {
     step: '03',
-    title: 'PUBLISH BY TIER',
+    title: 'PUBLISHES BY ACCESS TIER',
     icon: ShieldCheck,
     description:
-      'Approved calls dispatch to gated workspaces and Telegram channels according to $H42 membership tier without auto-execution.',
+      'Curated Alpha calls publish to GENESIS ($H42) members with research thesis and guided entry context — never auto-traded or algorithmically scraped.',
   },
   {
     step: '04',
-    title: 'RECORD ON LEDGER',
+    title: 'LOGS VERIFIED OUTCOMES',
     icon: Users,
     description:
-      'Closed outcomes and contract proof move to the public performance ledger for transparent review alongside community Social Raids.',
+      'Completed calls and documented outcomes move onto the public performance ledger for independent verification alongside community engagement.',
   },
 ];
 
@@ -41,13 +41,14 @@ export const HowItWorksSection: React.FC = () => {
         {/* Section Header */}
         <div className="pb-6 border-b border-default">
           <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
-            RESEARCH WORKFLOW
+            CURATED ALPHA RESEARCH PROCESS
           </span>
           <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
-            HOW TRENCHLABS WORKS
+            HOW CURATED RESEARCH WORKS
           </h2>
           <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
-            From community discovery and editorial review to non-custodial publication and open post-close ledger tracking.
+            Every published Alpha call follows TRENCHLABS&apos; internal discovery, investigation,
+            curation, and outcome-documentation workflow.
           </p>
         </div>
 

@@ -970,22 +970,21 @@ test('Branding [1/18]: The hero contains the approved curated research positioni
     'Hero headline must present clear research incubator positioning'
   );
   assert.ok(
-    content.includes('TRENCHLABS is a curated research incubator'),
+    content.includes('TRENCHLABS discovers Alpha from the trenches'),
     'Hero paragraph must maintain approved curated research incubator positioning'
   );
   assert.ok(
-    content.includes('GENESIS (<span className="text-mint-400 font-bold">$H42</span>)') &&
-      content.includes('access key'),
-    'Hero paragraph must position GENESIS ($H42) as the access key'
+    content.includes('$H42') && content.includes('IS YOUR ACCESS KEY'),
+    'Hero must position GENESIS ($H42) as the access key'
   );
 });
 
-test('Branding [2/18]: The hero displays $H42 and working primary/ledger CTAs', () => {
+test('Branding [2/18]: The hero displays $H42 and working /ledger CTA', () => {
   const heroPath = path.join(ROOT_DIR, 'src/components/HeroTerminal.tsx');
   const content = fs.readFileSync(heroPath, 'utf8');
   assert.ok(content.includes('$H42'), 'Hero must display $H42 ticker');
-  assert.ok(content.includes('JOIN THE COMMUNITY'), 'Hero primary CTA must invite community join');
-  assert.ok(content.includes('VIEW PUBLIC LEDGER'), 'Hero secondary CTA must link to /ledger');
+  assert.ok(content.includes('EXPLORE RESEARCH PREVIEW'), 'Hero must link to Unified Intro Card');
+  assert.ok(content.includes('VIEW PUBLIC LEDGER'), 'Hero must link to /ledger');
 });
 
 test('Branding [3/18]: The hero no longer displays $GENESIS', () => {

@@ -44,7 +44,7 @@ export const CommunitySection: React.FC = () => {
               className="w-full sm:w-auto h-12 min-h-[44px] px-8 rounded-input bg-transparent hover:bg-mint-900/40 active:bg-mint-900/60 text-mint-400 border border-accent hover:border-mint-500 font-sans font-medium text-sm uppercase tracking-wide inline-flex items-center justify-center gap-2 transition-colors cursor-pointer tl-focus-ring"
             >
               <Send className="w-4 h-4 fill-current" />
-              <span>JOIN TELEGRAM</span>
+              <span>JOIN THE COMMUNITY</span>
               <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
             </a>
 

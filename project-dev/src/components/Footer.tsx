@@ -60,13 +60,13 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
-                <Link href="/#pipeline-section" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
-                  Incubator Pipeline
+                <Link href="/#how-it-works" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
+                  How The Lab Works
                 </Link>
               </li>
               <li>
-                <Link href="/#how-it-works" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
-                  How The Lab Works
+                <Link href="/#pipeline-section" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
+                  Incubator Pipeline
                 </Link>
               </li>
               <li>

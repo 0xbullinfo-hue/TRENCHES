@@ -11,8 +11,8 @@ import { ArrowUpRight, LogOut, Menu, Send, Wallet, X } from 'lucide-react';
 
 const LANDING_SECTIONS = [
   { id: 'hero-section', label: 'HOME' },
-  { id: 'pipeline-section', label: 'INCUBATOR' },
   { id: 'how-it-works', label: 'HOW IT WORKS' },
+  { id: 'pipeline-section', label: 'INCUBATOR' },
   { id: 'choose-your-access', label: 'MEMBERSHIP' },
 ] as const;
 
@@ -240,18 +240,18 @@ export const PublicHeader: React.FC = () => {
             HOME
           </Link>
           <Link
-            href="/#pipeline-section"
-            onClick={(e) => handleSectionNav('pipeline-section', e)}
-            className={getDesktopNavClass('pipeline-section')}
-          >
-            INCUBATOR
-          </Link>
-          <Link
             href="/#how-it-works"
             onClick={(e) => handleSectionNav('how-it-works', e)}
             className={getDesktopNavClass('how-it-works')}
           >
             HOW IT WORKS
+          </Link>
+          <Link
+            href="/#pipeline-section"
+            onClick={(e) => handleSectionNav('pipeline-section', e)}
+            className={getDesktopNavClass('pipeline-section')}
+          >
+            INCUBATOR
           </Link>
           <Link
             href="/#choose-your-access"
@@ -358,16 +358,6 @@ export const PublicHeader: React.FC = () => {
             HOME
           </Link>
           <Link
-            href="/#pipeline-section"
-            onClick={(e) => {
-              setMobileMenuOpen(false);
-              handleSectionNav('pipeline-section', e);
-            }}
-            className={getMobileNavClass('pipeline-section')}
-          >
-            INCUBATOR
-          </Link>
-          <Link
             href="/#how-it-works"
             onClick={(e) => {
               setMobileMenuOpen(false);
@@ -376,6 +366,16 @@ export const PublicHeader: React.FC = () => {
             className={getMobileNavClass('how-it-works')}
           >
             HOW IT WORKS
+          </Link>
+          <Link
+            href="/#pipeline-section"
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              handleSectionNav('pipeline-section', e);
+            }}
+            className={getMobileNavClass('pipeline-section')}
+          >
+            INCUBATOR
           </Link>
           <Link
             href="/#choose-your-access"

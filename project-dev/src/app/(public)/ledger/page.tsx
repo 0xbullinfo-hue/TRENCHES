@@ -123,7 +123,7 @@ export default async function PublicLedgerPage(props: {
               </span>
             </div>
             <p className="font-sans text-xs text-text-secondary">
-              Homepage format examples (&quot;EXAMPLE / NOT A LIVE RESULT&quot;); never counted in ledger metrics.
+              Homepage reference cards ($LITY, $BC400, $WATER, $AZUKI — &quot;EXAMPLE / NOT A LIVE RESULT&quot;) lack verified closed records and are excluded from ledger metrics.
             </p>
           </div>
         </div>

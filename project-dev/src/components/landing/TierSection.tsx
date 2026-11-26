@@ -159,13 +159,13 @@ export async function TierSection() {
         {/* Section Header */}
         <div className="pb-6 border-b border-default">
           <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
-            MEMBERSHIP REQUIREMENT
+            GENESIS ($H42) IS YOUR ACCESS KEY.
           </span>
           <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
-            Choose your access
+            GENESIS ($H42) ACCESS &amp; MEMBERSHIP TIERS
           </h2>
           <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
-            Hold $H42 in your wallet or stake for 90 days to unlock incubator signals and real-time alpha.
+            The exclusive access asset for TRENCHLABS curated Alpha calls. Hold ~$20 in $H42 for delayed Member access or stake ~$250 on StakePoint for 90 days for real-time PRO coverage.
           </p>
         </div>
 

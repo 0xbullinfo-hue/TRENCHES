@@ -75,7 +75,7 @@ export const PerformanceTrustSection: React.FC<PerformanceTrustSectionProps> = (
     <section
       id="ledger-section"
       className={`${
-        compactBottom ? 'pt-12 pb-6 sm:pt-14 sm:pb-6' : 'border-b border-default py-14 sm:py-16'
+        compactBottom ? 'pt-12 pb-6 sm:pt-14 sm:pb-6' : 'border-b border-default py-12 sm:py-16'
       } bg-canvas scroll-mt-20 sm:scroll-mt-24`}
     >
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
@@ -83,13 +83,15 @@ export const PerformanceTrustSection: React.FC<PerformanceTrustSectionProps> = (
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-default">
           <div>
             <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
-              PUBLIC LEDGER PREVIEW
+              PUBLIC LEDGER
             </span>
             <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
               PERFORMANCE &amp; TRUST
             </h2>
             <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
-              Every closed research call and milestone is documented on the public ledger — wins and losses alike — without retroactive edits.
+              Authoritative public ledger records matching the homepage state — documenting wins
+              and losses when verified closed evidence exists, without retroactive edits or mock
+              backfills.
             </p>
           </div>
 

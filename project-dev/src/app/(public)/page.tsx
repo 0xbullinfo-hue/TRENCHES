@@ -1,11 +1,12 @@
 import React from 'react';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { HeroTerminal } from '@/components/HeroTerminal';
+import { UnifiedIntroCard } from '@/components/landing/UnifiedIntroCard';
 import { ValuePropositionSection } from '@/components/landing/ValuePropositionSection';
-import { AlphaIntelligencePreview } from '@/components/landing/AlphaIntelligencePreview';
-import { PerformanceTrustSection } from '@/components/landing/PerformanceTrustSection';
-import { PipelineGrid } from '@/components/PipelineGrid';
 import { HowItWorksSection } from '@/components/landing/HowItWorksSection';
+import { PipelineGrid } from '@/components/PipelineGrid';
+import { PerformanceTrustSection } from '@/components/landing/PerformanceTrustSection';
+import { AlphaIntelligencePreview } from '@/components/landing/AlphaIntelligencePreview';
 import { TierSection } from '@/components/landing/TierSection';
 import { MethodologyAndRiskSection } from '@/components/landing/MethodologyAndRiskSection';
 import { CommunitySection } from '@/components/landing/CommunitySection';
@@ -18,33 +19,38 @@ export default async function LandingPage() {
 
   return (
     <div className="flex flex-col bg-canvas text-text-primary">
-      {/* 1. Hero Section & Sanitized Product Experience */}
+      {/* 1. Restored Bold Hero Image & Headline */}
       <HeroTerminal />
 
-      {/* 2. Concise Platform & Value Proposition */}
+      {/* 2. Unified TRENCHLABS HQ / CURATED INCUBATOR / PRODUCT PREVIEW / JOIN THE COMMUNITY Card */}
+      <UnifiedIntroCard />
+
+      {/* 3. CURATED RESEARCH INCUBATOR FOR ON-CHAIN COMMUNITIES */}
       <ValuePropositionSection />
 
-      {/* 3. Product Preview (Sanitized Alpha Call Anatomy) */}
-      <AlphaIntelligencePreview />
-
-      {/* 4. Public Ledger Preview (Authoritative Stats/Awaiting Publication + 4 Cards) */}
-      <ErrorBoundary panelName="Performance & Trust">
-        <PerformanceTrustSection showIntegrityPledge={false} compactBottom={true} />
-      </ErrorBoundary>
-      <PipelineGrid resolvedEntries={resolvedEntries} embeddedInLedgerPreview={true} />
-
-      {/* 5. How TRENCHLABS Works */}
+      {/* 4. Curated Alpha Research Process */}
       <HowItWorksSection />
 
-      {/* 6. Membership and Access */}
+      {/* 5. RESOLVED RESEARCH CALLS (or Truthful Unverified Preview for $LITY, $BC400, $WATER, $AZUKI) */}
+      <PipelineGrid resolvedEntries={resolvedEntries} />
+
+      {/* 6. Public Ledger Summary & Reconciliation Status */}
+      <ErrorBoundary panelName="Performance & Trust">
+        <PerformanceTrustSection showIntegrityPledge={false} />
+      </ErrorBoundary>
+
+      {/* 7. How Members Review Alpha & Evaluate Guided Entry */}
+      <AlphaIntelligencePreview />
+
+      {/* 8. GENESIS ($H42) Access Explanation & Membership Tiers */}
       <ErrorBoundary panelName="Membership Tiers">
         <TierSection />
       </ErrorBoundary>
 
-      {/* 7. Research Methodology and Risk Information */}
+      {/* 9. Research Methodology and Risk Disclosure */}
       <MethodologyAndRiskSection />
 
-      {/* 8. Community CTA */}
+      {/* 10. Final JOIN THE COMMUNITY CTA */}
       <CommunitySection />
     </div>
   );

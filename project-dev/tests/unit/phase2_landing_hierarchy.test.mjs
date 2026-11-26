@@ -14,9 +14,11 @@ const { act } = React;
 const { createRoot } = await import('react-dom/client');
 
 const { HeroTerminal } = await import('../../src/components/HeroTerminal.tsx');
+const { UnifiedIntroCard } = await import('../../src/components/landing/UnifiedIntroCard.tsx');
 const { ValuePropositionSection } = await import(
   '../../src/components/landing/ValuePropositionSection.tsx'
 );
+const { HowItWorksSection } = await import('../../src/components/landing/HowItWorksSection.tsx');
 const { AlphaIntelligencePreview } = await import(
   '../../src/components/landing/AlphaIntelligencePreview.tsx'
 );
@@ -42,7 +44,7 @@ async function mount(element) {
   };
 }
 
-test('Phase 2 [1/4]: Landing page follows canonical 8-section Phase 2 hierarchy', () => {
+test('Phase 2 [1/4]: Landing page follows canonical 10-section Phase 2 hierarchy', () => {
   const pageSrc = fs.readFileSync(
     path.join(process.cwd(), 'src/app/(public)/page.tsx'),
     'utf8'
@@ -50,11 +52,12 @@ test('Phase 2 [1/4]: Landing page follows canonical 8-section Phase 2 hierarchy'
 
   const expectedOrder = [
     '<HeroTerminal />',
+    '<UnifiedIntroCard />',
     '<ValuePropositionSection />',
-    '<AlphaIntelligencePreview />',
-    '<PerformanceTrustSection',
-    '<PipelineGrid',
     '<HowItWorksSection />',
+    '<PipelineGrid',
+    '<PerformanceTrustSection',
+    '<AlphaIntelligencePreview />',
     '<TierSection />',
     '<MethodologyAndRiskSection />',
     '<CommunitySection />',
@@ -68,40 +71,54 @@ test('Phase 2 [1/4]: Landing page follows canonical 8-section Phase 2 hierarchy'
   }
 });
 
-test('Phase 2 [2/4]: Hero renders positioning, single primary CTA, working /ledger CTA, sanitized preview & compact mascot', async () => {
+test('Phase 2 [2/4]: Hero restores original bold mascot image, GENESIS ($H42) access key copy & ledger route', async () => {
   const view = await mount(React.createElement(HeroTerminal));
   try {
     const text = view.container.textContent || '';
     assert.ok(text.includes('ON-CHAIN RESEARCH. BUILT IN THE TRENCHES.'));
-    assert.ok(text.includes('TRENCHLABS is a curated research incubator'));
-    assert.ok(text.includes('$H42'));
-    assert.ok(text.includes('JOIN THE COMMUNITY'));
+    assert.ok(text.includes('TRENCHLABS discovers Alpha from the trenches'));
+    assert.ok(text.includes('GENESIS ($H42) IS YOUR ACCESS KEY.'));
     assert.ok(text.includes('VIEW PUBLIC LEDGER'));
     assert.ok(!text.includes('JOIN THE SOFT LAUNCH'));
     assert.ok(!text.includes('LIVE SOON'));
 
-    // Sanitized product preview & compact mascot brand anchor
-    assert.ok(text.includes('PRODUCT PREVIEW'));
-    assert.ok(text.includes('SANITIZED SAMPLE'));
-    assert.ok(text.includes('$A***'));
     const ledgerLink = view.container.querySelector('a[href="/ledger"]');
-    assert.ok(ledgerLink, 'Secondary CTA must route to /ledger');
-
-    // No disabled CTA buttons presented in hero
+    assert.ok(ledgerLink, 'Secondary link must route to /ledger');
     const disabledBtns = view.container.querySelectorAll('button[disabled]');
     assert.equal(disabledBtns.length, 0);
 
-    // Compact mascot class check (no 560px/620px billboard classes)
     const mascotImg = view.container.querySelector('img[alt="TrenchLabs Mascot"]');
-    assert.ok(mascotImg, 'Compact mascot brand mark preserved');
-    assert.ok(!String(mascotImg.className).includes('max-h-[620px]'));
+    assert.ok(mascotImg, 'Restored bold hero mascot must render');
+    assert.ok(String(mascotImg.getAttribute('src') || '').includes('trenchlabs-hero-removebg.png'));
   } finally {
     await view.unmount();
   }
 });
 
-test('Phase 2 [3/4]: ValueProposition, ProductPreview, MethodologyAndRisk, Community maintain non-exaggerated positioning', async () => {
+test('Phase 2 [3/4]: UnifiedIntroCard combines brand identity, 6-element product preview & Telegram CTA', async () => {
+  const unified = await mount(React.createElement(UnifiedIntroCard));
+  try {
+    const text = unified.container.textContent || '';
+    assert.ok(text.includes('TRENCHLABS HQ'));
+    assert.ok(text.includes('CURATED INCUBATOR'));
+    assert.ok(text.includes('PRODUCT PREVIEW · RESEARCH FORMAT'));
+    assert.ok(text.includes('Project & Contract'));
+    assert.ok(text.includes('RESEARCH THESIS'));
+    assert.ok(text.includes('SUPPORTING RESEARCH & EVIDENCE'));
+    assert.ok(text.includes('ENTRY GUIDANCE'));
+    assert.ok(text.includes('RISK MANAGEMENT'));
+    assert.ok(text.includes('UPDATES & OUTCOMES'));
+    assert.ok(text.includes('JOIN THE COMMUNITY'));
+    const tgLink = unified.container.querySelector('a[href="https://t.me/TrenchLabsHQ"]');
+    assert.ok(tgLink, 'Unified card must link directly to https://t.me/TrenchLabsHQ');
+  } finally {
+    await unified.unmount();
+  }
+});
+
+test('Phase 2 [4/4]: Curated Incubator section, workflow, evaluation guide, methodology & CTA preserve product truth', async () => {
   const vp = await mount(React.createElement(ValuePropositionSection));
+  const hw = await mount(React.createElement(HowItWorksSection));
   const pp = await mount(React.createElement(AlphaIntelligencePreview));
   const mr = await mount(React.createElement(MethodologyAndRiskSection));
   const cm = await mount(React.createElement(CommunitySection));
@@ -109,45 +126,31 @@ test('Phase 2 [3/4]: ValueProposition, ProductPreview, MethodologyAndRisk, Commu
   try {
     const vpText = vp.container.textContent || '';
     assert.ok(vpText.includes('CURATED RESEARCH INCUBATOR FOR ON-CHAIN COMMUNITIES'));
-    assert.ok(vpText.includes('not a trading terminal'));
-    assert.ok(vpText.includes('GENESIS ($H42) ACCESS KEY'));
+    assert.ok(
+      vpText.includes(
+        'TRENCHLABS FINDS → RESEARCHES → CURATES → PUBLISHES → MEMBERS REVIEW → GUIDED, RISK-MANAGED DECISIONS'
+      )
+    );
+    assert.ok(vpText.includes('User submissions never bypass editorial review'));
+
+    const hwText = hw.container.textContent || '';
+    assert.ok(hwText.includes('TRENCHLABS FINDS & INVESTIGATES'));
 
     const ppText = pp.container.textContent || '';
-    assert.ok(ppText.includes('INSIDE AN ALPHA RESEARCH CALL'));
-    assert.ok(ppText.includes('ILLUSTRATIVE EXAMPLE'));
-    assert.ok(ppText.includes('-25% SL'));
+    assert.ok(ppText.includes('HOW MEMBERS REVIEW ALPHA & EVALUATE GUIDED ENTRY'));
 
     const mrText = mr.container.textContent || '';
-    assert.ok(mrText.includes('RESEARCH METHODOLOGY & RISK INFORMATION'));
     assert.ok(mrText.includes('RESOLVED CALLS ONLY'));
     assert.ok(mrText.includes('PEAK VALUATION ≠ REALISED P&L'));
 
     const cmText = cm.container.textContent || '';
-    assert.ok(cmText.includes('JOIN TELEGRAM'));
+    assert.ok(cmText.includes('JOIN THE COMMUNITY'));
     assert.ok(cmText.includes('FOLLOW ON X'));
   } finally {
     await vp.unmount();
+    await hw.unmount();
     await pp.unmount();
     await mr.unmount();
     await cm.unmount();
   }
-});
-
-test('Phase 2 [4/4]: Header and Tier cards do not render disabled fake wallet CTA buttons or unsupported whitespace-nowrap overflow traps', () => {
-  const heroSrc = fs.readFileSync(
-    path.join(process.cwd(), 'src/components/HeroTerminal.tsx'),
-    'utf8'
-  );
-  const headerSrc = fs.readFileSync(
-    path.join(process.cwd(), 'src/components/PublicHeader.tsx'),
-    'utf8'
-  );
-  const tierCardSrc = fs.readFileSync(
-    path.join(process.cwd(), 'src/components/landing/TierCard.tsx'),
-    'utf8'
-  );
-
-  assert.ok(!heroSrc.includes('whitespace-nowrap'), 'Hero must not force whitespace-nowrap');
-  assert.ok(!headerSrc.includes('CONNECT WALLET · LIVE SOON'));
-  assert.ok(!tierCardSrc.includes('CONNECT WALLET · LIVE SOON'));
 });

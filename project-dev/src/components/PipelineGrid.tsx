@@ -63,12 +63,12 @@ export const PipelineGrid: React.FC<PipelineGridProps> = ({
               {hasResolvedCalls ? 'PUBLIC PERFORMANCE LEDGER' : 'ILLUSTRATIVE PIPELINE PREVIEW'}
             </span>
             <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
-              {hasResolvedCalls ? 'RESOLVED RESEARCH CALLS' : 'INCUBATOR PIPELINE'}
+              {hasResolvedCalls ? 'RESOLVED RESEARCH CALLS' : 'INCUBATOR PIPELINE ($LITY · $BC400 · $WATER · $AZUKI)'}
             </h2>
             <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
               {hasResolvedCalls
                 ? 'Authoritative closed research calls published to the public performance ledger. Peak valuation, not realised P&L.'
-                : 'Illustrative preview of how TRENCHLABS formats research call cards. The public performance ledger is currently awaiting its first eligible published and resolved results.'}
+                : 'These four original pipeline cards ($LITY, $BC400, $WATER, $AZUKI) retain recovered BSC contracts and cited mock-seed values as illustrative examples while awaiting verifiable closed-call records on the public ledger.'}
             </p>
           </div>
 
@@ -386,10 +386,12 @@ export const PipelineGrid: React.FC<PipelineGridProps> = ({
               </>
             ) : (
               <>
-                <strong className="text-text-primary">ILLUSTRATIVE PREVIEW NOTICE:</strong> The
-                cards above are illustrative layout examples and are not live TRENCHLABS trade
-                results or resolved ledger entries. They are excluded from the resolved performance
-                ledger. Peak valuation, not realised P&amp;L.
+                <strong className="text-text-primary">HISTORICAL RECONCILIATION NOTICE:</strong>{' '}
+                Historical audit confirmed $LITY, $BC400, $WATER, and $AZUKI existed only in
+                pre-launch seed examples without authoritative closed outcomes, timestamps, or
+                sourceSubmissionId provenance. They remain illustrative preview examples, not live
+                results, and are excluded from resolved performance ledger counts. Peak valuation,
+                not realised P&amp;L.
               </>
             )}
           </p>
