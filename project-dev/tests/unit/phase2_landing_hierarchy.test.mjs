@@ -18,6 +18,7 @@ const { isEligiblePublicLedgerEntry } = await import('../../src/lib/ledger/eligi
 const { computePerformanceStats } = await import('../../src/lib/ledger/performance-stats.ts');
 const { HeroTerminal } = await import('../../src/components/HeroTerminal.tsx');
 const { PipelineGrid } = await import('../../src/components/PipelineGrid.tsx');
+const { LedgerGrid } = await import('../../src/components/ledger/LedgerGrid.tsx');
 
 async function mount(element) {
   const container = dom.document.createElement('div');
@@ -100,9 +101,13 @@ test('Phase 2 [2/4]: HeroTerminal preserves original hero image, headline, CTAs 
   }
 });
 
-test('Phase 2 [3/4]: Public Ledger page omits Classification Strip, TrustStrip, Methodology box & Pipeline cards', () => {
+test('Phase 2 [3/4]: LedgerGrid renders the 4 PipelinePreviewCards while ledger/page.tsx omits removed panels', () => {
   const pipelineSrc = fs.readFileSync(
     path.join(process.cwd(), 'src/components/PipelineGrid.tsx'),
+    'utf8'
+  );
+  const ledgerGridSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/components/ledger/LedgerGrid.tsx'),
     'utf8'
   );
   const ledgerPageSrc = fs.readFileSync(
@@ -117,33 +122,58 @@ test('Phase 2 [3/4]: Public Ledger page omits Classification Strip, TrustStrip, 
     pipelineSrc.includes('Recorded research calls verified early for community members — comparing initial entry market cap to peak recorded multiples.'),
     'Homepage PipelineGrid must use exact reference description'
   );
+  assert.ok(ledgerGridSrc.includes('PipelinePreviewCards'), 'LedgerGrid must render PipelinePreviewCards cleanly');
 
   for (const removed of [
     'ledger-status-classification',
     'TrustStrip',
     'LedgerMethodologyExplainer',
     'ledger-illustrative-pipeline',
-    'PipelinePreviewCards',
   ]) {
     assert.equal(ledgerPageSrc.includes(removed), false, `/ledger page must omit ${removed}`);
   }
   assert.ok(ledgerPageSrc.includes('<LedgerGrid'), '/ledger page must render LedgerGrid');
 });
 
-test('Phase 2 [4/4]: Homepage INCUBATOR PIPELINE cards keep exact content without inflating resolved ledger counts', async () => {
+test('Phase 2 [4/4]: Homepage PipelineGrid and /ledger LedgerGrid display the exact same 4 token cards without inflating stats', async () => {
   const pipeView = await mount(React.createElement(PipelineGrid, { resolvedEntries: [] }));
+  const ledgerView = await mount(
+    React.createElement(LedgerGrid, {
+      initialEntries: [],
+      initialTotal: 0,
+      initialHasMore: false,
+      initialChain: 'all',
+      initialSort: 'newest',
+      initialResolvedTotal: 0,
+      initialActiveCallsCount: 0,
+      initialLastUpdated: null,
+      hasInitialData: true,
+      isDashboardEmbed: false,
+    })
+  );
 
   try {
     const pipeCards = pipeView.container.querySelectorAll('article');
+    const ledgerCards = ledgerView.container.querySelectorAll('article');
     assert.equal(pipeCards.length, 4);
+    assert.equal(ledgerCards.length, 4);
 
     for (let i = 0; i < 4; i++) {
       const token = ILLUSTRATIVE_PIPELINE_EXAMPLES[i];
       const homeCard = pipeView.container.querySelector(
         `[data-testid="illustrative-pipeline-card-${token.id}"]`
       );
+      const ledgerCard = ledgerView.container.querySelector(
+        `[data-testid="ledger-illustrative-card-${token.id}"]`
+      );
       assert.ok(homeCard, `Homepage card missing for ${token.id}`);
-      const cardText = homeCard.textContent || '';
+      assert.ok(ledgerCard, `Ledger card missing for ${token.id}`);
+      assert.equal(
+        ledgerCard.textContent,
+        homeCard.textContent,
+        `Card #${i + 1} (${token.ticker}) must match 1:1 between homepage and /ledger`
+      );
+      const cardText = ledgerCard.textContent || '';
       assert.ok(cardText.includes(token.name));
       assert.ok(cardText.includes(token.ticker));
       assert.ok(cardText.includes(token.chain));
@@ -165,5 +195,6 @@ test('Phase 2 [4/4]: Homepage INCUBATOR PIPELINE cards keep exact content withou
     assert.equal(stats.totalRecordedCalls, 0);
   } finally {
     await pipeView.unmount();
+    await ledgerView.unmount();
   }
 });

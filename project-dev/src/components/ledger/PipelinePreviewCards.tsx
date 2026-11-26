@@ -3,10 +3,14 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { ArrowUpRight, Check, Copy, TrendingUp } from 'lucide-react';
-import { ILLUSTRATIVE_PIPELINE_EXAMPLES } from '@/lib/ledger/illustrative-preview';
+import {
+  ILLUSTRATIVE_PIPELINE_EXAMPLES,
+  type IllustrativePipelineExample,
+} from '@/lib/ledger/illustrative-preview';
 
 export interface PipelinePreviewCardsProps {
   testIdPrefix?: string;
+  items?: readonly IllustrativePipelineExample[];
 }
 
 /**
@@ -16,6 +20,7 @@ export interface PipelinePreviewCardsProps {
  */
 export const PipelinePreviewCards: React.FC<PipelinePreviewCardsProps> = ({
   testIdPrefix = 'illustrative-pipeline-card',
+  items = ILLUSTRATIVE_PIPELINE_EXAMPLES,
 }) => {
   const [copiedCa, setCopiedCa] = useState<string | null>(null);
   const [copyFailedCa, setCopyFailedCa] = useState<string | null>(null);
@@ -35,7 +40,7 @@ export const PipelinePreviewCards: React.FC<PipelinePreviewCardsProps> = ({
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
-      {ILLUSTRATIVE_PIPELINE_EXAMPLES.map((token) => {
+      {items.map((token) => {
         const isCopied = copiedCa === token.contractAddress;
         const shortCa = `${token.contractAddress.slice(0, 6)}...${token.contractAddress.slice(-4)}`;
 

@@ -11,7 +11,9 @@ import {
   formatChainLabel,
   formatLedgerDate,
 } from '@/lib/ledger/format';
-import { isEligiblePublicLedgerEntry } from '@/lib/ledger/eligibility';
+import { isEligiblePublicLedgerEntry, normalizeLedgerChain } from '@/lib/ledger/eligibility';
+import { ILLUSTRATIVE_PIPELINE_EXAMPLES } from '@/lib/ledger/illustrative-preview';
+import { PipelinePreviewCards } from './PipelinePreviewCards';
 import { ArrowUpRight, FolderOpen, RefreshCw } from 'lucide-react';
 
 interface LedgerGridProps {
@@ -180,6 +182,19 @@ export function LedgerGrid({
   const formattedLastUpdated = lastUpdated ? formatLedgerDate(lastUpdated) : '';
   const selectedChainLabel =
     currentChain === 'all' ? 'All Chains' : formatChainLabel(currentChain);
+  const normalizedChainFilter = normalizeLedgerChain(currentChain) || 'all';
+  const matchingPipelineCards =
+    !isDashboardEmbed && entries.length === 0
+      ? ILLUSTRATIVE_PIPELINE_EXAMPLES.filter(
+          (item) =>
+            normalizedChainFilter === 'all' ||
+            normalizeLedgerChain(item.chain) === normalizedChainFilter
+        ).sort((a, b) =>
+          currentSort === 'multi'
+            ? parseFloat(b.profitMultiple) - parseFloat(a.profitMultiple)
+            : 0
+        )
+      : [];
 
   return (
     <div className="space-y-6">
@@ -268,66 +283,77 @@ export function LedgerGrid({
         </div>
       )}
 
-      {/* Structured Data Table Presentation */}
+      {/* Structured Data Table / Pipeline Cards Presentation */}
       {loading ? (
         <LedgerCardSkeleton />
       ) : entries.length === 0 ? (
-        /* Empty State */
-        <div
-          data-testid="ledger-empty-state"
-          className="rounded-card bg-surface border border-default p-8 sm:p-12 text-center space-y-4"
-        >
-          <FolderOpen className="w-8 h-8 text-text-secondary mx-auto stroke-[1.5]" />
-          <div className="space-y-1.5 max-w-xl mx-auto">
-            <h2 className="font-sans text-base sm:text-lg font-bold text-text-primary">
-              {currentChain !== 'all'
-                ? `No Resolved ${selectedChainLabel} Calls Recorded Yet`
-                : 'Public Performance Ledger Awaiting Publication'}
-            </h2>
-            <p className="font-sans text-sm text-text-secondary leading-relaxed">
-              {currentChain !== 'all'
-                ? resolvedTotal > 0
-                  ? `There are currently no resolved ${selectedChainLabel} calls matching this filter. Other chains have ${resolvedTotal} resolved call${resolvedTotal === 1 ? '' : 's'}.`
-                  : `No published and resolved ${selectedChainLabel} calls exist yet. The public ledger is awaiting its first eligible closed call results.`
-                : 'The public performance ledger only displays resolved, post-close Alpha Calls with recorded entry valuations and contract addresses. Illustrative preview cards on the homepage and unpublished drafts are excluded.'}
-            </p>
-            {activeCallsCount > 0 && currentChain === 'all' && (
-              <p className="font-mono text-xs text-status-warning tnum pt-1">
-                {activeCallsCount} active call{activeCallsCount === 1 ? '' : 's'} currently in progress — excluded from public ledger results until resolved.
+        <div className="space-y-6">
+          {matchingPipelineCards.length > 0 && (
+            <PipelinePreviewCards
+              testIdPrefix="ledger-illustrative-card"
+              items={matchingPipelineCards}
+            />
+          )}
+
+          {/* Authoritative Publication Status Notice */}
+          <div
+            data-testid="ledger-empty-state"
+            className={`rounded-card bg-surface border border-default text-center space-y-4 ${
+              matchingPipelineCards.length > 0 ? 'p-6' : 'p-8 sm:p-12'
+            }`}
+          >
+            <FolderOpen className="w-8 h-8 text-text-secondary mx-auto stroke-[1.5]" />
+            <div className="space-y-1.5 max-w-xl mx-auto">
+              <h2 className="font-sans text-base sm:text-lg font-bold text-text-primary">
+                {currentChain !== 'all'
+                  ? `No Resolved ${selectedChainLabel} Calls Recorded Yet`
+                  : 'Public Performance Ledger Awaiting Publication'}
+              </h2>
+              <p className="font-sans text-sm text-text-secondary leading-relaxed">
+                {currentChain !== 'all'
+                  ? resolvedTotal > 0
+                    ? `There are currently no resolved ${selectedChainLabel} calls matching this filter. Other chains have ${resolvedTotal} resolved call${resolvedTotal === 1 ? '' : 's'}.`
+                    : `No published and resolved ${selectedChainLabel} calls exist yet. The public ledger is awaiting its first eligible closed call results.`
+                  : 'The authoritative resolved ledger displays closed Alpha Calls with recorded entry valuations and contract addresses once published and closed. The four Incubator Pipeline cards above mirror the homepage and are excluded from resolved ledger totals.'}
               </p>
-            )}
-          </div>
+              {activeCallsCount > 0 && currentChain === 'all' && (
+                <p className="font-mono text-xs text-status-warning tnum pt-1">
+                  {activeCallsCount} active call{activeCallsCount === 1 ? '' : 's'} currently in progress — excluded from public ledger results until resolved.
+                </p>
+              )}
+            </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            {currentChain !== 'all' && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                data-testid="ledger-clear-chain-filter"
-                onClick={() => handleFilterChain('all')}
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              {currentChain !== 'all' && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  data-testid="ledger-clear-chain-filter"
+                  onClick={() => handleFilterChain('all')}
+                >
+                  Clear filter · Show all chains
+                </Button>
+              )}
+              <Link
+                href="/#pipeline-section"
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-input border border-default hover:border-strong bg-graphite-850 font-mono text-xs text-text-primary hover:text-mint-400 transition-colors tl-focus-ring"
               >
-                Clear filter · Show all chains
-              </Button>
-            )}
-            <Link
-              href="/#pipeline-section"
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-input border border-default hover:border-strong bg-graphite-850 font-mono text-xs text-text-primary hover:text-mint-400 transition-colors tl-focus-ring"
-            >
-              <span>View Illustrative Pipeline Preview</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-1 font-mono text-xs text-mint-400 hover:text-mint-300 underline underline-offset-2 rounded tl-focus-ring"
-            >
-              <span>Open Lab Terminal</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
+                <span>View Illustrative Pipeline Preview</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-1 font-mono text-xs text-mint-400 hover:text-mint-300 underline underline-offset-2 rounded tl-focus-ring"
+              >
+                <span>Open Lab Terminal</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
 
-          <div className="pt-4 border-t border-default text-2xs font-mono text-text-tertiary">
-            Recorded by the TrenchLabs team · Resolved outcomes appear here once published and closed.
+            <div className="pt-4 border-t border-default text-2xs font-mono text-text-tertiary">
+              Recorded by the TrenchLabs team · Resolved outcomes appear here once published and closed.
+            </div>
           </div>
         </div>
       ) : (

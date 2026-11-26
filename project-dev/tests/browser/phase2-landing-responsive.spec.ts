@@ -108,7 +108,7 @@ test.describe('Phase 2 — Preserved Landing Page & Clean Public Ledger', () => 
           fullPage: true,
         });
 
-        // 2. Public Ledger verification (clean header + LedgerGrid only, zero removed panels or cards)
+        // 2. Public Ledger verification (clean header + LedgerGrid with the 4 pipeline cards, zero removed panels/BONK)
         await page.goto(`${BASE_URL}/ledger`, { waitUntil: 'networkidle' });
         await expect(
           page.getByRole('heading', { name: /Official Performance Ledger/i })
@@ -118,6 +118,21 @@ test.describe('Phase 2 — Preserved Landing Page & Clean Public Ledger', () => 
         await expect(page.getByTestId('ledger-methodology-explainer')).toHaveCount(0);
         await expect(page.getByTestId('ledger-illustrative-pipeline')).toHaveCount(0);
         await expect(page.locator('main')).not.toContainText('BONK');
+
+        for (const item of ILLUSTRATIVE_PIPELINE_EXAMPLES) {
+          const card = page.getByTestId(`ledger-illustrative-card-${item.id}`);
+          await expect(card).toBeVisible();
+          await expect(card).toContainText(item.name);
+          await expect(card).toContainText(item.ticker);
+          await expect(card).toContainText(item.chain);
+          await expect(card).toContainText(item.callDate);
+          await expect(card).toContainText(item.tpMilestones);
+          await expect(card).toContainText(item.entryMc);
+          await expect(card).toContainText(item.peakMc);
+          await expect(card).toContainText(`${item.profitMultiple} (${item.netGain})`);
+          await expect(card).toContainText(item.summary);
+          await expect(card.locator(`a[href="${item.dexUrl}"]`)).toBeVisible();
+        }
 
         await checkAccessibilityAndLayout(page, `Ledger (${vp.name})`);
         await page.screenshot({
