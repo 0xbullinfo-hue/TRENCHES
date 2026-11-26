@@ -75,10 +75,13 @@ export function computePerformanceStats(
       if (entry.status === 'CANCELLED') continue;
       if (entry.callType === 'WATCHLIST') continue;
 
-      if (typeof entry.id === 'string' && entry.id) seenCallIds.add(entry.id);
-      if (typeof entry.sourceCallId === 'string' && entry.sourceCallId) {
-        seenCallIds.add(entry.sourceCallId);
+      const entryId = typeof entry.id === 'string' && entry.id ? entry.id : null;
+      const sourceId = typeof entry.sourceCallId === 'string' && entry.sourceCallId ? entry.sourceCallId : null;
+      if ((entryId && seenCallIds.has(entryId)) || (sourceId && seenCallIds.has(sourceId))) {
+        continue;
       }
+      if (entryId) seenCallIds.add(entryId);
+      if (sourceId) seenCallIds.add(sourceId);
 
       const rawMult = entry.multiplier;
       const numMult = typeof rawMult === 'number' ? rawMult : parseFloat(String(rawMult || ''));
@@ -112,6 +115,7 @@ export function computePerformanceStats(
       if (call.status === 'CANCELLED') continue;
       if (call.callType === 'WATCHLIST') continue;
       if (typeof call.id === 'string' && call.id && seenCallIds.has(call.id)) continue;
+      if (typeof call.id === 'string' && call.id) seenCallIds.add(call.id);
 
       if (call.status === 'LIVE' || call.outcome === 'PENDING') {
         openCalls++;

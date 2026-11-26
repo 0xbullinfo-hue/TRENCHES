@@ -83,7 +83,7 @@ export const PipelineGrid: React.FC<PipelineGridProps> = ({ resolvedEntries = []
               const ca = entry.contract_address?.trim() || '';
               const isCopied = ca && copiedCa === ca;
               const shortCa = ca ? truncateAddress(ca) : 'Unavailable';
-              const callDate = formatLedgerDate(entry.closed_at || entry.posted_at);
+              const callDate = formatLedgerDate(entry.closed_at) || formatLedgerDate(entry.posted_at);
               const entryMc = formatMarketCap(entry.entry_price);
               const peakMc = formatMarketCap(entry.exit_price);
               const hasMultiplier =

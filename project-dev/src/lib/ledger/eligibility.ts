@@ -335,19 +335,24 @@ export function mergeAuthoritativeLedgerEntries(
   dbEntries: PublicLedgerRecord[] = [],
   callRecords: AlphaCallCandidate[] = []
 ): PublicLedgerRecord[] {
-  const validDbEntries = (Array.isArray(dbEntries) ? dbEntries : [])
-    .filter((e): e is PublicLedgerRecord => isEligiblePublicLedgerEntry(e))
-    .map((e) => ({
-      ...e,
-      chain: normalizeLedgerChain(e.chain) || e.chain,
-      resolution_status: 'RESOLVED' as const,
-      source_type: e.source_type ?? ('LEDGER_ENTRY' as const),
-    }));
-
   const seenCallIds = new Set<string>();
-  for (const e of validDbEntries) {
-    if (e.id) seenCallIds.add(e.id);
-    if (e.sourceCallId) seenCallIds.add(e.sourceCallId);
+  const validDbEntries: PublicLedgerRecord[] = [];
+
+  for (const raw of Array.isArray(dbEntries) ? dbEntries : []) {
+    if (!isEligiblePublicLedgerEntry(raw)) continue;
+    const rawId = typeof raw.id === 'string' && raw.id ? raw.id : null;
+    const srcId = typeof raw.sourceCallId === 'string' && raw.sourceCallId ? raw.sourceCallId : null;
+    if ((rawId && seenCallIds.has(rawId)) || (srcId && seenCallIds.has(srcId))) {
+      continue;
+    }
+    if (rawId) seenCallIds.add(rawId);
+    if (srcId) seenCallIds.add(srcId);
+    validDbEntries.push({
+      ...raw,
+      chain: normalizeLedgerChain(raw.chain) || raw.chain,
+      resolution_status: 'RESOLVED' as const,
+      source_type: raw.source_type ?? ('LEDGER_ENTRY' as const),
+    });
   }
 
   const mappedCalls: PublicLedgerRecord[] = [];

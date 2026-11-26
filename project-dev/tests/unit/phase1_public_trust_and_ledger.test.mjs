@@ -33,6 +33,7 @@ const {
   isEligiblePublicLedgerEntry,
   mapPublishedClosedCallToLedgerEntry,
   mergeAuthoritativeLedgerEntries,
+  normalizeLedgerChain,
 } = await import('../../src/lib/ledger/eligibility.ts');
 const { computePerformanceStats } = await import('../../src/lib/ledger/performance-stats.ts');
 const { loadDb, saveDb, withDbLock, createLedgerEntry } = await import('../../src/server/db.ts');
@@ -272,13 +273,35 @@ test('Phase 1 Regression [3/6]: Genuine eligible published records appear in pub
   assert.equal(closedAlphaRow.valuation_kind, 'PEAK');
   assert.equal(closedAlphaRow.multiplier, '5.0000');
 
-  // Alias chain filtering ('SOL' matches 'solana')
+  // Alias chain filtering ('SOL' matches 'solana') & canonical normalization
   const solRes = await ledgerGet(new Request('http://127.0.0.1:3008/api/ledger?chain=SOL'));
   const solJson = await solRes.json();
   assert.equal(solJson.total, 1);
   assert.equal(solJson.entries[0].id, 'pub-closed-sol-1');
+  assert.equal(normalizeLedgerChain('SOL'), 'solana');
+  assert.equal(normalizeLedgerChain('ETH'), 'ethereum');
+  assert.equal(normalizeLedgerChain('Base'), 'base');
+  assert.equal(normalizeLedgerChain('BNB'), 'bsc');
+  assert.equal(normalizeLedgerChain('Binance'), 'bsc');
 
-  // Stats match without double-counting
+  // Stats match without double-counting (including intra-array & cross-source duplicates)
+  const dedupedList = mergeAuthoritativeLedgerEntries(
+    [
+      { ...closedAlphaRow, id: 'dup-row-1', sourceCallId: 'pub-closed-sol-1' },
+      { ...closedAlphaRow, id: 'dup-row-2', sourceCallId: 'pub-closed-sol-1' },
+    ],
+    [genuineClosedCall, genuineClosedCall]
+  );
+  assert.equal(dedupedList.length, 1);
+  const dedupedStats = computePerformanceStats(
+    [
+      { ...closedAlphaRow, id: 'dup-row-1', sourceCallId: 'pub-closed-sol-1' },
+      { ...closedAlphaRow, id: 'dup-row-2', sourceCallId: 'pub-closed-sol-1' },
+    ],
+    [genuineClosedCall, genuineClosedCall]
+  );
+  assert.equal(dedupedStats.resolvedCalls, 1);
+
   const statsRes = await ledgerStatsGet();
   const statsJson = await statsRes.json();
   assert.equal(statsJson.stats.resolvedCalls, 2);
