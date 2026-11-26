@@ -113,10 +113,13 @@ test.describe('Phase 2 — Preserved Landing Page & Clean Public Ledger', () => 
         await expect(
           page.getByRole('heading', { name: /Official Performance Ledger/i })
         ).toBeVisible({ timeout: 15000 });
-        await expect(page.getByTestId('ledger-empty-state')).toBeVisible();
+        await expect(page.getByTestId('ledger-empty-state')).toHaveCount(0);
         await expect(page.getByTestId('ledger-status-classification')).toHaveCount(0);
         await expect(page.getByTestId('ledger-methodology-explainer')).toHaveCount(0);
         await expect(page.getByTestId('ledger-illustrative-pipeline')).toHaveCount(0);
+        await expect(page.locator('main')).not.toContainText('Public Performance Ledger Awaiting Publication');
+        await expect(page.locator('main')).not.toContainText('View Illustrative Pipeline Preview');
+        await expect(page.locator('main')).not.toContainText('Open Lab Terminal');
         await expect(page.locator('main article')).toHaveCount(0);
         await expect(page.locator('main table tbody tr')).toHaveCount(4);
         await expect(page.locator('main')).not.toContainText('BONK');

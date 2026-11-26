@@ -158,9 +158,14 @@ test('Phase 2 [4/4]: Homepage PipelineGrid (cards) and /ledger LedgerGrid (list 
     const ledgerCards = ledgerView.container.querySelectorAll('article');
     const tbody = ledgerView.container.querySelector('tbody');
     const ledgerTableRows = tbody ? tbody.querySelectorAll('tr') : [];
+    const ledgerText = ledgerView.container.textContent || '';
     assert.equal(pipeCards.length, 4);
     assert.equal(ledgerCards.length, 0, '/ledger must render list rows, not cards');
     assert.equal(ledgerTableRows.length, 4, '/ledger table must render all 4 tokens as rows');
+    assert.equal(ledgerView.container.querySelector('[data-testid="ledger-empty-state"]'), null);
+    assert.equal(ledgerText.includes('Public Performance Ledger Awaiting Publication'), false);
+    assert.equal(ledgerText.includes('View Illustrative Pipeline Preview'), false);
+    assert.equal(ledgerText.includes('Open Lab Terminal'), false);
 
     for (let i = 0; i < 4; i++) {
       const token = ILLUSTRATIVE_PIPELINE_EXAMPLES[i];

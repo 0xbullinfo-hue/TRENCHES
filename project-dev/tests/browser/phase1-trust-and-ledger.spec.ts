@@ -58,7 +58,8 @@ test.describe('Phase 1 — Homepage Proof & Public Ledger Consistency', () => {
         await expect(page.getByRole('heading', { name: /Official Performance Ledger/i })).toBeVisible({
           timeout: 15000,
         });
-        await expect(page.getByTestId('ledger-empty-state')).toBeVisible();
+        await expect(page.locator('main table tbody tr')).toHaveCount(4);
+        await expect(page.getByTestId('ledger-empty-state')).toHaveCount(0);
         await expect(page.getByTestId('ledger-status-classification')).toHaveCount(0);
 
         await checkAccessibilityAndOverflow(page, `Phase 1 Ledger (${vp.name})`);
@@ -67,14 +68,15 @@ test.describe('Phase 1 — Homepage Proof & Public Ledger Consistency', () => {
           fullPage: true,
         });
 
-        // 3. Chain filter with 0 results shows clear-filter action (use AVAX-independent unsupported/empty chain like base or bsc via empty state check)
-        await page.goto(`${BASE_URL}/ledger?chain=bsc`, { waitUntil: 'networkidle' });
+        // 3. Chain filter with 0 matching pipeline/resolved results shows clear-filter action (solana has 0 BSC showcase rows)
+        await page.goto(`${BASE_URL}/ledger?chain=solana`, { waitUntil: 'networkidle' });
         const emptyState = page.getByTestId('ledger-empty-state');
         if (await emptyState.isVisible()) {
           const clearBtn = page.getByTestId('ledger-clear-chain-filter');
           await expect(clearBtn).toBeVisible();
           await clearBtn.click();
-          await expect(page).not.toHaveURL(/chain=bsc/);
+          await expect(page).not.toHaveURL(/chain=solana/);
+          await expect(page.locator('main table tbody tr')).toHaveCount(4);
         }
       } finally {
         await ctx.close();

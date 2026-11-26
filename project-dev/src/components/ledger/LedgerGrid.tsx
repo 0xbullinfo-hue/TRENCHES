@@ -287,53 +287,48 @@ export function LedgerGrid({
       {loading ? (
         <LedgerCardSkeleton />
       ) : entries.length === 0 ? (
-        <div className="space-y-6">
-          {matchingPipelineCards.length > 0 && (
-            <div className="w-full overflow-x-auto rounded-card border border-default bg-surface">
-              <table className="w-full min-w-[680px] border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-default bg-canvas text-2xs uppercase tracking-wider font-sans font-bold text-text-secondary">
-                    <th scope="col" className="px-4 py-3 text-left">Ticker</th>
-                    <th scope="col" className="px-4 py-3 text-right">Entry MCAP</th>
-                    <th scope="col" className="px-4 py-3 text-right">Exit MCAP</th>
-                    <th scope="col" className="px-4 py-3 text-right">Multiplier</th>
-                    <th scope="col" className="px-4 py-3 text-right">PnL</th>
-                    <th scope="col" className="px-4 py-3 text-right">DexScreener</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-subtle">
-                  <PipelinePreviewRows
-                    testIdPrefix="ledger-pipeline-row"
-                    items={matchingPipelineCards}
-                  />
-                </tbody>
-              </table>
-              <div className="p-3 text-center border-t border-default text-2xs font-mono text-text-secondary">
-                Incubator Pipeline showcase list ({matchingPipelineCards.length} calls) · Excluded from authoritative resolved call counts and win-rate calculations.
-              </div>
+        matchingPipelineCards.length > 0 ? (
+          <div className="w-full overflow-x-auto rounded-card border border-default bg-surface">
+            <table className="w-full min-w-[680px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-default bg-canvas text-2xs uppercase tracking-wider font-sans font-bold text-text-secondary">
+                  <th scope="col" className="px-4 py-3 text-left">Ticker</th>
+                  <th scope="col" className="px-4 py-3 text-right">Entry MCAP</th>
+                  <th scope="col" className="px-4 py-3 text-right">Exit MCAP</th>
+                  <th scope="col" className="px-4 py-3 text-right">Multiplier</th>
+                  <th scope="col" className="px-4 py-3 text-right">PnL</th>
+                  <th scope="col" className="px-4 py-3 text-right">DexScreener</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                <PipelinePreviewRows
+                  testIdPrefix="ledger-pipeline-row"
+                  items={matchingPipelineCards}
+                />
+              </tbody>
+            </table>
+            <div className="p-3 text-center border-t border-default text-2xs font-mono text-text-secondary">
+              Incubator Pipeline showcase list ({matchingPipelineCards.length} calls) · Excluded from authoritative resolved call counts and win-rate calculations.
             </div>
-          )}
-
-          {/* Authoritative Publication Status Notice */}
+          </div>
+        ) : (
           <div
             data-testid="ledger-empty-state"
-            className={`rounded-card bg-surface border border-default text-center space-y-4 ${
-              matchingPipelineCards.length > 0 ? 'p-6' : 'p-8 sm:p-12'
-            }`}
+            className="rounded-card bg-surface border border-default text-center space-y-4 p-8 sm:p-12"
           >
             <FolderOpen className="w-8 h-8 text-text-secondary mx-auto stroke-[1.5]" />
             <div className="space-y-1.5 max-w-xl mx-auto">
               <h2 className="font-sans text-base sm:text-lg font-bold text-text-primary">
                 {currentChain !== 'all'
                   ? `No Resolved ${selectedChainLabel} Calls Recorded Yet`
-                  : 'Public Performance Ledger Awaiting Publication'}
+                  : 'No Resolved Calls Recorded Yet'}
               </h2>
               <p className="font-sans text-sm text-text-secondary leading-relaxed">
                 {currentChain !== 'all'
                   ? resolvedTotal > 0
                     ? `There are currently no resolved ${selectedChainLabel} calls matching this filter. Other chains have ${resolvedTotal} resolved call${resolvedTotal === 1 ? '' : 's'}.`
-                    : `No published and resolved ${selectedChainLabel} calls exist yet. The public ledger is awaiting its first eligible closed call results.`
-                  : 'The authoritative resolved ledger displays closed Alpha Calls with recorded entry valuations and contract addresses once published and closed. The four Incubator Pipeline rows above match the homepage and are excluded from resolved ledger totals.'}
+                    : `No published and resolved ${selectedChainLabel} calls exist yet.`
+                  : 'Closed Alpha Calls will appear here once published and resolved.'}
               </p>
               {activeCallsCount > 0 && currentChain === 'all' && (
                 <p className="font-mono text-xs text-status-warning tnum pt-1">
@@ -342,8 +337,8 @@ export function LedgerGrid({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-              {currentChain !== 'all' && (
+            {currentChain !== 'all' && (
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                 <Button
                   type="button"
                   variant="secondary"
@@ -353,28 +348,10 @@ export function LedgerGrid({
                 >
                   Clear filter · Show all chains
                 </Button>
-              )}
-              <Link
-                href="/#pipeline-section"
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-input border border-default hover:border-strong bg-graphite-850 font-mono text-xs text-text-primary hover:text-mint-400 transition-colors tl-focus-ring"
-              >
-                <span>View Illustrative Pipeline Preview</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </Link>
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-1 font-mono text-xs text-mint-400 hover:text-mint-300 underline underline-offset-2 rounded tl-focus-ring"
-              >
-                <span>Open Lab Terminal</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-
-            <div className="pt-4 border-t border-default text-2xs font-mono text-text-tertiary">
-              Recorded by the TrenchLabs team · Resolved outcomes appear here once published and closed.
-            </div>
+              </div>
+            )}
           </div>
-        </div>
+        )
       ) : (
         <div className="w-full overflow-x-auto rounded-card border border-default bg-surface">
           <table className="w-full min-w-[680px] border-collapse text-sm">

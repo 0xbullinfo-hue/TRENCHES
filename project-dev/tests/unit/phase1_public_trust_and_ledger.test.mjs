@@ -360,7 +360,7 @@ test('Phase 1 Regression [4/6]: Peak valuation disclaimer preserved in PipelineG
 test('Phase 1 Regression [5/6]: Empty-state messaging and clear-filter action work accurately', async () => {
   await resetTempStores([], []);
 
-  // LedgerGrid empty state for 'all'
+  // LedgerGrid renders the 4 pipeline tokens in list format for 'all' without awaiting-publication banner
   const allEmptyView = await mountComponent(
     React.createElement(LedgerGrid, {
       initialEntries: [],
@@ -376,13 +376,16 @@ test('Phase 1 Regression [5/6]: Empty-state messaging and clear-filter action wo
   );
   try {
     const text = allEmptyView.container.textContent || '';
-    assert.ok(text.includes('Public Performance Ledger Awaiting Publication'));
-    assert.ok(text.includes('View Illustrative Pipeline Preview'));
+    assert.ok(text.includes('LITY Protocol'));
+    assert.equal(text.includes('Public Performance Ledger Awaiting Publication'), false);
+    assert.equal(text.includes('View Illustrative Pipeline Preview'), false);
+    assert.equal(text.includes('Open Lab Terminal'), false);
+    assert.equal(allEmptyView.container.querySelector('[data-testid="ledger-empty-state"]'), null);
   } finally {
     await allEmptyView.unmount();
   }
 
-  // LedgerGrid chain-filtered empty state + clear-filter button triggers fetch for 'all'
+  // LedgerGrid chain-filtered empty state (sol has 0 pipeline rows) + clear-filter button triggers fetch for 'all'
   const origFetch = globalThis.fetch;
   const fetchedUrls = [];
   globalThis.fetch = async (url) => {
@@ -401,12 +404,12 @@ test('Phase 1 Regression [5/6]: Empty-state messaging and clear-filter action wo
     };
   };
 
-  const bscEmptyView = await mountComponent(
+  const solEmptyView = await mountComponent(
     React.createElement(LedgerGrid, {
       initialEntries: [],
       initialTotal: 0,
       initialHasMore: false,
-      initialChain: 'bsc',
+      initialChain: 'solana',
       initialSort: 'newest',
       initialResolvedTotal: 0,
       initialActiveCallsCount: 0,
@@ -415,9 +418,9 @@ test('Phase 1 Regression [5/6]: Empty-state messaging and clear-filter action wo
     })
   );
   try {
-    const text = bscEmptyView.container.textContent || '';
-    assert.ok(text.includes('No Resolved BSC Calls Recorded Yet'));
-    const clearBtn = bscEmptyView.container.querySelector('[data-testid="ledger-clear-chain-filter"]');
+    const text = solEmptyView.container.textContent || '';
+    assert.ok(text.includes('No Resolved Solana Calls Recorded Yet'));
+    const clearBtn = solEmptyView.container.querySelector('[data-testid="ledger-clear-chain-filter"]');
     assert.ok(clearBtn, 'Clear chain filter button must render');
     await act(async () => {
       clearBtn.dispatchEvent(new dom.Event('click', { bubbles: true }));
@@ -430,7 +433,7 @@ test('Phase 1 Regression [5/6]: Empty-state messaging and clear-filter action wo
       'Clicking clear filter must re-query chain=all'
     );
   } finally {
-    await bscEmptyView.unmount();
+    await solEmptyView.unmount();
     globalThis.fetch = origFetch;
   }
 
