@@ -122,7 +122,8 @@ test('Phase 2 [3/4]: LedgerGrid renders the 4 PipelinePreviewCards while ledger/
     pipelineSrc.includes('Recorded research calls verified early for community members — comparing initial entry market cap to peak recorded multiples.'),
     'Homepage PipelineGrid must use exact reference description'
   );
-  assert.ok(ledgerGridSrc.includes('PipelinePreviewCards'), 'LedgerGrid must render PipelinePreviewCards cleanly');
+  assert.ok(ledgerGridSrc.includes('PipelinePreviewRows'), 'LedgerGrid must render PipelinePreviewRows table rows');
+  assert.equal(ledgerGridSrc.includes('PipelinePreviewCards'), false, 'LedgerGrid must use list rows, not cards');
 
   for (const removed of [
     'ledger-status-classification',
@@ -135,7 +136,7 @@ test('Phase 2 [3/4]: LedgerGrid renders the 4 PipelinePreviewCards while ledger/
   assert.ok(ledgerPageSrc.includes('<LedgerGrid'), '/ledger page must render LedgerGrid');
 });
 
-test('Phase 2 [4/4]: Homepage PipelineGrid and /ledger LedgerGrid display the exact same 4 token cards without inflating stats', async () => {
+test('Phase 2 [4/4]: Homepage PipelineGrid (cards) and /ledger LedgerGrid (list rows) render identical 4 tokens without inflating stats', async () => {
   const pipeView = await mount(React.createElement(PipelineGrid, { resolvedEntries: [] }));
   const ledgerView = await mount(
     React.createElement(LedgerGrid, {
@@ -155,35 +156,33 @@ test('Phase 2 [4/4]: Homepage PipelineGrid and /ledger LedgerGrid display the ex
   try {
     const pipeCards = pipeView.container.querySelectorAll('article');
     const ledgerCards = ledgerView.container.querySelectorAll('article');
+    const tbody = ledgerView.container.querySelector('tbody');
+    const ledgerTableRows = tbody ? tbody.querySelectorAll('tr') : [];
     assert.equal(pipeCards.length, 4);
-    assert.equal(ledgerCards.length, 4);
+    assert.equal(ledgerCards.length, 0, '/ledger must render list rows, not cards');
+    assert.equal(ledgerTableRows.length, 4, '/ledger table must render all 4 tokens as rows');
 
     for (let i = 0; i < 4; i++) {
       const token = ILLUSTRATIVE_PIPELINE_EXAMPLES[i];
       const homeCard = pipeView.container.querySelector(
         `[data-testid="illustrative-pipeline-card-${token.id}"]`
       );
-      const ledgerCard = ledgerView.container.querySelector(
-        `[data-testid="ledger-illustrative-card-${token.id}"]`
+      const ledgerRow = ledgerView.container.querySelector(
+        `[data-testid="ledger-pipeline-row-${token.id}"]`
       );
       assert.ok(homeCard, `Homepage card missing for ${token.id}`);
-      assert.ok(ledgerCard, `Ledger card missing for ${token.id}`);
-      assert.equal(
-        ledgerCard.textContent,
-        homeCard.textContent,
-        `Card #${i + 1} (${token.ticker}) must match 1:1 between homepage and /ledger`
-      );
-      const cardText = ledgerCard.textContent || '';
-      assert.ok(cardText.includes(token.name));
-      assert.ok(cardText.includes(token.ticker));
-      assert.ok(cardText.includes(token.chain));
-      assert.ok(cardText.includes(token.callDate));
-      assert.ok(cardText.includes(token.tpMilestones));
-      assert.ok(cardText.includes(token.entryMc));
-      assert.ok(cardText.includes(token.peakMc));
-      assert.ok(cardText.includes(token.profitMultiple));
-      assert.ok(cardText.includes(token.netGain));
-      assert.ok(cardText.includes('PEAK MULTIPLE'));
+      assert.ok(ledgerRow, `Ledger row missing for ${token.id}`);
+      const rowText = ledgerRow.textContent || '';
+      assert.ok(rowText.includes(token.name));
+      assert.ok(rowText.includes(token.ticker));
+      assert.ok(rowText.includes(token.chain));
+      assert.ok(rowText.includes(token.callDate));
+      assert.ok(rowText.includes(token.tpMilestones));
+      assert.ok(rowText.includes(token.summary));
+      assert.ok(rowText.includes(token.entryMc));
+      assert.ok(rowText.includes(token.peakMc));
+      assert.ok(rowText.includes(token.profitMultiple));
+      assert.ok(rowText.includes(token.netGain));
       assert.equal(isEligiblePublicLedgerEntry(token), false);
     }
 

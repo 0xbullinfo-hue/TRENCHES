@@ -108,7 +108,7 @@ test.describe('Phase 2 — Preserved Landing Page & Clean Public Ledger', () => 
           fullPage: true,
         });
 
-        // 2. Public Ledger verification (clean header + LedgerGrid with the 4 pipeline cards, zero removed panels/BONK)
+        // 2. Public Ledger verification (list/table format for the 4 pipeline tokens, zero cards/removed panels/BONK)
         await page.goto(`${BASE_URL}/ledger`, { waitUntil: 'networkidle' });
         await expect(
           page.getByRole('heading', { name: /Official Performance Ledger/i })
@@ -117,21 +117,24 @@ test.describe('Phase 2 — Preserved Landing Page & Clean Public Ledger', () => 
         await expect(page.getByTestId('ledger-status-classification')).toHaveCount(0);
         await expect(page.getByTestId('ledger-methodology-explainer')).toHaveCount(0);
         await expect(page.getByTestId('ledger-illustrative-pipeline')).toHaveCount(0);
+        await expect(page.locator('main article')).toHaveCount(0);
+        await expect(page.locator('main table tbody tr')).toHaveCount(4);
         await expect(page.locator('main')).not.toContainText('BONK');
 
         for (const item of ILLUSTRATIVE_PIPELINE_EXAMPLES) {
-          const card = page.getByTestId(`ledger-illustrative-card-${item.id}`);
-          await expect(card).toBeVisible();
-          await expect(card).toContainText(item.name);
-          await expect(card).toContainText(item.ticker);
-          await expect(card).toContainText(item.chain);
-          await expect(card).toContainText(item.callDate);
-          await expect(card).toContainText(item.tpMilestones);
-          await expect(card).toContainText(item.entryMc);
-          await expect(card).toContainText(item.peakMc);
-          await expect(card).toContainText(`${item.profitMultiple} (${item.netGain})`);
-          await expect(card).toContainText(item.summary);
-          await expect(card.locator(`a[href="${item.dexUrl}"]`)).toBeVisible();
+          const row = page.getByTestId(`ledger-pipeline-row-${item.id}`);
+          await expect(row).toBeVisible();
+          await expect(row).toContainText(item.name);
+          await expect(row).toContainText(item.ticker);
+          await expect(row).toContainText(item.chain);
+          await expect(row).toContainText(item.callDate);
+          await expect(row).toContainText(item.tpMilestones);
+          await expect(row).toContainText(item.entryMc);
+          await expect(row).toContainText(item.peakMc);
+          await expect(row).toContainText(item.profitMultiple);
+          await expect(row).toContainText(item.netGain);
+          await expect(row).toContainText(item.summary);
+          await expect(row.locator(`a[href="${item.dexUrl}"]`)).toBeVisible();
         }
 
         await checkAccessibilityAndLayout(page, `Ledger (${vp.name})`);
