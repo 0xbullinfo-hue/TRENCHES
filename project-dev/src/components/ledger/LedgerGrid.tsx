@@ -6,8 +6,13 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { LedgerTableRow, LedgerCardData } from './LedgerCard';
 import { LedgerCardSkeleton } from './LedgerCardSkeleton';
-import { LEDGER_CHAINS } from '@/lib/ledger/format';
-import { ArrowUpRight, FolderOpen, Loader2, RefreshCw } from 'lucide-react';
+import {
+  PUBLIC_LEDGER_CHAINS,
+  formatChainLabel,
+  formatLedgerDate,
+} from '@/lib/ledger/format';
+import { isEligiblePublicLedgerEntry } from '@/lib/ledger/eligibility';
+import { ArrowUpRight, FolderOpen, RefreshCw } from 'lucide-react';
 
 interface LedgerGridProps {
   initialEntries?: LedgerCardData[];
@@ -15,6 +20,10 @@ interface LedgerGridProps {
   initialHasMore?: boolean;
   initialChain?: string;
   initialSort?: 'newest' | 'multi';
+  initialResolvedTotal?: number;
+  initialActiveCallsCount?: number;
+  initialLastUpdated?: string | null;
+  hasInitialData?: boolean;
   isDashboardEmbed?: boolean;
 }
 
@@ -24,6 +33,10 @@ export function LedgerGrid({
   initialHasMore = false,
   initialChain = 'all',
   initialSort = 'newest',
+  initialResolvedTotal,
+  initialActiveCallsCount = 0,
+  initialLastUpdated = null,
+  hasInitialData = false,
   isDashboardEmbed = false,
 }: LedgerGridProps) {
   const searchParams = useSearchParams();
@@ -35,15 +48,23 @@ export function LedgerGrid({
     ((searchParams?.get('sort') as 'newest' | 'multi') || initialSort)
   );
 
-  const [entries, setEntries] = useState<LedgerCardData[]>(initialEntries);
+  const safeInitialEntries = (initialEntries || []).filter((e) =>
+    isEligiblePublicLedgerEntry(e)
+  );
+  const [entries, setEntries] = useState<LedgerCardData[]>(safeInitialEntries);
   const [total, setTotal] = useState(initialTotal);
+  const [resolvedTotal, setResolvedTotal] = useState(
+    initialResolvedTotal ?? initialTotal
+  );
+  const [activeCallsCount, setActiveCallsCount] = useState(initialActiveCallsCount);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(initialLastUpdated);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
-  const hasInitialFetchedRef = useRef(false);
+  const hasInitialFetchedRef = useRef(hasInitialData);
 
   const fetchLedger = useCallback(
     async (chainVal: string, sortVal: string, offset = 0, append = false) => {
@@ -78,13 +99,25 @@ export function LedgerGrid({
         }
         const data = await res.json();
         if (controller.signal.aborted) return;
+        const incoming: LedgerCardData[] = Array.isArray(data.entries)
+          ? data.entries.filter((e: unknown) => isEligiblePublicLedgerEntry(e))
+          : [];
         if (append) {
-          setEntries((prev) => [...prev, ...data.entries]);
+          setEntries((prev) => [...prev, ...incoming]);
         } else {
-          setEntries(data.entries);
+          setEntries(incoming);
         }
-        setTotal(data.total);
-        setHasMore(data.has_more);
+        setTotal(typeof data.total === 'number' ? data.total : incoming.length);
+        setHasMore(Boolean(data.has_more));
+        if (typeof data.resolved_total === 'number') {
+          setResolvedTotal(data.resolved_total);
+        }
+        if (typeof data.active_calls_count === 'number') {
+          setActiveCallsCount(data.active_calls_count);
+        }
+        if (data.last_updated === null || typeof data.last_updated === 'string') {
+          setLastUpdated(data.last_updated);
+        }
       } catch (err: unknown) {
         if (controller.signal.aborted || (err as Error)?.name === 'AbortError') {
           return;
@@ -144,11 +177,15 @@ export function LedgerGrid({
     fetchLedger(currentChain, currentSort, entries.length, true);
   };
 
+  const formattedLastUpdated = lastUpdated ? formatLedgerDate(lastUpdated) : '';
+  const selectedChainLabel =
+    currentChain === 'all' ? 'All Chains' : formatChainLabel(currentChain);
+
   return (
     <div className="space-y-6">
       {/* Filters Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-default">
-        {/* Chain Filter Pills */}
+        {/* Chain Filter Pills (Canonical 4-chain set) */}
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
@@ -162,7 +199,7 @@ export function LedgerGrid({
           >
             All
           </Button>
-          {LEDGER_CHAINS.map((c) => (
+          {PUBLIC_LEDGER_CHAINS.map((c) => (
             <Button
               key={c.value}
               variant="secondary"
@@ -181,17 +218,28 @@ export function LedgerGrid({
 
         {/* Sort Selector (Only on full /ledger page) */}
         {!isDashboardEmbed ? (
-          <div className="flex items-center gap-2">
-            <span className="font-sans text-xs font-bold uppercase tracking-wider text-text-secondary">Sort:</span>
-            <select
-              aria-label="Sort ledger entries"
-              value={currentSort}
-              onChange={(e) => handleFilterSort(e.target.value as 'newest' | 'multi')}
-              className="h-8 px-2.5 rounded-input bg-input border border-default text-text-primary font-sans text-xs font-semibold focus:border-accent tl-focus-ring cursor-pointer"
-            >
-              <option value="newest">Newest ▾</option>
-              <option value="multi">Highest multiple ▾</option>
-            </select>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-mono text-xs text-text-secondary tnum">
+              {resolvedTotal > 0
+                ? `${resolvedTotal} Resolved`
+                : '0 Resolved · Awaiting Publication'}
+              {activeCallsCount > 0 ? ` · ${activeCallsCount} Active (excluded)` : ''}
+              {formattedLastUpdated ? ` · Updated ${formattedLastUpdated}` : ''}
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="font-sans text-xs font-bold uppercase tracking-wider text-text-secondary">
+                Sort:
+              </span>
+              <select
+                aria-label="Sort ledger entries"
+                value={currentSort}
+                onChange={(e) => handleFilterSort(e.target.value as 'newest' | 'multi')}
+                className="h-8 px-2.5 rounded-input bg-input border border-default text-text-primary font-sans text-xs font-semibold focus:border-accent tl-focus-ring cursor-pointer"
+              >
+                <option value="newest">Newest ▾</option>
+                <option value="multi">Highest multiple ▾</option>
+              </select>
+            </div>
           </div>
         ) : (
           <Link
@@ -225,31 +273,62 @@ export function LedgerGrid({
         <LedgerCardSkeleton />
       ) : entries.length === 0 ? (
         /* Empty State */
-        <div className="rounded-card bg-surface border border-default p-12 text-center space-y-3">
+        <div
+          data-testid="ledger-empty-state"
+          className="rounded-card bg-surface border border-default p-8 sm:p-12 text-center space-y-4"
+        >
           <FolderOpen className="w-8 h-8 text-text-secondary mx-auto stroke-[1.5]" />
-          <p className="font-sans text-sm text-text-secondary">
-            {currentChain !== 'all'
-              ? `No ${currentChain.toUpperCase()} ledger entries recorded yet.`
-              : 'The ledger shows every closed call with proof. Closed outcomes will appear here once recorded.'}
-          </p>
-          {currentChain !== 'all' ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => handleFilterChain('all')}
+          <div className="space-y-1.5 max-w-xl mx-auto">
+            <h2 className="font-sans text-base sm:text-lg font-bold text-text-primary">
+              {currentChain !== 'all'
+                ? `No Resolved ${selectedChainLabel} Calls Recorded Yet`
+                : 'Public Performance Ledger Awaiting Publication'}
+            </h2>
+            <p className="font-sans text-sm text-text-secondary leading-relaxed">
+              {currentChain !== 'all'
+                ? resolvedTotal > 0
+                  ? `There are currently no resolved ${selectedChainLabel} calls matching this filter. Other chains have ${resolvedTotal} resolved call${resolvedTotal === 1 ? '' : 's'}.`
+                  : `No published and resolved ${selectedChainLabel} calls exist yet. The public ledger is awaiting its first eligible closed call results.`
+                : 'The public performance ledger only displays resolved, post-close Alpha Calls with recorded entry valuations and contract addresses. Illustrative preview cards on the homepage and unpublished drafts are excluded.'}
+            </p>
+            {activeCallsCount > 0 && currentChain === 'all' && (
+              <p className="font-mono text-xs text-status-warning tnum pt-1">
+                {activeCallsCount} active call{activeCallsCount === 1 ? '' : 's'} currently in progress — excluded from public ledger results until resolved.
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            {currentChain !== 'all' && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                data-testid="ledger-clear-chain-filter"
+                onClick={() => handleFilterChain('all')}
+              >
+                Clear filter · Show all chains
+              </Button>
+            )}
+            <Link
+              href="/#pipeline-section"
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-input border border-default hover:border-strong bg-graphite-850 font-mono text-xs text-text-primary hover:text-mint-400 transition-colors tl-focus-ring"
             >
-              Show all chains
-            </Button>
-          ) : (
+              <span>View Illustrative Pipeline Preview</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
             <Link
               href="/dashboard"
               className="inline-flex items-center gap-1 font-mono text-xs text-mint-400 hover:text-mint-300 underline underline-offset-2 rounded tl-focus-ring"
             >
-              <span>Open Lab Analysis</span>
+              <span>Open Lab Terminal</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
-          )}
+          </div>
+
+          <div className="pt-4 border-t border-default text-2xs font-mono text-text-tertiary">
+            Recorded by the TrenchLabs team · Resolved outcomes appear here once published and closed.
+          </div>
         </div>
       ) : (
         <div className="w-full overflow-x-auto rounded-card border border-default bg-surface">
@@ -271,7 +350,7 @@ export function LedgerGrid({
             </tbody>
           </table>
           <div className="p-3 text-center border-t border-default text-2xs font-mono text-text-secondary">
-            Recorded by the TrenchLabs team · All results display verified multipliers and contract addresses.
+            Recorded by the TrenchLabs team · {total} resolved result{total === 1 ? '' : 's'} shown · Peak or exit valuation is not guaranteed realised P&amp;L.
           </div>
         </div>
       )}

@@ -8,29 +8,20 @@ import {
   formatTicker,
   getDexScreenerUrl,
 } from '@/lib/ledger/format';
+import type { PublicLedgerRecord } from '@/lib/ledger/eligibility';
 
-export interface LedgerCardData {
-  id: string;
-  ticker: string;
-  chain: string;
-  contract_address: string;
-  multiplier: string;
-  entry_price?: string | null;
-  exit_price?: string | null;
-  proof_url?: string | null;
-  verification_status?: 'REPORTED' | 'EVIDENCE_SUPPLIED' | 'ONCHAIN_VERIFIED';
-  notes?: string | null;
-  closed_at: string;
-  posted_at: string;
-  updated_at?: string | null;
-  edited?: boolean;
-}
+export type LedgerCardData = PublicLedgerRecord;
 
 export function LedgerTableRow({ entry }: { entry: LedgerCardData }) {
   const exitMc = formatMarketCap(entry.exit_price);
+  const hasMultiplier =
+    entry.multiplier !== null &&
+    entry.multiplier !== undefined &&
+    String(entry.multiplier).trim() !== '';
   const pnl = calculatePnL(entry.multiplier);
-  const dexUrl = getDexScreenerUrl(entry.chain, entry.contract_address);
+  const dexUrl = entry.proof_url?.trim() || getDexScreenerUrl(entry.chain, entry.contract_address);
   const tickerFormatted = formatTicker(entry.ticker);
+  const isPeakValuation = entry.valuation_kind === 'PEAK';
 
   return (
     <tr
@@ -48,6 +39,9 @@ export function LedgerTableRow({ entry }: { entry: LedgerCardData }) {
               {formatChainLabel(entry.chain)}
             </span>
           )}
+          <span className="font-mono text-[10px] font-semibold text-mint-300 bg-mint-900/40 px-2 py-0.5 rounded-badge border border-mint-700 uppercase tracking-[0.05em]">
+            {entry.resolution_status || 'RESOLVED'}
+          </span>
         </div>
       </td>
 
@@ -59,7 +53,14 @@ export function LedgerTableRow({ entry }: { entry: LedgerCardData }) {
       {/* Column 3 — Exit MCAP */}
       <td className="px-4 py-3.5 text-right font-mono text-xs sm:text-sm font-medium tnum whitespace-nowrap">
         {exitMc !== '—' ? (
-          <span className="text-mint-400 font-bold">{exitMc}</span>
+          <div>
+            <span className="text-mint-400 font-bold">{exitMc}</span>
+            {isPeakValuation && (
+              <span className="block text-[10px] font-normal text-text-secondary">
+                Peak valuation
+              </span>
+            )}
+          </div>
         ) : (
           <span className="text-text-secondary">—</span>
         )}
@@ -67,24 +68,41 @@ export function LedgerTableRow({ entry }: { entry: LedgerCardData }) {
 
       {/* Column 4 — Multiplier */}
       <td className="px-4 py-3.5 text-right font-mono text-xs sm:text-sm tnum whitespace-nowrap">
-        <span className="inline-block px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 font-semibold font-mono">
-          {formatMultiplier(entry.multiplier)}
-        </span>
+        {hasMultiplier ? (
+          <span className="inline-block px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 font-semibold font-mono">
+            {formatMultiplier(entry.multiplier!)}
+          </span>
+        ) : (
+          <span className="text-text-secondary">—</span>
+        )}
       </td>
 
       {/* Column 5 — PnL */}
       <td className="px-4 py-3.5 text-right font-mono text-xs sm:text-sm tnum whitespace-nowrap">
-        {pnl.sign === 'positive' && (
-          <span className="text-mint-400 font-bold">{pnl.formatted}</span>
-        )}
-        {pnl.sign === 'negative' && (
-          <span className="text-status-error font-bold">{pnl.formatted}</span>
-        )}
-        {pnl.sign === 'zero' && (
-          <span className="text-text-secondary font-medium">{pnl.formatted}</span>
-        )}
-        {pnl.sign === 'invalid' && (
-          <span className="text-text-secondary">{pnl.formatted}</span>
+        {isPeakValuation ? (
+          <div>
+            <span className="text-text-primary font-medium">
+              {pnl.sign !== 'invalid' ? `${pnl.formatted} peak` : '—'}
+            </span>
+            <span className="block text-[10px] text-text-secondary">
+              Peak valuation, not realised P&amp;L.
+            </span>
+          </div>
+        ) : (
+          <>
+            {pnl.sign === 'positive' && (
+              <span className="text-mint-400 font-bold">{pnl.formatted}</span>
+            )}
+            {pnl.sign === 'negative' && (
+              <span className="text-status-error font-bold">{pnl.formatted}</span>
+            )}
+            {pnl.sign === 'zero' && (
+              <span className="text-text-secondary font-medium">{pnl.formatted}</span>
+            )}
+            {pnl.sign === 'invalid' && (
+              <span className="text-text-secondary">{pnl.formatted}</span>
+            )}
+          </>
         )}
       </td>
 

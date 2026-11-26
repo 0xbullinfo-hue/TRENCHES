@@ -7,8 +7,13 @@ import { AlphaIntelligencePreview } from '@/components/landing/AlphaIntelligence
 import { TierSection } from '@/components/landing/TierSection';
 import { PerformanceTrustSection } from '@/components/landing/PerformanceTrustSection';
 import { CommunitySection } from '@/components/landing/CommunitySection';
+import { getHomepagePipelineEntries } from '@/server/ledger';
 
-export default function LandingPage() {
+export const revalidate = 60;
+
+export default async function LandingPage() {
+  const resolvedEntries = await getHomepagePipelineEntries(4);
+
   return (
     <div className="flex flex-col bg-canvas text-text-primary">
       {/* 1. Hero Section & Trust Metrics */}
@@ -17,8 +22,8 @@ export default function LandingPage() {
       {/* 2. How The Lab Works (4-Stage Process) */}
       <HowItWorksSection />
 
-      {/* 3. Incubator Pipeline (Historical Past Incubations & Multiples) */}
-      <PipelineGrid />
+      {/* 3. Incubator Pipeline (Authoritative Resolved Calls or Illustrative Preview) */}
+      <PipelineGrid resolvedEntries={resolvedEntries} />
 
       {/* 4. Alpha Intelligence Preview (Anatomy of a Trade Call) */}
       <AlphaIntelligencePreview />

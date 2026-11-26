@@ -13,6 +13,10 @@ import type {
   AlphaSubmissionRecord,
 } from '@/lib/alpha-submissions';
 import {
+  isEligiblePublicLedgerEntry,
+  normalizeLedgerChain,
+} from '@/lib/ledger/eligibility';
+import {
   normalizeNotificationPreferences,
   type GroupStatus,
   type NotificationPreferences,
@@ -2748,11 +2752,11 @@ export async function getLedgerEntries(options?: {
   offset?: number;
 }): Promise<{ entries: LedgerEntryWithEdited[]; total: number; has_more: boolean }> {
   const db = await loadDb(); // Read-only snapshot; never block writes on DB_LOCK_KEY
-  let list = [...(db.ledger_entries || [])];
+  let list = [...(db.ledger_entries || [])].filter((e) => isEligiblePublicLedgerEntry(e));
 
   if (options?.chain && options.chain.toLowerCase() !== 'all') {
-    const c = options.chain.toLowerCase();
-    list = list.filter((e) => e.chain.toLowerCase() === c);
+    const c = normalizeLedgerChain(options.chain);
+    list = list.filter((e) => normalizeLedgerChain(e.chain) === c);
   }
 
   if (options?.sort === 'multi') {
