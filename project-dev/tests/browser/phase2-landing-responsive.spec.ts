@@ -42,12 +42,12 @@ async function checkAccessibilityAndLayout(page: Page, label: string) {
   expect(severe, `${label}: zero severe axe violations`).toEqual([]);
 }
 
-test.describe('Phase 2 — Preserved Landing Page & Mirrored Public Ledger Pipeline Cards', () => {
+test.describe('Phase 2 — Preserved Landing Page & Clean Public Ledger', () => {
   for (const vp of [
     { name: 'desktop-1440', width: 1440, height: 900, saveTag: 'desktop' },
     { name: 'mobile-375', width: 375, height: 812, saveTag: 'mobile' },
   ] as const) {
-    test(`${vp.name} (${vp.width}x${vp.height}): Restored homepage and mirrored /ledger pipeline cards pass consistency, responsiveness & a11y`, async ({
+    test(`${vp.name} (${vp.width}x${vp.height}): Restored homepage and clean /ledger pass consistency, responsiveness & a11y`, async ({
       browser,
     }) => {
       const ctx = await browser.newContext({
@@ -108,32 +108,16 @@ test.describe('Phase 2 — Preserved Landing Page & Mirrored Public Ledger Pipel
           fullPage: true,
         });
 
-        // 2. Public Ledger verification (same 4 cards mirrored)
+        // 2. Public Ledger verification (clean header + LedgerGrid only, zero removed panels or cards)
         await page.goto(`${BASE_URL}/ledger`, { waitUntil: 'networkidle' });
         await expect(
           page.getByRole('heading', { name: /Official Performance Ledger/i })
         ).toBeVisible({ timeout: 15000 });
         await expect(page.getByTestId('ledger-empty-state')).toBeVisible();
-
-        const ledgerPreview = page.getByTestId('ledger-illustrative-pipeline');
-        await expect(ledgerPreview).toBeVisible();
-        await expect(ledgerPreview).toContainText('PROVEN TRACK RECORD');
-        await expect(ledgerPreview).toContainText('INCUBATOR PIPELINE');
-
-        for (const item of ILLUSTRATIVE_PIPELINE_EXAMPLES) {
-          const card = page.getByTestId(`ledger-illustrative-card-${item.id}`);
-          await expect(card).toBeVisible();
-          await expect(card).toContainText(item.name);
-          await expect(card).toContainText(item.ticker);
-          await expect(card).toContainText(item.chain);
-          await expect(card).toContainText(item.callDate);
-          await expect(card).toContainText(item.tpMilestones);
-          await expect(card).toContainText(item.entryMc);
-          await expect(card).toContainText(item.peakMc);
-          await expect(card).toContainText(`${item.profitMultiple} (${item.netGain})`);
-          await expect(card).toContainText(item.summary);
-          await expect(card.locator(`a[href="${item.dexUrl}"]`)).toBeVisible();
-        }
+        await expect(page.getByTestId('ledger-status-classification')).toHaveCount(0);
+        await expect(page.getByTestId('ledger-methodology-explainer')).toHaveCount(0);
+        await expect(page.getByTestId('ledger-illustrative-pipeline')).toHaveCount(0);
+        await expect(page.locator('main')).not.toContainText('BONK');
 
         await checkAccessibilityAndLayout(page, `Ledger (${vp.name})`);
         await page.screenshot({

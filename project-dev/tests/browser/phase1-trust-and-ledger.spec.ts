@@ -58,10 +58,8 @@ test.describe('Phase 1 — Homepage Proof & Public Ledger Consistency', () => {
         await expect(page.getByRole('heading', { name: /Official Performance Ledger/i })).toBeVisible({
           timeout: 15000,
         });
-        await expect(page.getByTestId('ledger-status-classification')).toBeVisible();
-        await expect(page.getByTestId('ledger-status-classification')).toContainText('RESOLVED');
-        await expect(page.getByTestId('ledger-status-classification')).toContainText('ACTIVE');
-        await expect(page.getByTestId('ledger-status-classification')).toContainText('ILLUSTRATIVE');
+        await expect(page.getByTestId('ledger-empty-state')).toBeVisible();
+        await expect(page.getByTestId('ledger-status-classification')).toHaveCount(0);
 
         await checkAccessibilityAndOverflow(page, `Phase 1 Ledger (${vp.name})`);
         await page.screenshot({

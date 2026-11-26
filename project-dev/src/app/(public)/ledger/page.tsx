@@ -1,15 +1,10 @@
 import React, { Suspense } from 'react';
-import Link from 'next/link';
 import { getPublicLedgerData } from '@/server/ledger';
 import { formatLedgerDate } from '@/lib/ledger/format';
-import { ILLUSTRATIVE_PIPELINE_EXAMPLES } from '@/lib/ledger/illustrative-preview';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { LedgerGrid } from '@/components/ledger/LedgerGrid';
 import { LedgerCardSkeleton } from '@/components/ledger/LedgerCardSkeleton';
-import { LedgerMethodologyExplainer } from '@/components/ledger/LedgerMethodologyExplainer';
-import { PipelinePreviewCards } from '@/components/ledger/PipelinePreviewCards';
-import { TrustStrip } from '@/components/trust/TrustStrip';
-import { AlertCircle, ArrowUpRight, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
 export const revalidate = 60;
 
@@ -26,7 +21,6 @@ export default async function PublicLedgerPage(props: {
     has_more,
     resolvedTotal,
     activeCallsCount,
-    stats,
     lastUpdated,
   } = await getPublicLedgerData({
     chain,
@@ -34,14 +28,6 @@ export default async function PublicLedgerPage(props: {
     limit: 12,
     offset: 0,
   });
-
-  const trustMetrics =
-    stats.resolvedCalls > 0 && stats.winRate !== null
-      ? {
-          signalCount: stats.resolvedCalls,
-          winRate: Math.round(stats.winRate),
-        }
-      : null;
 
   const formattedLastUpdated = lastUpdated ? formatLedgerDate(lastUpdated) : '';
 
@@ -82,58 +68,6 @@ export default async function PublicLedgerPage(props: {
           </p>
         </div>
 
-        {/* Status Classification Strip: RESOLVED vs ACTIVE vs ILLUSTRATIVE */}
-        <div
-          data-testid="ledger-status-classification"
-          className="grid grid-cols-1 md:grid-cols-3 gap-3"
-        >
-          <div className="p-4 rounded-card bg-surface border border-default space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
-                RESOLVED
-              </span>
-              <span className="font-mono text-xs font-bold text-text-primary tnum">
-                {resolvedTotal}
-              </span>
-            </div>
-            <p className="font-sans text-xs text-text-secondary">
-              Closed published calls with recorded outcome and contract address; included in win-rate stats.
-            </p>
-          </div>
-
-          <div className="p-4 rounded-card bg-surface border border-default space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="px-2 py-0.5 rounded-badge bg-status-warning/10 border border-status-warning/40 text-status-warning font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
-                ACTIVE
-              </span>
-              <span className="font-mono text-xs font-bold text-text-primary tnum">
-                {activeCallsCount}
-              </span>
-            </div>
-            <p className="font-sans text-xs text-text-secondary">
-              Live published calls in progress; gated to verified members and excluded until resolved.
-            </p>
-          </div>
-
-          <div className="p-4 rounded-card bg-surface border border-default space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-secondary font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
-                ILLUSTRATIVE
-              </span>
-              <span className="font-mono text-xs font-bold text-text-secondary tnum">
-                {ILLUSTRATIVE_PIPELINE_EXAMPLES.length} pipeline cards
-              </span>
-            </div>
-            <p className="font-sans text-xs text-text-secondary">
-              Homepage Incubator Pipeline cards ($LITY, $BC400, $WATER, $AZUKI); excluded from resolved ledger counts.
-            </p>
-          </div>
-        </div>
-
-        {/* Trust summary + Dismissible Methodology Explainer (Instruction 35) */}
-        <TrustStrip metrics={trustMetrics} />
-        <LedgerMethodologyExplainer />
-
         {/* Ledger Table wrapped in Suspense for useSearchParams */}
         <ErrorBoundary panelName="Performance Ledger">
           <Suspense fallback={<LedgerCardSkeleton />}>
@@ -151,44 +85,6 @@ export default async function PublicLedgerPage(props: {
             />
           </Suspense>
         </ErrorBoundary>
-
-        {/* Mirrored Homepage Incubator Pipeline Cards (never counted in resolved ledger stats) */}
-        <section
-          id="ledger-pipeline-preview"
-          data-testid="ledger-illustrative-pipeline"
-          className="pt-8 border-t border-default space-y-6"
-        >
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div>
-              <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
-                PROVEN TRACK RECORD
-              </span>
-              <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
-                INCUBATOR PIPELINE
-              </h2>
-              <p className="font-sans text-sm text-text-secondary mt-1.5 max-w-2xl">
-                Recorded research calls verified early for community members — comparing initial entry market cap to peak recorded multiples.
-              </p>
-            </div>
-
-            <Link
-              href="/#pipeline-section"
-              className="self-start md:self-auto h-10 px-4 rounded-input bg-transparent hover:bg-mint-900/40 border border-default hover:border-strong text-text-primary hover:text-mint-400 font-mono text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors shrink-0 tl-focus-ring"
-            >
-              <span>View on Homepage</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <PipelinePreviewCards testIdPrefix="ledger-illustrative-card" />
-
-          <div className="rounded-card bg-surface border border-default p-5 flex items-start gap-3">
-            <AlertCircle className="w-4 h-4 text-text-secondary shrink-0 mt-0.5" />
-            <p className="font-sans text-xs text-text-secondary leading-relaxed">
-              <strong className="text-text-primary">PERFORMANCE DISCLOSURE:</strong> Peak market-cap multiples reflect the highest recorded valuation following the original research call timestamp. Peak multiple performance does not guarantee realized profit; actual investor returns depend on individual trade timing, execution, slippage, liquidity, and risk management. These mirrored pipeline cards remain excluded from authoritative resolved call totals and win-rate calculations above.
-            </p>
-          </div>
-        </section>
       </div>
     </div>
   );
