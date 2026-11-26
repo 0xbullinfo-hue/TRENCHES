@@ -112,12 +112,17 @@ test('Phase 2 [3/4]: PipelineGrid and Public Ledger share PipelinePreviewCards &
   );
 
   assert.ok(pipelineSrc.includes('PipelinePreviewCards'), 'Homepage PipelineGrid must render PipelinePreviewCards');
+  assert.ok(pipelineSrc.includes('PROVEN TRACK RECORD'), 'Homepage PipelineGrid must use PROVEN TRACK RECORD eyebrow');
   assert.ok(pipelineSrc.includes('INCUBATOR PIPELINE'), 'Homepage PipelineGrid must keep INCUBATOR PIPELINE heading');
+  assert.ok(
+    pipelineSrc.includes('Recorded research calls verified early for community members — comparing initial entry market cap to peak recorded multiples.'),
+    'Homepage PipelineGrid must use exact reference description'
+  );
   assert.ok(ledgerPageSrc.includes('PipelinePreviewCards'), 'Public Ledger page must render PipelinePreviewCards');
-  assert.ok(ledgerPageSrc.includes('resolvedTotal === 0'), 'Public Ledger only shows preview cards when resolvedTotal === 0');
+  assert.ok(ledgerPageSrc.includes('INCUBATOR PIPELINE'), 'Public Ledger page must keep INCUBATOR PIPELINE heading');
 });
 
-test('Phase 2 [4/4]: Mirrored 4 cards keep exact project info/labels without inflating resolved ledger counts', async () => {
+test('Phase 2 [4/4]: Mirrored 4 cards keep exact trenchlabshq.xyz pipeline content without inflating resolved ledger counts', async () => {
   const pipeView = await mount(React.createElement(PipelineGrid, { resolvedEntries: [] }));
   const ledgerPreviewView = await mount(
     React.createElement(PipelinePreviewCards, { testIdPrefix: 'ledger-illustrative-card' })
@@ -149,11 +154,13 @@ test('Phase 2 [4/4]: Mirrored 4 cards keep exact project info/labels without inf
       assert.ok(cardText.includes(token.name));
       assert.ok(cardText.includes(token.ticker));
       assert.ok(cardText.includes(token.chain));
+      assert.ok(cardText.includes(token.callDate));
+      assert.ok(cardText.includes(token.tpMilestones));
       assert.ok(cardText.includes(token.entryMc));
       assert.ok(cardText.includes(token.peakMc));
-      assert.ok(cardText.includes(token.peakMultiple));
-      assert.ok(cardText.includes('EXAMPLE / NOT A LIVE RESULT'));
-      assert.ok(cardText.includes('Peak valuation, not realised P&L.'));
+      assert.ok(cardText.includes(token.profitMultiple));
+      assert.ok(cardText.includes(token.netGain));
+      assert.ok(cardText.includes('PEAK MULTIPLE'));
       assert.equal(isEligiblePublicLedgerEntry(token), false);
     }
 

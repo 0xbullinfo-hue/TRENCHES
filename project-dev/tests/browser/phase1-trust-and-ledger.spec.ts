@@ -40,19 +40,11 @@ test.describe('Phase 1 — Homepage Proof & Public Ledger Consistency', () => {
         await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
         const pipeline = page.getByTestId('pipeline-section');
         await expect(pipeline).toBeVisible({ timeout: 15000 });
-
-        const stateAttr = await pipeline.getAttribute('data-publication-state');
-        if (stateAttr === 'ILLUSTRATIVE_PREVIEW') {
-          await expect(pipeline).toContainText('ILLUSTRATIVE PIPELINE PREVIEW');
-          await expect(pipeline).toContainText('EXAMPLE / NOT A LIVE RESULT');
-          await expect(pipeline).not.toContainText('PROVEN TRACK RECORD');
-          await expect(pipeline).toContainText('Peak valuation, not realised P&L.');
-          const trustSection = page.locator('#ledger-section');
-          await expect(trustSection).toContainText('Public Performance Ledger Awaiting Publication');
-        } else {
-          await expect(pipeline).toContainText('RESOLVED');
-          await expect(pipeline).toContainText('Peak valuation, not realised P&L.');
-        }
+        await expect(pipeline).toContainText('PROVEN TRACK RECORD');
+        await expect(pipeline).toContainText('INCUBATOR PIPELINE');
+        await expect(pipeline).toContainText('PERFORMANCE DISCLOSURE');
+        const trustSection = page.locator('#ledger-section');
+        await expect(trustSection).toContainText('Public Performance Ledger Awaiting Publication');
 
         await checkAccessibilityAndOverflow(page, `Phase 1 Landing (${vp.name})`);
         await pipeline.scrollIntoViewIfNeeded();

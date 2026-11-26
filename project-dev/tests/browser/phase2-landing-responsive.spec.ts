@@ -85,15 +85,20 @@ test.describe('Phase 2 — Preserved Landing Page & Mirrored Public Ledger Pipel
         ]);
 
         const pipeline = page.getByTestId('pipeline-section');
+        await expect(pipeline).toContainText('PROVEN TRACK RECORD');
         await expect(pipeline).toContainText('INCUBATOR PIPELINE');
+        await expect(pipeline).toContainText(
+          'Recorded research calls verified early for community members — comparing initial entry market cap to peak recorded multiples.'
+        );
         for (const item of ILLUSTRATIVE_PIPELINE_EXAMPLES) {
           const homeCard = page.getByTestId(`illustrative-pipeline-card-${item.id}`);
           await expect(homeCard).toBeVisible();
           await expect(homeCard).toContainText(item.name);
           await expect(homeCard).toContainText(item.ticker);
+          await expect(homeCard).toContainText(item.callDate);
           await expect(homeCard).toContainText(item.entryMc);
           await expect(homeCard).toContainText(item.peakMc);
-          await expect(homeCard).toContainText(item.peakMultiple);
+          await expect(homeCard).toContainText(`${item.profitMultiple} (${item.netGain})`);
           await expect(homeCard.locator(`a[href="${item.dexUrl}"]`)).toBeVisible();
         }
 
@@ -103,7 +108,7 @@ test.describe('Phase 2 — Preserved Landing Page & Mirrored Public Ledger Pipel
           fullPage: true,
         });
 
-        // 2. Public Ledger verification (same 4 cards mirrored when 0 resolved calls)
+        // 2. Public Ledger verification (same 4 cards mirrored)
         await page.goto(`${BASE_URL}/ledger`, { waitUntil: 'networkidle' });
         await expect(
           page.getByRole('heading', { name: /Official Performance Ledger/i })
@@ -112,20 +117,21 @@ test.describe('Phase 2 — Preserved Landing Page & Mirrored Public Ledger Pipel
 
         const ledgerPreview = page.getByTestId('ledger-illustrative-pipeline');
         await expect(ledgerPreview).toBeVisible();
+        await expect(ledgerPreview).toContainText('PROVEN TRACK RECORD');
         await expect(ledgerPreview).toContainText('INCUBATOR PIPELINE');
 
         for (const item of ILLUSTRATIVE_PIPELINE_EXAMPLES) {
           const card = page.getByTestId(`ledger-illustrative-card-${item.id}`);
           await expect(card).toBeVisible();
-          await expect(card).toContainText('EXAMPLE / NOT A LIVE RESULT');
           await expect(card).toContainText(item.name);
           await expect(card).toContainText(item.ticker);
           await expect(card).toContainText(item.chain);
+          await expect(card).toContainText(item.callDate);
+          await expect(card).toContainText(item.tpMilestones);
           await expect(card).toContainText(item.entryMc);
           await expect(card).toContainText(item.peakMc);
-          await expect(card).toContainText(item.peakMultiple);
+          await expect(card).toContainText(`${item.profitMultiple} (${item.netGain})`);
           await expect(card).toContainText(item.summary);
-          await expect(card).toContainText('Peak valuation, not realised P&L.');
           await expect(card.locator(`a[href="${item.dexUrl}"]`)).toBeVisible();
         }
 

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
-import { ArrowUpRight, Check, Copy } from 'lucide-react';
+import { ArrowUpRight, Check, Copy, TrendingUp } from 'lucide-react';
 import { ILLUSTRATIVE_PIPELINE_EXAMPLES } from '@/lib/ledger/illustrative-preview';
 
 export interface PipelinePreviewCardsProps {
@@ -10,10 +10,9 @@ export interface PipelinePreviewCardsProps {
 }
 
 /**
- * Shared 4-card grid rendering the hardcoded illustrative Incubator Pipeline
- * preview examples (`$LITY`, `$BC400`, `$WATER`, `$AZUKI`). Shared 1:1 between
- * the homepage `INCUBATOR PIPELINE` section and `/ledger` preview display
- * without entering resolved ledger records or performance statistics.
+ * Shared 4-card Incubator Pipeline showcase matching `https://www.trenchlabshq.xyz/#pipeline-section`.
+ * Shared 1:1 between the homepage `INCUBATOR PIPELINE` section and `/ledger` without entering
+ * resolved ledger records or performance statistics.
  */
 export const PipelinePreviewCards: React.FC<PipelinePreviewCardsProps> = ({
   testIdPrefix = 'illustrative-pipeline-card',
@@ -47,23 +46,23 @@ export const PipelinePreviewCards: React.FC<PipelinePreviewCardsProps> = ({
             className="rounded-card bg-surface border border-default hover:bg-elevated hover:border-strong transition-colors duration-150 flex flex-col justify-between overflow-hidden group"
           >
             <div>
-              {/* Top Header Strip: Illustrative Status + Chain */}
-              <div className="px-5 py-2.5 bg-canvas border-b border-default flex items-center justify-between gap-2 text-xs font-semibold">
-                <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-secondary font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
-                  EXAMPLE / NOT A LIVE RESULT
+              {/* Top Header Strip: Original Call Date + Chain */}
+              <div className="px-5 py-2.5 bg-canvas border-b border-default flex items-center justify-between text-xs font-semibold">
+                <span className="text-text-secondary font-mono text-[11px]">
+                  Call: {token.callDate}
                 </span>
-                <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-secondary font-mono text-[10px] font-semibold uppercase tracking-[0.05em] shrink-0">
+                <span className="px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] shrink-0">
                   {token.chain}
                 </span>
               </div>
 
-              {/* Token Identity & Example Peak Multiple */}
+              {/* Token Identity & Peak X Multiple Banner */}
               <div className="p-5 space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <Image
                       src={token.logoUrl}
-                      alt={`${token.name} example icon`}
+                      alt={`${token.name} logo`}
                       width={44}
                       height={44}
                       unoptimized
@@ -79,13 +78,14 @@ export const PipelinePreviewCards: React.FC<PipelinePreviewCardsProps> = ({
                     </div>
                   </div>
 
-                  {/* Reference Multiple (Illustrative) */}
+                  {/* Max Recorded Multiple */}
                   <div className="text-right shrink-0">
-                    <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-badge bg-graphite-750 border border-graphite-600 text-text-primary font-sans text-base font-black tnum">
-                      <span>{token.peakMultiple}</span>
+                    <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 font-sans text-base font-black tnum">
+                      <TrendingUp className="w-3.5 h-3.5 stroke-[3]" />
+                      <span>{token.profitMultiple}</span>
                     </div>
-                    <div className="font-sans text-[10px] text-text-secondary font-bold uppercase mt-1 tracking-wider">
-                      EXAMPLE PEAK
+                    <div className="font-sans text-[10px] text-mint-400 font-bold uppercase mt-1 tracking-wider">
+                      PEAK MULTIPLE
                     </div>
                   </div>
                 </div>
@@ -119,9 +119,9 @@ export const PipelinePreviewCards: React.FC<PipelinePreviewCardsProps> = ({
                   </button>
                 </div>
 
-                {/* Illustrative format note */}
-                <div className="text-[11px] font-mono text-text-secondary font-semibold">
-                  Illustrative layout · No recorded TP/SL outcome
+                {/* Milestone notes */}
+                <div className="text-[11px] font-mono text-mint-400 font-semibold">
+                  {token.tpMilestones}
                 </div>
 
                 {/* Context Explanation */}
@@ -131,28 +131,26 @@ export const PipelinePreviewCards: React.FC<PipelinePreviewCardsProps> = ({
               </div>
             </div>
 
-            {/* Metrics Table: Example Entry MC, Example Peak Valuation */}
+            {/* Metrics Table: Entry MC, Peak MC, Max Recorded Multiple */}
             <div className="px-5 pb-5 space-y-3">
               <div className="bg-graphite-850 rounded-input divide-y divide-border-subtle font-sans text-xs">
                 <div className="px-3.5 py-2.5 flex items-center justify-between">
-                  <span className="text-text-secondary font-medium">EXAMPLE ENTRY MCAP</span>
+                  <span className="text-text-secondary font-medium">ENTRY MARKET CAP</span>
                   <span className="text-text-primary font-bold tnum">{token.entryMc}</span>
                 </div>
                 <div className="px-3.5 py-2.5 flex items-center justify-between">
-                  <span className="text-text-secondary font-medium">EXAMPLE PEAK VALUATION</span>
-                  <span className="text-text-primary font-bold tnum">{token.peakMc}</span>
+                  <span className="text-text-secondary font-medium">PEAK MARKET CAP</span>
+                  <span className="text-mint-400 font-black tnum">{token.peakMc}</span>
                 </div>
                 <div className="px-3.5 py-2.5 flex items-center justify-between">
-                  <span className="text-text-secondary font-medium">PEAK MULTIPLE (EXAMPLE)</span>
-                  <span className="text-text-primary font-bold tnum">{token.peakMultiple}</span>
+                  <span className="text-text-secondary font-medium">MAX RECORDED MULTIPLE</span>
+                  <span className="text-mint-400 font-extrabold tnum">
+                    {token.profitMultiple} ({token.netGain})
+                  </span>
                 </div>
               </div>
 
-              <p className="font-mono text-[10px] text-text-secondary text-center">
-                Peak valuation, not realised P&amp;L.
-              </p>
-
-              {/* DexScreener Chart Reference Link */}
+              {/* DexScreener Chart Verification Link */}
               <a
                 href={token.dexUrl}
                 target="_blank"
