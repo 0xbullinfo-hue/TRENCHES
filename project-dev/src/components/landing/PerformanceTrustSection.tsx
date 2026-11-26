@@ -8,15 +8,7 @@ import { formatLedgerDate } from '@/lib/ledger/format';
 import { ArrowUpRight, CheckCircle2, ShieldCheck, AlertCircle, RefreshCw } from 'lucide-react';
 import type { PerformanceCalculationResult } from '@/lib/ledger/performance-stats';
 
-export interface PerformanceTrustSectionProps {
-  showIntegrityPledge?: boolean;
-  compactBottom?: boolean;
-}
-
-export const PerformanceTrustSection: React.FC<PerformanceTrustSectionProps> = ({
-  showIntegrityPledge = true,
-  compactBottom = false,
-}) => {
+export const PerformanceTrustSection: React.FC = () => {
   const [stats, setStats] = useState<PerformanceCalculationResult | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,26 +64,19 @@ export const PerformanceTrustSection: React.FC<PerformanceTrustSectionProps> = (
   const formattedLastUpdated = lastUpdated ? formatLedgerDate(lastUpdated) : '';
 
   return (
-    <section
-      id="ledger-section"
-      className={`${
-        compactBottom ? 'pt-12 pb-6 sm:pt-14 sm:pb-6' : 'border-b border-default py-12 sm:py-16'
-      } bg-canvas scroll-mt-20 sm:scroll-mt-24`}
-    >
+    <section id="ledger-section" className="border-b border-default bg-canvas py-16">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-default">
           <div>
             <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
-              PUBLIC LEDGER
+              TRANSPARENCY &amp; ACCOUNTABILITY
             </span>
             <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
               PERFORMANCE &amp; TRUST
             </h2>
             <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
-              Authoritative public ledger records matching the homepage state — documenting wins
-              and losses when verified closed evidence exists, without retroactive edits or mock
-              backfills.
+              Every closed trade call and milestone is preserved on the public ledger. We document both wins and losses without retroactive modification.
             </p>
           </div>
 
@@ -238,17 +223,15 @@ export const PerformanceTrustSection: React.FC<PerformanceTrustSectionProps> = (
         )}
 
         {/* Institutional Trust & Non-Guarantee Statement */}
-        {showIntegrityPledge && (
-          <div className="rounded-card bg-surface border border-default p-6 space-y-3">
-            <div className="flex items-center gap-2 text-mint-400 font-mono text-xs font-extrabold uppercase">
-              <ShieldCheck className="w-4 h-4" />
-              <span>INSTITUTIONAL INTEGRITY PLEDGE</span>
-            </div>
-            <p className="font-sans text-xs sm:text-sm text-text-secondary leading-relaxed">
-              TrenchLabs is committed to zero fabrication. Illustrative preview examples and pending or open calls are never counted as completed wins or losses. Historical performance reflects past outcomes under specific market regimes and does not guarantee future results. Cryptocurrency trading carries substantial risk of loss; never trade capital you cannot afford to lose completely.
-            </p>
+        <div className="rounded-card bg-surface border border-default p-6 space-y-3">
+          <div className="flex items-center gap-2 text-mint-400 font-mono text-xs font-extrabold uppercase">
+            <ShieldCheck className="w-4 h-4" />
+            <span>INSTITUTIONAL INTEGRITY PLEDGE</span>
           </div>
-        )}
+          <p className="font-sans text-xs sm:text-sm text-text-secondary leading-relaxed">
+            TrenchLabs is committed to zero fabrication. Illustrative preview examples and pending or open calls are never counted as completed wins or losses. Historical performance reflects past outcomes under specific market regimes and does not guarantee future results. Cryptocurrency trading carries substantial risk of loss; never trade capital you cannot afford to lose completely.
+          </p>
+        </div>
       </div>
     </section>
   );

@@ -307,14 +307,18 @@ export const PublicHeader: React.FC = () => {
               <span>CONNECT</span>
             </Button>
           ) : (
-            <span
-              role="status"
-              title="Wallet connection opens at public launch"
-              className="hidden xl:inline-flex items-center gap-1.5 h-9 px-3 rounded-input bg-surface border border-default text-text-secondary font-mono text-[11px] font-semibold uppercase tracking-wide shrink-0"
+            <Button
+              variant="secondary"
+              size="md"
+              disabled
+              aria-disabled="true"
+              title="Wallet connection coming soon"
+              className="h-10 px-2.5 sm:px-4 bg-surface border border-default text-text-disabled font-sans text-xs sm:text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 sm:gap-2 cursor-not-allowed select-none shrink-0"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-status-warning shrink-0" />
-              <span>WALLET ACCESS: PRE-LAUNCH</span>
-            </span>
+              <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] text-text-disabled shrink-0" />
+              <span className="hidden md:inline">CONNECT WALLET · LIVE SOON</span>
+              <span className="md:hidden">LIVE SOON</span>
+            </Button>
           )}
 
           {connected && (
@@ -395,11 +399,6 @@ export const PublicHeader: React.FC = () => {
           >
             PERFORMANCE
           </Link>
-          {!connected && !enableWalletConnect && (
-            <div className="px-4 py-2 rounded-input bg-graphite-850 border border-default font-mono text-[11px] text-text-secondary">
-              Wallet verification &amp; stake-gated access open at public launch.
-            </div>
-          )}
           <div className="pt-2">
             <a
               href={communityUrl}

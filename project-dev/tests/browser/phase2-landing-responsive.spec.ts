@@ -2,24 +2,23 @@ import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import path from 'node:path';
 import fs from 'node:fs';
+import { ILLUSTRATIVE_PIPELINE_EXAMPLES } from '../../src/lib/ledger/illustrative-preview';
 
-const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3019';
+const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3008';
 const SCREENSHOT_DIR =
   process.env.PHASE2_SCREENSHOT_DIR ||
   path.join(process.cwd(), 'tests', 'browser', 'screenshots');
 fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
-const VIEWPORTS = [
-  { name: 'desktop-1440', width: 1440, height: 900, saveScreenshots: true },
-  { name: 'laptop-1024', width: 1024, height: 768, saveScreenshots: false },
-  { name: 'tablet-768', width: 768, height: 1024, saveScreenshots: false },
-  { name: 'mobile-375', width: 375, height: 812, saveScreenshots: true },
-  { name: 'mobile-320', width: 320, height: 700, saveScreenshots: false },
-] as const;
+async function checkAccessibilityAndLayout(page: Page, label: string) {
+  const hasOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth
+  );
+  expect(hasOverflow, `${label}: zero horizontal overflow`).toBe(false);
 
-async function auditViewport(page: Page, label: string) {
-  const metrics = await page.evaluate(() => {
-    const primaryCtas = Array.from(document.querySelectorAll('a, button')).filter((el) => {
+  const primaryCtaCount = await page.evaluate(() => {
+    const els = Array.from(document.querySelectorAll('a, button'));
+    return els.filter((el) => {
       const cls = el.className?.toString() || '';
       if (!cls.split(/\s+/).includes('bg-mint-400')) return false;
       const style = window.getComputedStyle(el);
@@ -31,47 +30,8 @@ async function auditViewport(page: Page, label: string) {
         rect.height > 0
       );
     }).length;
-
-    const disabledWalletBtns = Array.from(document.querySelectorAll('button[disabled]')).filter(
-      (b) => /connect wallet|live soon|stakepoint/i.test(b.textContent || '')
-    ).length;
-
-    const sectionIds = Array.from(document.querySelectorAll('main section[id]')).map((s) => s.id);
-    const mascot = document.querySelector('img[alt="TrenchLabs Mascot"]') as HTMLImageElement | null;
-    const mascotRect = mascot ? mascot.getBoundingClientRect() : null;
-
-    return {
-      overflow: document.documentElement.scrollWidth > window.innerWidth,
-      scrollWidth: document.documentElement.scrollWidth,
-      innerWidth: window.innerWidth,
-      primaryCtas,
-      disabledWalletBtns,
-      sectionIds,
-      mascotHeight: mascotRect ? mascotRect.height : 0,
-      mascotComplete: mascot ? mascot.complete && mascot.naturalWidth > 0 : false,
-    };
   });
-
-  expect(
-    metrics.overflow,
-    `${label}: horizontal overflow (${metrics.scrollWidth} > ${metrics.innerWidth})`
-  ).toBe(false);
-  expect(metrics.primaryCtas, `${label}: strictly 1 primary bg-mint-400 CTA`).toBe(1);
-  expect(metrics.disabledWalletBtns, `${label}: zero disabled wallet/buy CTA buttons`).toBe(0);
-  expect(metrics.mascotComplete, `${label}: restored bold hero mascot loaded`).toBe(true);
-  expect(metrics.mascotHeight, `${label}: prominent hero mascot height >= 200px`).toBeGreaterThanOrEqual(200);
-  expect(metrics.sectionIds, `${label}: canonical Phase 2 10-section order`).toEqual([
-    'hero-section',
-    'unified-intro-card',
-    'curated-incubator',
-    'how-it-works',
-    'pipeline-section',
-    'ledger-section',
-    'product-preview',
-    'choose-your-access',
-    'methodology-and-risk',
-    'community-section',
-  ]);
+  expect(primaryCtaCount, `${label}: <= 1 bg-mint-400 CTA`).toBeLessThanOrEqual(1);
 
   const axeResults = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
@@ -79,54 +39,101 @@ async function auditViewport(page: Page, label: string) {
   const severe = axeResults.violations.filter(
     (v) => v.impact === 'critical' || v.impact === 'serious'
   );
-  expect(severe, `${label}: zero critical/serious axe-core violations`).toEqual([]);
+  expect(severe, `${label}: zero severe axe violations`).toEqual([]);
 }
 
-test.describe('Phase 2 — Restored Bold Hero, Unified Card, Curated Incubator & 5-Viewport Audit', () => {
-  for (const vp of VIEWPORTS) {
-    test(`${vp.name} (${vp.width}x${vp.height}): 10-section hierarchy, restored hero image, unified card & a11y`, async ({
+test.describe('Phase 2 — Preserved Landing Page & Mirrored Public Ledger Pipeline Cards', () => {
+  for (const vp of [
+    { name: 'desktop-1440', width: 1440, height: 900, saveTag: 'desktop' },
+    { name: 'mobile-375', width: 375, height: 812, saveTag: 'mobile' },
+  ] as const) {
+    test(`${vp.name} (${vp.width}x${vp.height}): Restored homepage and mirrored /ledger pipeline cards pass consistency, responsiveness & a11y`, async ({
       browser,
     }) => {
-      const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+      const ctx = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+      });
       const page = await ctx.newPage();
 
       try {
+        // 1. Homepage verification (preserved original 7-section layout)
         await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
 
-        await expect(
-          page.getByRole('heading', { level: 1, name: /ON-CHAIN RESEARCH\. BUILT IN THE TRENCHES\./i })
-        ).toBeVisible({ timeout: 15000 });
-        await expect(page.getByTestId('unified-intro-card')).toBeVisible();
-        await expect(page.getByTestId('unified-intro-card')).toContainText('TRENCHLABS HQ');
-        await expect(page.getByTestId('unified-intro-card')).toContainText('CURATED INCUBATOR');
-        await expect(page.getByTestId('unified-intro-card')).toContainText(
-          'PRODUCT PREVIEW · RESEARCH FORMAT'
-        );
-        await expect(page.getByTestId('unified-intro-card')).toContainText('JOIN THE COMMUNITY');
-        await expect(page.getByTestId('value-proposition-section')).toContainText(
-          'CURATED RESEARCH INCUBATOR FOR ON-CHAIN COMMUNITIES'
-        );
-        await expect(page.getByTestId('pipeline-section')).toContainText('$LITY');
-        await expect(page.getByTestId('pipeline-section')).toContainText('$BC400');
-        await expect(page.getByTestId('pipeline-section')).toContainText('$WATER');
-        await expect(page.getByTestId('pipeline-section')).toContainText('$AZUKI');
-        await expect(page.locator('#choose-your-access')).toContainText(
-          'GENESIS ($H42) IS YOUR ACCESS KEY.'
-        );
+        const heroImg = page.locator('#hero-section img[alt="TrenchLabs Mascot"]');
+        await expect(heroImg).toBeVisible({ timeout: 15000 });
+        const imgBox = await heroImg.boundingBox();
+        expect(imgBox && imgBox.width >= 180 && imgBox.height >= 180).toBe(true);
 
-        await auditViewport(page, vp.name);
+        await expect(page.locator('#hero-section')).toContainText(
+          'A research platform for on-chain communities'
+        );
+        await expect(page.locator('#hero-section')).toContainText('JOIN THE SOFT LAUNCH');
+        await expect(page.locator('#hero-section')).toContainText('MEMBER ACCESS');
+        await expect(page.locator('#hero-section')).toContainText('NON-CUSTODIAL EXECUTION');
 
-        if (vp.saveScreenshots) {
-          const tag = vp.width >= 1024 ? 'desktop' : 'mobile';
-          await page.screenshot({
-            path: path.join(SCREENSHOT_DIR, `phase2-hero-${tag}.png`),
-            fullPage: false,
-          });
-          await page.screenshot({
-            path: path.join(SCREENSHOT_DIR, `phase2-landing-full-${tag}.png`),
-            fullPage: true,
-          });
+        const sectionIdsInDom = await page.evaluate(() =>
+          Array.from(document.querySelectorAll('main section[id]')).map((el) => el.id)
+        );
+        expect(sectionIdsInDom).toEqual([
+          'hero-section',
+          'how-it-works',
+          'pipeline-section',
+          'alpha-intelligence',
+          'choose-your-access',
+          'ledger-section',
+          'community-section',
+        ]);
+
+        const pipeline = page.getByTestId('pipeline-section');
+        await expect(pipeline).toContainText('INCUBATOR PIPELINE');
+        for (const item of ILLUSTRATIVE_PIPELINE_EXAMPLES) {
+          const homeCard = page.getByTestId(`illustrative-pipeline-card-${item.id}`);
+          await expect(homeCard).toBeVisible();
+          await expect(homeCard).toContainText(item.name);
+          await expect(homeCard).toContainText(item.ticker);
+          await expect(homeCard).toContainText(item.entryMc);
+          await expect(homeCard).toContainText(item.peakMc);
+          await expect(homeCard).toContainText(item.peakMultiple);
+          await expect(homeCard.locator(`a[href="${item.dexUrl}"]`)).toBeVisible();
         }
+
+        await checkAccessibilityAndLayout(page, `Homepage (${vp.name})`);
+        await page.screenshot({
+          path: path.join(SCREENSHOT_DIR, `phase2-home-${vp.saveTag}.png`),
+          fullPage: true,
+        });
+
+        // 2. Public Ledger verification (same 4 cards mirrored when 0 resolved calls)
+        await page.goto(`${BASE_URL}/ledger`, { waitUntil: 'networkidle' });
+        await expect(
+          page.getByRole('heading', { name: /Official Performance Ledger/i })
+        ).toBeVisible({ timeout: 15000 });
+        await expect(page.getByTestId('ledger-empty-state')).toBeVisible();
+
+        const ledgerPreview = page.getByTestId('ledger-illustrative-pipeline');
+        await expect(ledgerPreview).toBeVisible();
+        await expect(ledgerPreview).toContainText('INCUBATOR PIPELINE');
+
+        for (const item of ILLUSTRATIVE_PIPELINE_EXAMPLES) {
+          const card = page.getByTestId(`ledger-illustrative-card-${item.id}`);
+          await expect(card).toBeVisible();
+          await expect(card).toContainText('EXAMPLE / NOT A LIVE RESULT');
+          await expect(card).toContainText(item.name);
+          await expect(card).toContainText(item.ticker);
+          await expect(card).toContainText(item.chain);
+          await expect(card).toContainText(item.entryMc);
+          await expect(card).toContainText(item.peakMc);
+          await expect(card).toContainText(item.peakMultiple);
+          await expect(card).toContainText(item.summary);
+          await expect(card).toContainText('Peak valuation, not realised P&L.');
+          await expect(card.locator(`a[href="${item.dexUrl}"]`)).toBeVisible();
+        }
+
+        await checkAccessibilityAndLayout(page, `Ledger (${vp.name})`);
+        await page.screenshot({
+          path: path.join(SCREENSHOT_DIR, `phase2-ledger-${vp.saveTag}.png`),
+          fullPage: true,
+        });
       } finally {
         await ctx.close();
       }

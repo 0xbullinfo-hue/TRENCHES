@@ -6,26 +6,19 @@ import { installDomShim } from './helpers/dom-shim.mjs';
 import { installBrowserShims } from './helpers/storage-shim.mjs';
 
 const dom = installDomShim();
-installBrowserShims(dom, 'http://localhost:3019/');
+installBrowserShims(dom, 'http://localhost:3008/');
 globalThis.self = globalThis;
 
 const React = await import('react');
 const { act } = React;
 const { createRoot } = await import('react-dom/client');
 
+const { ILLUSTRATIVE_PIPELINE_EXAMPLES } = await import('../../src/lib/ledger/illustrative-preview.ts');
+const { isEligiblePublicLedgerEntry } = await import('../../src/lib/ledger/eligibility.ts');
+const { computePerformanceStats } = await import('../../src/lib/ledger/performance-stats.ts');
 const { HeroTerminal } = await import('../../src/components/HeroTerminal.tsx');
-const { UnifiedIntroCard } = await import('../../src/components/landing/UnifiedIntroCard.tsx');
-const { ValuePropositionSection } = await import(
-  '../../src/components/landing/ValuePropositionSection.tsx'
-);
-const { HowItWorksSection } = await import('../../src/components/landing/HowItWorksSection.tsx');
-const { AlphaIntelligencePreview } = await import(
-  '../../src/components/landing/AlphaIntelligencePreview.tsx'
-);
-const { MethodologyAndRiskSection } = await import(
-  '../../src/components/landing/MethodologyAndRiskSection.tsx'
-);
-const { CommunitySection } = await import('../../src/components/landing/CommunitySection.tsx');
+const { PipelineGrid } = await import('../../src/components/PipelineGrid.tsx');
+const { PipelinePreviewCards } = await import('../../src/components/ledger/PipelinePreviewCards.tsx');
 
 async function mount(element) {
   const container = dom.document.createElement('div');
@@ -35,122 +28,143 @@ async function mount(element) {
     root = createRoot(container);
     root.render(element);
   });
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 20));
+  });
   return {
     container,
     async unmount() {
-      await act(async () => root.unmount());
+      await act(async () => {
+        root.unmount();
+      });
       if (container.parentNode) container.parentNode.removeChild(container);
     },
   };
 }
 
-test('Phase 2 [1/4]: Landing page follows canonical 10-section Phase 2 hierarchy', () => {
-  const pageSrc = fs.readFileSync(
-    path.join(process.cwd(), 'src/app/(public)/page.tsx'),
-    'utf8'
-  );
+test('Phase 2 [1/4]: Homepage preserves the 7 original sections and excludes cancelled redesign sections', () => {
+  const pageSrc = fs.readFileSync(path.join(process.cwd(), 'src/app/(public)/page.tsx'), 'utf8');
 
   const expectedOrder = [
     '<HeroTerminal />',
-    '<UnifiedIntroCard />',
-    '<ValuePropositionSection />',
     '<HowItWorksSection />',
-    '<PipelineGrid',
-    '<PerformanceTrustSection',
+    '<PipelineGrid resolvedEntries={resolvedEntries} />',
     '<AlphaIntelligencePreview />',
     '<TierSection />',
-    '<MethodologyAndRiskSection />',
+    '<PerformanceTrustSection />',
     '<CommunitySection />',
   ];
 
-  let prevIdx = -1;
+  let prevIndex = -1;
   for (const marker of expectedOrder) {
     const idx = pageSrc.indexOf(marker);
-    assert.ok(idx > prevIdx, `Expected ${marker} in order after index ${prevIdx}, got ${idx}`);
-    prevIdx = idx;
+    assert.ok(idx > prevIndex, `Expected ${marker} after index ${prevIndex} (found ${idx})`);
+    prevIndex = idx;
+  }
+
+  for (const removed of [
+    'UnifiedIntroCard',
+    'ValuePropositionSection',
+    'MethodologyAndRiskSection',
+  ]) {
+    assert.equal(pageSrc.includes(removed), false, `Must not render cancelled ${removed}`);
   }
 });
 
-test('Phase 2 [2/4]: Hero restores original bold mascot image, GENESIS ($H42) access key copy & ledger route', async () => {
-  const view = await mount(React.createElement(HeroTerminal));
+test('Phase 2 [2/4]: HeroTerminal preserves original hero image, headline, CTAs & 4 info blocks', async () => {
+  const mounted = await mount(React.createElement(HeroTerminal));
   try {
-    const text = view.container.textContent || '';
-    assert.ok(text.includes('ON-CHAIN RESEARCH. BUILT IN THE TRENCHES.'));
-    assert.ok(text.includes('TRENCHLABS discovers Alpha from the trenches'));
-    assert.ok(text.includes('GENESIS ($H42) IS YOUR ACCESS KEY.'));
-    assert.ok(text.includes('VIEW PUBLIC LEDGER'));
-    assert.ok(!text.includes('JOIN THE SOFT LAUNCH'));
-    assert.ok(!text.includes('LIVE SOON'));
+    const text = mounted.container.textContent || '';
+    const heroImg = mounted.container.querySelector('img');
 
-    const ledgerLink = view.container.querySelector('a[href="/ledger"]');
-    assert.ok(ledgerLink, 'Secondary link must route to /ledger');
-    const disabledBtns = view.container.querySelectorAll('button[disabled]');
-    assert.equal(disabledBtns.length, 0);
-
-    const mascotImg = view.container.querySelector('img[alt="TrenchLabs Mascot"]');
-    assert.ok(mascotImg, 'Restored bold hero mascot must render');
-    assert.ok(String(mascotImg.getAttribute('src') || '').includes('trenchlabs-hero-removebg.png'));
-  } finally {
-    await view.unmount();
-  }
-});
-
-test('Phase 2 [3/4]: UnifiedIntroCard combines brand identity, 6-element product preview & Telegram CTA', async () => {
-  const unified = await mount(React.createElement(UnifiedIntroCard));
-  try {
-    const text = unified.container.textContent || '';
-    assert.ok(text.includes('TRENCHLABS HQ'));
-    assert.ok(text.includes('CURATED INCUBATOR'));
-    assert.ok(text.includes('PRODUCT PREVIEW · RESEARCH FORMAT'));
-    assert.ok(text.includes('Project & Contract'));
-    assert.ok(text.includes('RESEARCH THESIS'));
-    assert.ok(text.includes('SUPPORTING RESEARCH & EVIDENCE'));
-    assert.ok(text.includes('ENTRY GUIDANCE'));
-    assert.ok(text.includes('RISK MANAGEMENT'));
-    assert.ok(text.includes('UPDATES & OUTCOMES'));
-    assert.ok(text.includes('JOIN THE COMMUNITY'));
-    const tgLink = unified.container.querySelector('a[href="https://t.me/TrenchLabsHQ"]');
-    assert.ok(tgLink, 'Unified card must link directly to https://t.me/TrenchLabsHQ');
-  } finally {
-    await unified.unmount();
-  }
-});
-
-test('Phase 2 [4/4]: Curated Incubator section, workflow, evaluation guide, methodology & CTA preserve product truth', async () => {
-  const vp = await mount(React.createElement(ValuePropositionSection));
-  const hw = await mount(React.createElement(HowItWorksSection));
-  const pp = await mount(React.createElement(AlphaIntelligencePreview));
-  const mr = await mount(React.createElement(MethodologyAndRiskSection));
-  const cm = await mount(React.createElement(CommunitySection));
-
-  try {
-    const vpText = vp.container.textContent || '';
-    assert.ok(vpText.includes('CURATED RESEARCH INCUBATOR FOR ON-CHAIN COMMUNITIES'));
+    assert.ok(heroImg, 'Hero must render mascot image');
     assert.ok(
-      vpText.includes(
-        'TRENCHLABS FINDS → RESEARCHES → CURATES → PUBLISHES → MEMBERS REVIEW → GUIDED, RISK-MANAGED DECISIONS'
-      )
+      String(heroImg.getAttribute('src') || '').includes('trenchlabs-hero-removebg.png'),
+      'Hero must keep original mascot image'
     );
-    assert.ok(vpText.includes('User submissions never bypass editorial review'));
+    assert.ok(text.includes('A research platform for on-chain communities'));
+    assert.ok(text.includes('The GENESIS ($H42) is your access key.'));
+    assert.ok(text.includes('JOIN THE SOFT LAUNCH'));
+    assert.ok(text.includes('FOLLOW ON X'));
+    assert.ok(text.includes('VIEW $H42'));
 
-    const hwText = hw.container.textContent || '';
-    assert.ok(hwText.includes('TRENCHLABS FINDS & INVESTIGATES'));
-
-    const ppText = pp.container.textContent || '';
-    assert.ok(ppText.includes('HOW MEMBERS REVIEW ALPHA & EVALUATE GUIDED ENTRY'));
-
-    const mrText = mr.container.textContent || '';
-    assert.ok(mrText.includes('RESOLVED CALLS ONLY'));
-    assert.ok(mrText.includes('PEAK VALUATION ≠ REALISED P&L'));
-
-    const cmText = cm.container.textContent || '';
-    assert.ok(cmText.includes('JOIN THE COMMUNITY'));
-    assert.ok(cmText.includes('FOLLOW ON X'));
+    for (const block of [
+      'MEMBER ACCESS',
+      'TRADE INTELLIGENCE',
+      'MULTI-CHAIN COVERAGE',
+      'NON-CUSTODIAL EXECUTION',
+    ]) {
+      assert.ok(text.includes(block), `Hero info block ${block} must be present`);
+    }
   } finally {
-    await vp.unmount();
-    await hw.unmount();
-    await pp.unmount();
-    await mr.unmount();
-    await cm.unmount();
+    await mounted.unmount();
+  }
+});
+
+test('Phase 2 [3/4]: PipelineGrid and Public Ledger share PipelinePreviewCards & ILLUSTRATIVE_PIPELINE_EXAMPLES 1:1', () => {
+  const pipelineSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/components/PipelineGrid.tsx'),
+    'utf8'
+  );
+  const ledgerPageSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/app/(public)/ledger/page.tsx'),
+    'utf8'
+  );
+
+  assert.ok(pipelineSrc.includes('PipelinePreviewCards'), 'Homepage PipelineGrid must render PipelinePreviewCards');
+  assert.ok(pipelineSrc.includes('INCUBATOR PIPELINE'), 'Homepage PipelineGrid must keep INCUBATOR PIPELINE heading');
+  assert.ok(ledgerPageSrc.includes('PipelinePreviewCards'), 'Public Ledger page must render PipelinePreviewCards');
+  assert.ok(ledgerPageSrc.includes('resolvedTotal === 0'), 'Public Ledger only shows preview cards when resolvedTotal === 0');
+});
+
+test('Phase 2 [4/4]: Mirrored 4 cards keep exact project info/labels without inflating resolved ledger counts', async () => {
+  const pipeView = await mount(React.createElement(PipelineGrid, { resolvedEntries: [] }));
+  const ledgerPreviewView = await mount(
+    React.createElement(PipelinePreviewCards, { testIdPrefix: 'ledger-illustrative-card' })
+  );
+
+  try {
+    const pipeCards = pipeView.container.querySelectorAll('article');
+    const ledgerCards = ledgerPreviewView.container.querySelectorAll('article');
+
+    assert.equal(pipeCards.length, 4);
+    assert.equal(ledgerCards.length, 4);
+
+    for (let i = 0; i < 4; i++) {
+      const token = ILLUSTRATIVE_PIPELINE_EXAMPLES[i];
+      const homeCard = pipeView.container.querySelector(
+        `[data-testid="illustrative-pipeline-card-${token.id}"]`
+      );
+      const ledgerCard = ledgerPreviewView.container.querySelector(
+        `[data-testid="ledger-illustrative-card-${token.id}"]`
+      );
+      assert.ok(homeCard, `Homepage card missing for ${token.id}`);
+      assert.ok(ledgerCard, `Ledger card missing for ${token.id}`);
+      assert.equal(
+        ledgerCard.textContent,
+        homeCard.textContent,
+        `Card #${i + 1} (${token.ticker}) text must match 1:1 between homepage and ledger`
+      );
+      const cardText = ledgerCard.textContent || '';
+      assert.ok(cardText.includes(token.name));
+      assert.ok(cardText.includes(token.ticker));
+      assert.ok(cardText.includes(token.chain));
+      assert.ok(cardText.includes(token.entryMc));
+      assert.ok(cardText.includes(token.peakMc));
+      assert.ok(cardText.includes(token.peakMultiple));
+      assert.ok(cardText.includes('EXAMPLE / NOT A LIVE RESULT'));
+      assert.ok(cardText.includes('Peak valuation, not realised P&L.'));
+      assert.equal(isEligiblePublicLedgerEntry(token), false);
+    }
+
+    const stats = computePerformanceStats(
+      ILLUSTRATIVE_PIPELINE_EXAMPLES.map((t) => ({ ...t, multiplier: t.peakMultiple })),
+      []
+    );
+    assert.equal(stats.resolvedCalls, 0);
+    assert.equal(stats.totalRecordedCalls, 0);
+  } finally {
+    await pipeView.unmount();
+    await ledgerPreviewView.unmount();
   }
 });

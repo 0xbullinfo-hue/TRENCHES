@@ -5,6 +5,7 @@ import { MarketDataBadge } from '@/components/dashboard/MarketDataBadge';
 import { toGenesisProvenanceItem } from '@/lib/stake/provenance';
 import { getTierThresholds, TOKEN_DECIMALS } from '@/server/db';
 import { BUY_LINKS, BUY_LOCK, GENESIS_MINT, SOCIAL_LINKS } from '@/lib/config';
+import { LaunchLockedButton } from '@/components/LaunchLockedButton';
 import {
   ArrowUpRight,
   Check,
@@ -159,13 +160,13 @@ export async function TierSection() {
         {/* Section Header */}
         <div className="pb-6 border-b border-default">
           <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
-            GENESIS ($H42) IS YOUR ACCESS KEY.
+            MEMBERSHIP REQUIREMENT
           </span>
           <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
-            GENESIS ($H42) ACCESS &amp; MEMBERSHIP TIERS
+            Choose your access
           </h2>
           <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
-            The exclusive access asset for TRENCHLABS curated Alpha calls. Hold ~$20 in $H42 for delayed Member access or stake ~$250 on StakePoint for 90 days for real-time PRO coverage.
+            Hold $H42 in your wallet or stake for 90 days to unlock incubator signals and real-time alpha.
           </p>
         </div>
 
@@ -201,12 +202,9 @@ export async function TierSection() {
               {/* Action Buttons */}
               <div className="pt-2 space-y-3">
                 {BUY_LOCK ? (
-                  <div
-                    role="note"
-                    className="w-full rounded-input bg-graphite-850 border border-default px-4 py-3 text-center font-mono text-xs text-text-secondary"
-                  >
-                    $H42 purchase links open at launch — contract verified above
-                  </div>
+                  <LaunchLockedButton className="w-full h-12 px-6 rounded-input font-sans font-black text-sm uppercase tracking-wide flex items-center justify-center gap-2">
+                    <span>BUY $H42 ON PUMP.FUN</span>
+                  </LaunchLockedButton>
                 ) : (
                   <a
                     href={BUY_LINKS.pump}
@@ -253,10 +251,10 @@ export async function TierSection() {
                 subtitle="Follow in real time"
                 thresholdLabel={`≈ ${memberTokenFormatted}`}
                 features={memberFeatures}
-                ctaLabel="Wallet verification opens at launch"
+                ctaLabel="CONNECT WALLET · LIVE SOON"
                 ctaHref="/dashboard"
                 ctaDisabled={true}
-                ctaTooltip="Wallet verification opens at launch"
+                ctaTooltip="Wallet connection live soon"
               />
 
               {/* PRO */}
@@ -266,10 +264,10 @@ export async function TierSection() {
                 subtitle="90-day lock · Real-time alpha"
                 thresholdLabel={`≈ ${proTokenFormatted}`}
                 features={proFeatures}
-                ctaLabel="StakePoint staking opens at launch"
+                ctaLabel="EXPLORE STAKEPOINT · LIVE SOON"
                 ctaHref="/dashboard/stake"
                 ctaDisabled={true}
-                ctaTooltip="StakePoint staking opens at launch"
+                ctaTooltip="StakePoint staking live soon"
                 emphasized={true}
                 badge="Recommended"
               />
@@ -356,7 +354,7 @@ export async function TierSection() {
                 className="p-5 rounded-card bg-surface border border-default space-y-2.5 font-sans text-xs"
               >
                 <div className="font-bold text-text-primary leading-tight">{row.feature}</div>
-                <div className="grid grid-cols-1 xs:grid-cols-3 gap-2 pt-1 border-t border-default font-mono text-[11px] text-center">
+                <div className="grid grid-cols-3 gap-2 pt-1 border-t border-default font-mono text-[11px] text-center">
                   <div className="p-2 rounded-input bg-graphite-850">
                     <div className="text-[10px] text-text-secondary uppercase font-bold">FREE</div>
                     <div className="mt-1 flex items-center justify-center">

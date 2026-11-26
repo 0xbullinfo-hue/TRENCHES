@@ -1,14 +1,11 @@
 import React from 'react';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { HeroTerminal } from '@/components/HeroTerminal';
-import { UnifiedIntroCard } from '@/components/landing/UnifiedIntroCard';
-import { ValuePropositionSection } from '@/components/landing/ValuePropositionSection';
 import { HowItWorksSection } from '@/components/landing/HowItWorksSection';
 import { PipelineGrid } from '@/components/PipelineGrid';
-import { PerformanceTrustSection } from '@/components/landing/PerformanceTrustSection';
 import { AlphaIntelligencePreview } from '@/components/landing/AlphaIntelligencePreview';
 import { TierSection } from '@/components/landing/TierSection';
-import { MethodologyAndRiskSection } from '@/components/landing/MethodologyAndRiskSection';
+import { PerformanceTrustSection } from '@/components/landing/PerformanceTrustSection';
 import { CommunitySection } from '@/components/landing/CommunitySection';
 import { getHomepagePipelineEntries } from '@/server/ledger';
 
@@ -19,38 +16,29 @@ export default async function LandingPage() {
 
   return (
     <div className="flex flex-col bg-canvas text-text-primary">
-      {/* 1. Restored Bold Hero Image & Headline */}
+      {/* 1. Hero Section & Trust Metrics */}
       <HeroTerminal />
 
-      {/* 2. Unified TRENCHLABS HQ / CURATED INCUBATOR / PRODUCT PREVIEW / JOIN THE COMMUNITY Card */}
-      <UnifiedIntroCard />
-
-      {/* 3. CURATED RESEARCH INCUBATOR FOR ON-CHAIN COMMUNITIES */}
-      <ValuePropositionSection />
-
-      {/* 4. Curated Alpha Research Process */}
+      {/* 2. How The Lab Works (4-Stage Process) */}
       <HowItWorksSection />
 
-      {/* 5. RESOLVED RESEARCH CALLS (or Truthful Unverified Preview for $LITY, $BC400, $WATER, $AZUKI) */}
+      {/* 3. Incubator Pipeline (Authoritative Resolved Calls or Illustrative Preview) */}
       <PipelineGrid resolvedEntries={resolvedEntries} />
 
-      {/* 6. Public Ledger Summary & Reconciliation Status */}
-      <ErrorBoundary panelName="Performance & Trust">
-        <PerformanceTrustSection showIntegrityPledge={false} />
-      </ErrorBoundary>
-
-      {/* 7. How Members Review Alpha & Evaluate Guided Entry */}
+      {/* 4. Alpha Intelligence Preview (Anatomy of a Trade Call) */}
       <AlphaIntelligencePreview />
 
-      {/* 8. GENESIS ($H42) Access Explanation & Membership Tiers */}
+      {/* 5. Access Tiers & Feature Matrix */}
       <ErrorBoundary panelName="Membership Tiers">
         <TierSection />
       </ErrorBoundary>
 
-      {/* 9. Research Methodology and Risk Disclosure */}
-      <MethodologyAndRiskSection />
+      {/* 6. Performance & Trust (Verified Ledger Statistics & Disclosures) */}
+      <ErrorBoundary panelName="Performance & Trust">
+        <PerformanceTrustSection />
+      </ErrorBoundary>
 
-      {/* 10. Final JOIN THE COMMUNITY CTA */}
+      {/* 7. Community Conversion (Build with the Lab) */}
       <CommunitySection />
     </div>
   );

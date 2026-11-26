@@ -962,29 +962,28 @@ const { DEFAULT_GENESIS_MINT } = await import('../../src/lib/config.ts');
 
 const ROOT_DIR = path.resolve(process.cwd());
 
-test('Branding [1/18]: The hero contains the approved curated research positioning and $H42 key', () => {
+test('Branding [1/18]: The hero contains the exact approved paragraph', () => {
   const heroPath = path.join(ROOT_DIR, 'src/components/HeroTerminal.tsx');
   const content = fs.readFileSync(heroPath, 'utf8');
   assert.ok(
-    content.includes('ON-CHAIN RESEARCH.'),
-    'Hero headline must present clear research incubator positioning'
+    content.includes('Building the strongest community in the Trenches.'),
+    'Hero paragraph must contain updated approved intro'
   );
   assert.ok(
-    content.includes('TRENCHLABS discovers Alpha from the trenches'),
-    'Hero paragraph must maintain approved curated research incubator positioning'
+    content.includes('TrenchLabs HQ is the lab — the platform. The GENESIS (<span className="text-mint-400 font-bold">$H42</span>) is your access key.'),
+    'Hero paragraph must contain exact approved copy'
   );
   assert.ok(
-    content.includes('$H42') && content.includes('IS YOUR ACCESS KEY'),
-    'Hero must position GENESIS ($H42) as the access key'
+    content.includes('TrenchLabs is a research and analytical Lab. Holding GENESIS ($H42) unlocks membership tiers and tools.'),
+    'Hero paragraph must contain updated approved copy'
   );
 });
 
-test('Branding [2/18]: The hero displays $H42 and working /ledger CTA', () => {
+test('Branding [2/18]: The hero displays $H42', () => {
   const heroPath = path.join(ROOT_DIR, 'src/components/HeroTerminal.tsx');
   const content = fs.readFileSync(heroPath, 'utf8');
   assert.ok(content.includes('$H42'), 'Hero must display $H42 ticker');
-  assert.ok(content.includes('EXPLORE RESEARCH PREVIEW'), 'Hero must link to Unified Intro Card');
-  assert.ok(content.includes('VIEW PUBLIC LEDGER'), 'Hero must link to /ledger');
+  assert.ok(content.includes('VIEW $H42'), 'Hero CTA must say VIEW $H42');
 });
 
 test('Branding [3/18]: The hero no longer displays $GENESIS', () => {

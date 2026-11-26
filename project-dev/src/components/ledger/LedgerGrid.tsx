@@ -289,7 +289,7 @@ export function LedgerGrid({
                 ? resolvedTotal > 0
                   ? `There are currently no resolved ${selectedChainLabel} calls matching this filter. Other chains have ${resolvedTotal} resolved call${resolvedTotal === 1 ? '' : 's'}.`
                   : `No published and resolved ${selectedChainLabel} calls exist yet. The public ledger is awaiting its first eligible closed call results.`
-                : 'The public performance ledger only displays resolved, post-close Alpha Calls backed by verifiable entry baselines, contract addresses, and closure records. The homepage preview cards ($LITY, $BC400, $WATER, $AZUKI) lack recovered closed outcome records and are excluded from resolved statistics.'}
+                : 'The public performance ledger only displays resolved, post-close Alpha Calls with recorded entry valuations and contract addresses. Illustrative preview cards on the homepage and unpublished drafts are excluded.'}
             </p>
             {activeCallsCount > 0 && currentChain === 'all' && (
               <p className="font-mono text-xs text-status-warning tnum pt-1">

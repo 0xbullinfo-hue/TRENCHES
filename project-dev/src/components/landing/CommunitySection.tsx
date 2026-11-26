@@ -21,18 +21,18 @@ export const CommunitySection: React.FC = () => {
   const communityUrl = process.env.NEXT_PUBLIC_COMMUNITY_TG_URL?.trim() || SOCIAL_LINKS.telegram;
 
   return (
-    <section id="community-section" className="border-b border-default bg-canvas py-12 sm:py-16">
+    <section id="community-section" className="border-b border-default bg-canvas py-16 sm:py-20">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="rounded-card bg-surface border border-default p-6 sm:p-8 text-center space-y-6">
+        <div className="rounded-card bg-surface border border-default p-6 text-center space-y-6">
           <div className="space-y-3 max-w-2xl mx-auto">
             <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
-              JOIN THE COMMUNITY
+              JOIN THE SYNDICATE
             </span>
-            <h2 className="font-sans text-2xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-text-primary">
+            <h2 className="font-sans text-3xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-text-primary">
               BUILD WITH THE LAB.
             </h2>
             <p className="font-sans text-sm sm:text-base text-text-secondary leading-relaxed">
-              Join Telegram for curated research discussions and launch announcements, follow updates on X, or inspect the public performance ledger anytime.
+              Join the community, follow research updates and stay informed as TRENCHLABS expands across every trench.
             </p>
           </div>
 
@@ -44,7 +44,7 @@ export const CommunitySection: React.FC = () => {
               className="w-full sm:w-auto h-12 min-h-[44px] px-8 rounded-input bg-transparent hover:bg-mint-900/40 active:bg-mint-900/60 text-mint-400 border border-accent hover:border-mint-500 font-sans font-medium text-sm uppercase tracking-wide inline-flex items-center justify-center gap-2 transition-colors cursor-pointer tl-focus-ring"
             >
               <Send className="w-4 h-4 fill-current" />
-              <span>JOIN THE COMMUNITY</span>
+              <span>JOIN TELEGRAM</span>
               <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
             </a>
 
