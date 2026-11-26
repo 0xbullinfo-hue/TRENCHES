@@ -18,9 +18,13 @@ import {
 
 export interface PipelineGridProps {
   resolvedEntries?: PublicLedgerRecord[];
+  embeddedInLedgerPreview?: boolean;
 }
 
-export const PipelineGrid: React.FC<PipelineGridProps> = ({ resolvedEntries = [] }) => {
+export const PipelineGrid: React.FC<PipelineGridProps> = ({
+  resolvedEntries = [],
+  embeddedInLedgerPreview = false,
+}) => {
   const [copiedCa, setCopiedCa] = useState<string | null>(null);
   const [copyFailedCa, setCopyFailedCa] = useState<string | null>(null);
 
@@ -47,7 +51,9 @@ export const PipelineGrid: React.FC<PipelineGridProps> = ({ resolvedEntries = []
       id="pipeline-section"
       data-testid="pipeline-section"
       data-publication-state={hasResolvedCalls ? 'LIVE' : 'ILLUSTRATIVE_PREVIEW'}
-      className="border-b border-default bg-canvas py-16 scroll-mt-20 sm:scroll-mt-24"
+      className={`border-b border-default bg-canvas scroll-mt-20 sm:scroll-mt-24 ${
+        embeddedInLedgerPreview ? 'pt-4 pb-12 sm:pb-16' : 'py-14 sm:py-16'
+      }`}
     >
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Section Header */}
@@ -246,7 +252,7 @@ export const PipelineGrid: React.FC<PipelineGridProps> = ({ resolvedEntries = []
                 >
                   <div>
                     {/* Top Header Strip: Illustrative Status + Chain */}
-                    <div className="px-5 py-2.5 bg-canvas border-b border-default flex items-center justify-between gap-2 text-xs font-semibold">
+                    <div className="px-4 sm:px-5 py-2.5 bg-canvas border-b border-default flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
                       <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-secondary font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
                         EXAMPLE / NOT A LIVE RESULT
                       </span>

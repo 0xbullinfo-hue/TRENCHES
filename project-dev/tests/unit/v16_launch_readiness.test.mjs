@@ -962,28 +962,30 @@ const { DEFAULT_GENESIS_MINT } = await import('../../src/lib/config.ts');
 
 const ROOT_DIR = path.resolve(process.cwd());
 
-test('Branding [1/18]: The hero contains the exact approved paragraph', () => {
+test('Branding [1/18]: The hero contains the approved curated research positioning and $H42 key', () => {
   const heroPath = path.join(ROOT_DIR, 'src/components/HeroTerminal.tsx');
   const content = fs.readFileSync(heroPath, 'utf8');
   assert.ok(
-    content.includes('Building the strongest community in the Trenches.'),
-    'Hero paragraph must contain updated approved intro'
+    content.includes('ON-CHAIN RESEARCH.'),
+    'Hero headline must present clear research incubator positioning'
   );
   assert.ok(
-    content.includes('TrenchLabs HQ is the lab — the platform. The GENESIS (<span className="text-mint-400 font-bold">$H42</span>) is your access key.'),
-    'Hero paragraph must contain exact approved copy'
+    content.includes('TRENCHLABS is a curated research incubator'),
+    'Hero paragraph must maintain approved curated research incubator positioning'
   );
   assert.ok(
-    content.includes('TrenchLabs is a research and analytical Lab. Holding GENESIS ($H42) unlocks membership tiers and tools.'),
-    'Hero paragraph must contain updated approved copy'
+    content.includes('GENESIS (<span className="text-mint-400 font-bold">$H42</span>)') &&
+      content.includes('access key'),
+    'Hero paragraph must position GENESIS ($H42) as the access key'
   );
 });
 
-test('Branding [2/18]: The hero displays $H42', () => {
+test('Branding [2/18]: The hero displays $H42 and working primary/ledger CTAs', () => {
   const heroPath = path.join(ROOT_DIR, 'src/components/HeroTerminal.tsx');
   const content = fs.readFileSync(heroPath, 'utf8');
   assert.ok(content.includes('$H42'), 'Hero must display $H42 ticker');
-  assert.ok(content.includes('VIEW $H42'), 'Hero CTA must say VIEW $H42');
+  assert.ok(content.includes('JOIN THE COMMUNITY'), 'Hero primary CTA must invite community join');
+  assert.ok(content.includes('VIEW PUBLIC LEDGER'), 'Hero secondary CTA must link to /ledger');
 });
 
 test('Branding [3/18]: The hero no longer displays $GENESIS', () => {

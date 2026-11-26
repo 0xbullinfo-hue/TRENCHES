@@ -40,7 +40,7 @@ export const Footer: React.FC = () => {
               </span>
             </Link>
             <p className="font-sans text-xs text-text-secondary leading-relaxed max-w-sm">
-              The premier crypto intelligence terminal in the trenches. Multi-chain curation, disciplined take-profit milestones, and community reward campaigns.
+              TRENCHLABS is a curated research incubator for on-chain communities. Multi-chain curation, structured invalidation levels, and transparent public outcomes.
             </p>
             <div className="flex items-center gap-2 font-mono text-[11px] text-text-tertiary">
               <span className="w-2 h-2 rounded-full bg-status-success" />
@@ -60,13 +60,13 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
-                <Link href="/#how-it-works" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
-                  How The Lab Works
+                <Link href="/#pipeline-section" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
+                  Incubator Pipeline
                 </Link>
               </li>
               <li>
-                <Link href="/#pipeline-section" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
-                  Incubator Pipeline
+                <Link href="/#how-it-works" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
+                  How The Lab Works
                 </Link>
               </li>
               <li>

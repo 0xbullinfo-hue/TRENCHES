@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useGenesisBalance } from '@/context/GenesisContext';
 import { WALLET_LOCK } from '@/lib/config';
 import { Button, getButtonClass } from '@/components/ui/Button';
-import { Tooltip } from '@/components/ui/Tooltip';
 import { TierCardProps } from './TierCard.types';
 
 export function TierCard({
@@ -36,7 +35,8 @@ export function TierCard({
     !WALLET_LOCK &&
     isLocalhost &&
     ctaDisabled &&
-    ctaLabel.toUpperCase().includes('CONNECT WALLET');
+    (ctaLabel.toUpperCase().includes('CONNECT WALLET') ||
+      ctaLabel.toUpperCase().includes('WALLET VERIFICATION'));
   const isExternal = ctaHref.startsWith('http');
 
   return (
@@ -100,20 +100,13 @@ export function TierCard({
             CONNECT WALLET
           </Button>
         ) : ctaDisabled ? (
-          <div data-target-href={ctaHref}>
-            <Tooltip content={ctaTooltip}>
-              <Button
-                type="button"
-                disabled
-                aria-disabled="true"
-                title={ctaTooltip || 'Available at launch'}
-                variant="secondary"
-                size="md"
-                className="w-full text-text-disabled uppercase font-black tracking-wide cursor-not-allowed"
-              >
-                {ctaLabel.toUpperCase()}
-              </Button>
-            </Tooltip>
+          <div
+            data-target-href={ctaHref}
+            role="note"
+            title={ctaTooltip || 'Opens at public launch'}
+            className="w-full rounded-input bg-graphite-850 border border-default px-3 py-2.5 text-center font-mono text-[11px] font-medium text-text-secondary"
+          >
+            {ctaLabel}
           </div>
         ) : isExternal ? (
           <a

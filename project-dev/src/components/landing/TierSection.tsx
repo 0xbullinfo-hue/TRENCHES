@@ -5,7 +5,6 @@ import { MarketDataBadge } from '@/components/dashboard/MarketDataBadge';
 import { toGenesisProvenanceItem } from '@/lib/stake/provenance';
 import { getTierThresholds, TOKEN_DECIMALS } from '@/server/db';
 import { BUY_LINKS, BUY_LOCK, GENESIS_MINT, SOCIAL_LINKS } from '@/lib/config';
-import { LaunchLockedButton } from '@/components/LaunchLockedButton';
 import {
   ArrowUpRight,
   Check,
@@ -202,9 +201,12 @@ export async function TierSection() {
               {/* Action Buttons */}
               <div className="pt-2 space-y-3">
                 {BUY_LOCK ? (
-                  <LaunchLockedButton className="w-full h-12 px-6 rounded-input font-sans font-black text-sm uppercase tracking-wide flex items-center justify-center gap-2">
-                    <span>BUY $H42 ON PUMP.FUN</span>
-                  </LaunchLockedButton>
+                  <div
+                    role="note"
+                    className="w-full rounded-input bg-graphite-850 border border-default px-4 py-3 text-center font-mono text-xs text-text-secondary"
+                  >
+                    $H42 purchase links open at launch — contract verified above
+                  </div>
                 ) : (
                   <a
                     href={BUY_LINKS.pump}
@@ -251,10 +253,10 @@ export async function TierSection() {
                 subtitle="Follow in real time"
                 thresholdLabel={`≈ ${memberTokenFormatted}`}
                 features={memberFeatures}
-                ctaLabel="CONNECT WALLET · LIVE SOON"
+                ctaLabel="Wallet verification opens at launch"
                 ctaHref="/dashboard"
                 ctaDisabled={true}
-                ctaTooltip="Wallet connection live soon"
+                ctaTooltip="Wallet verification opens at launch"
               />
 
               {/* PRO */}
@@ -264,10 +266,10 @@ export async function TierSection() {
                 subtitle="90-day lock · Real-time alpha"
                 thresholdLabel={`≈ ${proTokenFormatted}`}
                 features={proFeatures}
-                ctaLabel="EXPLORE STAKEPOINT · LIVE SOON"
+                ctaLabel="StakePoint staking opens at launch"
                 ctaHref="/dashboard/stake"
                 ctaDisabled={true}
-                ctaTooltip="StakePoint staking live soon"
+                ctaTooltip="StakePoint staking opens at launch"
                 emphasized={true}
                 badge="Recommended"
               />
@@ -354,7 +356,7 @@ export async function TierSection() {
                 className="p-5 rounded-card bg-surface border border-default space-y-2.5 font-sans text-xs"
               >
                 <div className="font-bold text-text-primary leading-tight">{row.feature}</div>
-                <div className="grid grid-cols-3 gap-2 pt-1 border-t border-default font-mono text-[11px] text-center">
+                <div className="grid grid-cols-1 xs:grid-cols-3 gap-2 pt-1 border-t border-default font-mono text-[11px] text-center">
                   <div className="p-2 rounded-input bg-graphite-850">
                     <div className="text-[10px] text-text-secondary uppercase font-bold">FREE</div>
                     <div className="mt-1 flex items-center justify-center">

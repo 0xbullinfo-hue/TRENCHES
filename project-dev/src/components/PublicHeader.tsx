@@ -11,8 +11,8 @@ import { ArrowUpRight, LogOut, Menu, Send, Wallet, X } from 'lucide-react';
 
 const LANDING_SECTIONS = [
   { id: 'hero-section', label: 'HOME' },
-  { id: 'how-it-works', label: 'HOW IT WORKS' },
   { id: 'pipeline-section', label: 'INCUBATOR' },
+  { id: 'how-it-works', label: 'HOW IT WORKS' },
   { id: 'choose-your-access', label: 'MEMBERSHIP' },
 ] as const;
 
@@ -240,18 +240,18 @@ export const PublicHeader: React.FC = () => {
             HOME
           </Link>
           <Link
-            href="/#how-it-works"
-            onClick={(e) => handleSectionNav('how-it-works', e)}
-            className={getDesktopNavClass('how-it-works')}
-          >
-            HOW IT WORKS
-          </Link>
-          <Link
             href="/#pipeline-section"
             onClick={(e) => handleSectionNav('pipeline-section', e)}
             className={getDesktopNavClass('pipeline-section')}
           >
             INCUBATOR
+          </Link>
+          <Link
+            href="/#how-it-works"
+            onClick={(e) => handleSectionNav('how-it-works', e)}
+            className={getDesktopNavClass('how-it-works')}
+          >
+            HOW IT WORKS
           </Link>
           <Link
             href="/#choose-your-access"
@@ -307,18 +307,14 @@ export const PublicHeader: React.FC = () => {
               <span>CONNECT</span>
             </Button>
           ) : (
-            <Button
-              variant="secondary"
-              size="md"
-              disabled
-              aria-disabled="true"
-              title="Wallet connection coming soon"
-              className="h-10 px-2.5 sm:px-4 bg-surface border border-default text-text-disabled font-sans text-xs sm:text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 sm:gap-2 cursor-not-allowed select-none shrink-0"
+            <span
+              role="status"
+              title="Wallet connection opens at public launch"
+              className="hidden xl:inline-flex items-center gap-1.5 h-9 px-3 rounded-input bg-surface border border-default text-text-secondary font-mono text-[11px] font-semibold uppercase tracking-wide shrink-0"
             >
-              <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] text-text-disabled shrink-0" />
-              <span className="hidden md:inline">CONNECT WALLET · LIVE SOON</span>
-              <span className="md:hidden">LIVE SOON</span>
-            </Button>
+              <span className="w-1.5 h-1.5 rounded-full bg-status-warning shrink-0" />
+              <span>WALLET ACCESS: PRE-LAUNCH</span>
+            </span>
           )}
 
           {connected && (
@@ -362,16 +358,6 @@ export const PublicHeader: React.FC = () => {
             HOME
           </Link>
           <Link
-            href="/#how-it-works"
-            onClick={(e) => {
-              setMobileMenuOpen(false);
-              handleSectionNav('how-it-works', e);
-            }}
-            className={getMobileNavClass('how-it-works')}
-          >
-            HOW IT WORKS
-          </Link>
-          <Link
             href="/#pipeline-section"
             onClick={(e) => {
               setMobileMenuOpen(false);
@@ -380,6 +366,16 @@ export const PublicHeader: React.FC = () => {
             className={getMobileNavClass('pipeline-section')}
           >
             INCUBATOR
+          </Link>
+          <Link
+            href="/#how-it-works"
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              handleSectionNav('how-it-works', e);
+            }}
+            className={getMobileNavClass('how-it-works')}
+          >
+            HOW IT WORKS
           </Link>
           <Link
             href="/#choose-your-access"
@@ -399,6 +395,11 @@ export const PublicHeader: React.FC = () => {
           >
             PERFORMANCE
           </Link>
+          {!connected && !enableWalletConnect && (
+            <div className="px-4 py-2 rounded-input bg-graphite-850 border border-default font-mono text-[11px] text-text-secondary">
+              Wallet verification &amp; stake-gated access open at public launch.
+            </div>
+          )}
           <div className="pt-2">
             <a
               href={communityUrl}

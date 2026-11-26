@@ -1,11 +1,13 @@
 import React from 'react';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { HeroTerminal } from '@/components/HeroTerminal';
-import { HowItWorksSection } from '@/components/landing/HowItWorksSection';
-import { PipelineGrid } from '@/components/PipelineGrid';
+import { ValuePropositionSection } from '@/components/landing/ValuePropositionSection';
 import { AlphaIntelligencePreview } from '@/components/landing/AlphaIntelligencePreview';
-import { TierSection } from '@/components/landing/TierSection';
 import { PerformanceTrustSection } from '@/components/landing/PerformanceTrustSection';
+import { PipelineGrid } from '@/components/PipelineGrid';
+import { HowItWorksSection } from '@/components/landing/HowItWorksSection';
+import { TierSection } from '@/components/landing/TierSection';
+import { MethodologyAndRiskSection } from '@/components/landing/MethodologyAndRiskSection';
 import { CommunitySection } from '@/components/landing/CommunitySection';
 import { getHomepagePipelineEntries } from '@/server/ledger';
 
@@ -16,29 +18,33 @@ export default async function LandingPage() {
 
   return (
     <div className="flex flex-col bg-canvas text-text-primary">
-      {/* 1. Hero Section & Trust Metrics */}
+      {/* 1. Hero Section & Sanitized Product Experience */}
       <HeroTerminal />
 
-      {/* 2. How The Lab Works (4-Stage Process) */}
-      <HowItWorksSection />
+      {/* 2. Concise Platform & Value Proposition */}
+      <ValuePropositionSection />
 
-      {/* 3. Incubator Pipeline (Authoritative Resolved Calls or Illustrative Preview) */}
-      <PipelineGrid resolvedEntries={resolvedEntries} />
-
-      {/* 4. Alpha Intelligence Preview (Anatomy of a Trade Call) */}
+      {/* 3. Product Preview (Sanitized Alpha Call Anatomy) */}
       <AlphaIntelligencePreview />
 
-      {/* 5. Access Tiers & Feature Matrix */}
+      {/* 4. Public Ledger Preview (Authoritative Stats/Awaiting Publication + 4 Cards) */}
+      <ErrorBoundary panelName="Performance & Trust">
+        <PerformanceTrustSection showIntegrityPledge={false} compactBottom={true} />
+      </ErrorBoundary>
+      <PipelineGrid resolvedEntries={resolvedEntries} embeddedInLedgerPreview={true} />
+
+      {/* 5. How TRENCHLABS Works */}
+      <HowItWorksSection />
+
+      {/* 6. Membership and Access */}
       <ErrorBoundary panelName="Membership Tiers">
         <TierSection />
       </ErrorBoundary>
 
-      {/* 6. Performance & Trust (Verified Ledger Statistics & Disclosures) */}
-      <ErrorBoundary panelName="Performance & Trust">
-        <PerformanceTrustSection />
-      </ErrorBoundary>
+      {/* 7. Research Methodology and Risk Information */}
+      <MethodologyAndRiskSection />
 
-      {/* 7. Community Conversion (Build with the Lab) */}
+      {/* 8. Community CTA */}
       <CommunitySection />
     </div>
   );

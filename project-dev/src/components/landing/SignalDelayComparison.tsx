@@ -92,7 +92,7 @@ export const SignalDelayComparison: React.FC<SignalDelayComparisonProps> = ({ cl
 
       {/* Visual Dispatch Timeline */}
       <div className="p-3.5 sm:p-4 rounded-input bg-graphite-850 space-y-2.5">
-        <div className="flex items-center justify-between font-mono text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
           <span className="text-mint-400 font-bold">T+0s: Pro instant dispatch</span>
           <span className="text-text-primary font-semibold">T+5m: Member queue release</span>
           <span className="text-text-secondary">Closed: Public ledger</span>
@@ -154,11 +154,11 @@ export const SignalDelayComparison: React.FC<SignalDelayComparisonProps> = ({ cl
               </div>
 
               <div className="pt-2.5 border-t border-default space-y-1 font-mono text-xs">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-text-secondary">Coverage:</span>
-                  <span className="text-text-primary truncate">{tier.callCoverage}</span>
+                  <span className="text-text-primary">{tier.callCoverage}</span>
                 </div>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-text-secondary">Feed sample:</span>
                   <span className="text-mint-400">{tier.sanitizedExampleEntry}</span>
                 </div>

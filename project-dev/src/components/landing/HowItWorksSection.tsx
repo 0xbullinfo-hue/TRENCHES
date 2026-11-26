@@ -6,53 +6,53 @@ import { Compass, LineChart, ShieldCheck, Users } from 'lucide-react';
 const STAGES = [
   {
     step: '01',
-    title: 'DISCOVER',
+    title: 'DISCOVER & SUBMIT',
     icon: Compass,
     description:
-      'Discover curated Alpha Calls and early setups across 6 supported networks (SOL, BSC, ETH, BASE, ROBIN, AVAX) vetted for community members.',
+      'Researchers and senior community contributors submit on-chain setups with supporting thesis links into the curated Review Queue.',
   },
   {
     step: '02',
-    title: 'ANALYSE',
+    title: 'STRUCTURE & FRAME',
     icon: LineChart,
     description:
-      'Review entry market caps, risk ratings (1–5), structured stop losses, and take-profit targets with clear technical parameters before taking any action.',
+      'Setups are reviewed and standardized with entry valuation baselines, risk ratings (1–5), invalidation stop-losses, and target milestones.',
   },
   {
     step: '03',
-    title: 'TRACK',
+    title: 'PUBLISH BY TIER',
     icon: ShieldCheck,
     description:
-      'Monitor market movement, real-time data freshness, and historical outcomes logged transparently on the verified performance ledger.',
+      'Approved calls dispatch to gated workspaces and Telegram channels according to $H42 membership tier without auto-execution.',
   },
   {
     step: '04',
-    title: 'PARTICIPATE',
+    title: 'RECORD ON LEDGER',
     icon: Users,
     description:
-      'Join community activities, submit proof for Social Raids to earn airdrops, and unlock tier-based research privileges via $H42.',
+      'Closed outcomes and contract proof move to the public performance ledger for transparent review alongside community Social Raids.',
   },
 ];
 
 export const HowItWorksSection: React.FC = () => {
   return (
-    <section id="how-it-works" className="border-b border-default bg-canvas py-16 scroll-mt-20 sm:scroll-mt-24">
+    <section id="how-it-works" className="border-b border-default bg-canvas py-12 sm:py-16 scroll-mt-20 sm:scroll-mt-24">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Section Header */}
         <div className="pb-6 border-b border-default">
           <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
-            PLATFORM ARCHITECTURE
+            RESEARCH WORKFLOW
           </span>
           <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
-            HOW THE LAB WORKS
+            HOW TRENCHLABS WORKS
           </h2>
           <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
-            A structured, non-custodial intelligence workflow designed to help members navigate fast-moving crypto trenches.
+            From community discovery and editorial review to non-custodial publication and open post-close ledger tracking.
           </p>
         </div>
 
         {/* 4 Process Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {STAGES.map((stage) => {
             const Icon = stage.icon;
             return (
