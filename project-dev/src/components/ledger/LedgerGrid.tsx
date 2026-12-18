@@ -14,6 +14,7 @@ import {
 import { isEligiblePublicLedgerEntry, normalizeLedgerChain } from '@/lib/ledger/eligibility';
 import { ILLUSTRATIVE_PIPELINE_EXAMPLES } from '@/lib/ledger/illustrative-preview';
 import { PipelinePreviewRows } from './PipelinePreviewRows';
+import { LedgerResponsiveTable } from './LedgerResponsiveTable';
 import { ArrowUpRight, FolderOpen, RefreshCw } from 'lucide-react';
 
 interface LedgerGridProps {
@@ -196,21 +197,35 @@ export function LedgerGrid({
         )
       : [];
 
+  const hasPipelineRows = matchingPipelineCards.length > 0;
+  const resultCountLabel =
+    entries.length > 0
+      ? `Showing ${entries.length} of ${total} resolved`
+      : hasPipelineRows
+        ? `0 resolved · ${matchingPipelineCards.length} illustrative shown`
+        : currentChain !== 'all'
+          ? '0 records match this filter'
+          : '0 resolved';
+
+  const chainButtonClass = (active: boolean) =>
+    `font-sans text-xs font-bold uppercase tracking-wider ${
+      active
+        ? 'bg-mint-900/40 text-mint-300 border-mint-700'
+        : 'text-text-secondary hover:text-text-primary border-default'
+    }`;
+
   return (
     <div className="space-y-6">
       {/* Filters Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-default">
         {/* Chain Filter Pills (Canonical 4-chain set) */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Filter by chain" className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
             onClick={() => handleFilterChain('all')}
-            className={`font-sans text-xs font-bold uppercase tracking-wider ${
-              currentChain === 'all'
-                ? 'bg-mint-900/40 text-mint-300 border-mint-700'
-                : 'text-text-secondary hover:text-text-primary border-default'
-            }`}
+            aria-pressed={currentChain === 'all'}
+            className={chainButtonClass(currentChain === 'all')}
           >
             All
           </Button>
@@ -220,24 +235,24 @@ export function LedgerGrid({
               variant="secondary"
               size="sm"
               onClick={() => handleFilterChain(c.value)}
-              className={`font-sans text-xs font-bold uppercase tracking-wider ${
-                currentChain === c.value
-                  ? 'bg-mint-900/40 text-mint-300 border-mint-700'
-                  : 'text-text-secondary hover:text-text-primary border-default'
-              }`}
+              aria-pressed={currentChain === c.value}
+              className={chainButtonClass(currentChain === c.value)}
             >
               {c.label}
             </Button>
           ))}
         </div>
 
-        {/* Sort Selector (Only on full /ledger page) */}
+        {/* Result count + Sort Selector (Only on full /ledger page) */}
         {!isDashboardEmbed ? (
           <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-xs text-text-secondary tnum">
-              {resolvedTotal > 0
-                ? `${resolvedTotal} Resolved`
-                : '0 Resolved · Awaiting Publication'}
+            <span
+              data-testid="ledger-result-count"
+              role="status"
+              aria-live="polite"
+              className="font-mono text-xs text-text-secondary tnum"
+            >
+              {resultCountLabel}
               {activeCallsCount > 0 ? ` · ${activeCallsCount} Active (excluded)` : ''}
               {formattedLastUpdated ? ` · Updated ${formattedLastUpdated}` : ''}
             </span>
@@ -262,14 +277,17 @@ export function LedgerGrid({
             className="font-mono text-xs text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 transition-colors self-start md:self-auto rounded tl-focus-ring"
           >
             <span>View full ledger</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
+            <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
           </Link>
         )}
       </div>
 
       {/* Error state with retry */}
       {error && (
-        <div className="p-3 rounded-input bg-status-error/10 border border-status-error/40 text-status-error text-xs font-mono flex items-center justify-between">
+        <div
+          role="alert"
+          className="p-3 rounded-input bg-status-error/10 border border-status-error/40 text-status-error text-xs font-mono flex items-center justify-between"
+        >
           <span>{error}</span>
           <Button
             variant="ghost"
@@ -277,68 +295,44 @@ export function LedgerGrid({
             onClick={() => fetchLedger(currentChain, currentSort, 0, false)}
             className="h-auto p-0 inline-flex items-center gap-1 font-bold text-status-error hover:text-text-primary underline"
           >
-            <RefreshCw className="w-3 h-3" />
+            <RefreshCw className="w-3 h-3" aria-hidden="true" />
             <span>Retry</span>
           </Button>
         </div>
       )}
 
-      {/* Structured Data Table List Presentation */}
+      {/* Structured records: table on desktop, stacked cards on mobile (same DOM) */}
       {loading ? (
         <LedgerCardSkeleton />
-      ) : entries.length === 0 ? (
-        matchingPipelineCards.length > 0 ? (
-          <div className="w-full overflow-x-auto rounded-card border border-default bg-surface">
-            <table className="w-full min-w-[680px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-default bg-canvas text-2xs uppercase tracking-wider font-sans font-bold text-text-secondary">
-                  <th scope="col" className="px-4 py-3 text-left">Ticker</th>
-                  <th scope="col" className="px-4 py-3 text-right">Entry MCAP</th>
-                  <th scope="col" className="px-4 py-3 text-right">Exit MCAP</th>
-                  <th scope="col" className="px-4 py-3 text-right">Multiplier</th>
-                  <th scope="col" className="px-4 py-3 text-right">PnL</th>
-                  <th scope="col" className="px-4 py-3 text-right">DexScreener</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-subtle">
-                <PipelinePreviewRows
-                  testIdPrefix="ledger-pipeline-row"
-                  items={matchingPipelineCards}
-                />
-              </tbody>
-            </table>
+      ) : entries.length > 0 ? (
+        <LedgerResponsiveTable
+          footer={
             <div className="p-3 text-center border-t border-default text-2xs font-mono text-text-secondary">
-              Incubator Pipeline showcase list ({matchingPipelineCards.length} calls) · Excluded from authoritative resolved call counts and win-rate calculations.
+              Recorded by the TrenchLabs team · {total} resolved result{total === 1 ? '' : 's'} shown · Peak or exit valuations are recorded market caps, not guaranteed realized P&amp;L.
             </div>
-          </div>
-        ) : (
+          }
+        >
+          {entries.map((entry) => (
+            <LedgerTableRow key={entry.id} entry={entry} />
+          ))}
+        </LedgerResponsiveTable>
+      ) : hasPipelineRows ? (
+        <div className="space-y-3">
           <div
-            data-testid="ledger-empty-state"
-            className="rounded-card bg-surface border border-default text-center space-y-4 p-8 sm:p-12"
+            data-testid="ledger-no-resolved-notice"
+            role="note"
+            className="rounded-card border border-default bg-surface px-4 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
           >
-            <FolderOpen className="w-8 h-8 text-text-secondary mx-auto stroke-[1.5]" />
-            <div className="space-y-1.5 max-w-xl mx-auto">
-              <h2 className="font-sans text-base sm:text-lg font-bold text-text-primary">
-                {currentChain !== 'all'
-                  ? `No Resolved ${selectedChainLabel} Calls Recorded Yet`
-                  : 'No Resolved Calls Recorded Yet'}
-              </h2>
-              <p className="font-sans text-sm text-text-secondary leading-relaxed">
-                {currentChain !== 'all'
-                  ? resolvedTotal > 0
-                    ? `There are currently no resolved ${selectedChainLabel} calls matching this filter. Other chains have ${resolvedTotal} resolved call${resolvedTotal === 1 ? '' : 's'}.`
-                    : `No published and resolved ${selectedChainLabel} calls exist yet.`
-                  : 'Closed Alpha Calls will appear here once published and resolved.'}
-              </p>
-              {activeCallsCount > 0 && currentChain === 'all' && (
-                <p className="font-mono text-xs text-status-warning tnum pt-1">
-                  {activeCallsCount} active call{activeCallsCount === 1 ? '' : 's'} currently in progress — excluded from public ledger results until resolved.
-                </p>
-              )}
-            </div>
-
-            {currentChain !== 'all' && (
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <p className="font-sans text-xs sm:text-sm text-text-secondary leading-relaxed">
+              <strong className="text-text-primary">
+                {resolvedTotal > 0
+                  ? 'No resolved calls match this filter.'
+                  : 'No resolved calls have been published yet.'}
+              </strong>{' '}
+              The rows below are illustrative examples, not verified results.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              {currentChain !== 'all' && resolvedTotal > 0 && (
                 <Button
                   type="button"
                   variant="secondary"
@@ -346,34 +340,73 @@ export function LedgerGrid({
                   data-testid="ledger-clear-chain-filter"
                   onClick={() => handleFilterChain('all')}
                 >
-                  Clear filter · Show all chains
+                  CLEAR FILTER
                 </Button>
+              )}
+              <Link
+                href="/#pipeline-section"
+                className="inline-flex items-center gap-1 font-mono text-xs text-mint-400 hover:text-mint-300 underline underline-offset-2 rounded tl-focus-ring"
+              >
+                <span>See the Incubator Pipeline</span>
+                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+
+          <LedgerResponsiveTable
+            testId="ledger-illustrative-table"
+            label="Illustrative pipeline examples"
+            footer={
+              <div className="p-3 text-center border-t border-default text-2xs font-mono text-text-secondary">
+                Incubator Pipeline showcase list ({matchingPipelineCards.length} calls) · Excluded from authoritative resolved call counts and win-rate calculations.
               </div>
+            }
+          >
+            <PipelinePreviewRows
+              testIdPrefix="ledger-pipeline-row"
+              items={matchingPipelineCards}
+            />
+          </LedgerResponsiveTable>
+        </div>
+      ) : (
+        <div
+          data-testid="ledger-empty-state"
+          className="rounded-card bg-surface border border-default text-center space-y-4 p-8 sm:p-12"
+        >
+          <FolderOpen className="w-8 h-8 text-text-secondary mx-auto stroke-[1.5]" aria-hidden="true" />
+          <div className="space-y-1.5 max-w-xl mx-auto">
+            <h2 className="font-sans text-base sm:text-lg font-bold text-text-primary">
+              {currentChain !== 'all'
+                ? `No records match the ${selectedChainLabel} filter`
+                : 'No Resolved Calls Recorded Yet'}
+            </h2>
+            <p className="font-sans text-sm text-text-secondary leading-relaxed">
+              {currentChain !== 'all'
+                ? resolvedTotal > 0
+                  ? `No records match the selected filter. Other chains have ${resolvedTotal} resolved call${resolvedTotal === 1 ? '' : 's'}.`
+                  : 'No records match the selected filter, and no resolved calls have been published yet.'
+                : 'No resolved calls have been published yet. Closed calls appear here once they are published and resolved.'}
+            </p>
+            {activeCallsCount > 0 && currentChain === 'all' && (
+              <p className="font-mono text-xs text-status-warning tnum pt-1">
+                {activeCallsCount} active call{activeCallsCount === 1 ? '' : 's'} currently in progress — excluded from public ledger results until resolved.
+              </p>
             )}
           </div>
-        )
-      ) : (
-        <div className="w-full overflow-x-auto rounded-card border border-default bg-surface">
-          <table className="w-full min-w-[680px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-default bg-canvas text-2xs uppercase tracking-wider font-sans font-bold text-text-secondary">
-                <th scope="col" className="px-4 py-3 text-left">Ticker</th>
-                <th scope="col" className="px-4 py-3 text-right">Entry MCAP</th>
-                <th scope="col" className="px-4 py-3 text-right">Exit MCAP</th>
-                <th scope="col" className="px-4 py-3 text-right">Multiplier</th>
-                <th scope="col" className="px-4 py-3 text-right">PnL</th>
-                <th scope="col" className="px-4 py-3 text-right">DexScreener</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-subtle">
-              {entries.map((entry) => (
-                <LedgerTableRow key={entry.id} entry={entry} />
-              ))}
-            </tbody>
-          </table>
-          <div className="p-3 text-center border-t border-default text-2xs font-mono text-text-secondary">
-            Recorded by the TrenchLabs team · {total} resolved result{total === 1 ? '' : 's'} shown · Peak or exit valuation is not guaranteed realised P&amp;L.
-          </div>
+
+          {currentChain !== 'all' && (
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                data-testid="ledger-clear-chain-filter"
+                onClick={() => handleFilterChain('all')}
+              >
+                CLEAR FILTER
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
@@ -401,7 +434,7 @@ export function LedgerGrid({
             className="font-mono text-xs text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 transition-colors rounded tl-focus-ring"
           >
             <span>View full ledger ({total} calls)</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
+            <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
           </Link>
         </div>
       )}

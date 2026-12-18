@@ -351,7 +351,7 @@ test('Phase 1 Regression [4/6]: Peak valuation disclaimer preserved in PipelineG
   try {
     const text = rowView.container.textContent || '';
     assert.ok(text.includes('RESOLVED'));
-    assert.ok(text.includes('Peak valuation, not realised P&L.'));
+    assert.ok(text.includes('Peak valuation, not realized P&L.'));
   } finally {
     await rowView.unmount();
   }
@@ -419,7 +419,7 @@ test('Phase 1 Regression [5/6]: Empty-state messaging and clear-filter action wo
   );
   try {
     const text = solEmptyView.container.textContent || '';
-    assert.ok(text.includes('No Resolved Solana Calls Recorded Yet'));
+    assert.ok(text.includes('No records match the Solana filter'));
     const clearBtn = solEmptyView.container.querySelector('[data-testid="ledger-clear-chain-filter"]');
     assert.ok(clearBtn, 'Clear chain filter button must render');
     await act(async () => {
