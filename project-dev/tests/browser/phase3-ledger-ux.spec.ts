@@ -242,6 +242,7 @@ for (const vp of VIEWPORTS) {
         await page.getByRole('button', { name: 'BSC', exact: true }).click();
         const resolvedRow = page.getByTestId(`ledger-row-${MOCK_BSC_ENTRY.id}`);
         await expect(resolvedRow).toBeVisible();
+        await expect(page.getByTestId('ledger-clear-chain-filter')).toBeVisible();
         await expect(resolvedRow.getByTestId('ledger-status-badge')).toHaveText('RESOLVED');
         await expect(resolvedRow).toContainText('Peak valuation, not realized P&L.');
         await expect(resolvedRow).toContainText('$100K');
@@ -284,6 +285,43 @@ for (const vp of VIEWPORTS) {
           'aria-pressed',
           'true'
         );
+        await expect(page.getByTestId('ledger-clear-chain-filter')).toHaveCount(0);
+      } finally {
+        await ctx.close();
+      }
+    });
+
+    test(`${vp.name}: BSC illustrative filter with zero resolved calls shows CLEAR FILTER and restores All`, async ({
+      browser,
+    }) => {
+      const ctx = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+      });
+      const page = await ctx.newPage();
+      try {
+        await page.goto(`${BASE_URL}/ledger`, { waitUntil: 'networkidle' });
+        await expect(page.locator('main table tbody tr')).toHaveCount(4);
+        await expect(page.getByTestId('ledger-clear-chain-filter')).toHaveCount(0);
+
+        await page.getByRole('button', { name: 'BSC', exact: true }).click();
+        await expect(page).toHaveURL(/chain=bsc/);
+        await expect(page.locator('main table tbody tr')).toHaveCount(4);
+        await expect(page.getByTestId('ledger-result-count')).toContainText(
+          '0 resolved · 4 illustrative shown'
+        );
+        const clear = page.getByTestId('ledger-clear-chain-filter');
+        await expect(clear).toBeVisible();
+        await expect(clear).toHaveText('CLEAR FILTER');
+        await expectNoOverflow(page, `BSC illustrative filter (${vp.name})`);
+
+        await clear.click();
+        await expect(page).not.toHaveURL(/chain=/);
+        await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute(
+          'aria-pressed',
+          'true'
+        );
+        await expect(page.locator('main table tbody tr')).toHaveCount(4);
+        await expect(page.getByTestId('ledger-clear-chain-filter')).toHaveCount(0);
       } finally {
         await ctx.close();
       }

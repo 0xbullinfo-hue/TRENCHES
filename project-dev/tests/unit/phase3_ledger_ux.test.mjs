@@ -354,8 +354,129 @@ test('Phase 3 [7/7]: LedgerGrid empty states, clear-filter restore and single-DO
       'unfiltered state restored'
     );
     assert.equal(sol.container.querySelector('tbody').querySelectorAll('tr').length, 4);
+    assert.equal(
+      sol.container.querySelector('[data-testid="ledger-clear-chain-filter"]'),
+      null,
+      'CLEAR FILTER hides after restoring All Chains'
+    );
   } finally {
     await sol.unmount();
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('Phase 3.1 [8/8]: CLEAR FILTER is available for every non-default chain filter regardless of resolvedTotal', async () => {
+  const origFetch = globalThis.fetch;
+  const origReplaceState = dom.window.history.replaceState;
+  const fetched = [];
+  const urls = [];
+
+  dom.window.history.replaceState = (_state, _title, url) => {
+    urls.push(String(url));
+    origReplaceState.call(dom.window.history, _state, _title, url);
+  };
+  globalThis.fetch = async (url) => {
+    fetched.push(String(url));
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        entries: [],
+        total: 0,
+        has_more: false,
+        resolved_total: 0,
+        active_calls_count: 0,
+        last_updated: null,
+      }),
+    };
+  };
+
+  const baseProps = {
+    initialEntries: [],
+    initialTotal: 0,
+    initialHasMore: false,
+    initialSort: 'newest',
+    initialResolvedTotal: 0,
+    initialActiveCallsCount: 0,
+    initialLastUpdated: null,
+    hasInitialData: true,
+  };
+
+  const countPipelineRows = (root) =>
+    (root.querySelector('tbody')?.querySelectorAll('tr') ?? [])
+      .filter((r) => (r.getAttribute('data-testid') || '').startsWith('ledger-pipeline-row-'))
+      .length;
+
+  // 1. All Chains: 4 illustrative examples, 0 resolved, no CLEAR FILTER
+  const allView = await mount(React.createElement(LedgerGrid, { ...baseProps, initialChain: 'all' }));
+  try {
+    assert.equal(countPipelineRows(allView.container), 4);
+    assert.ok(allView.container.textContent.includes('0 resolved'));
+    assert.equal(allView.container.querySelector('[data-testid="ledger-clear-chain-filter"]'), null);
+  } finally {
+    await allView.unmount();
+  }
+
+  // 2. BSC selected with 0 resolved calls: 4 illustrative examples + CLEAR FILTER visible, clicking restores All
+  dom.window.history.replaceState(null, '', 'http://localhost:3008/ledger?chain=bsc');
+  const bscView = await mount(React.createElement(LedgerGrid, { ...baseProps, initialChain: 'bsc' }));
+  try {
+    assert.equal(countPipelineRows(bscView.container), 4);
+    assert.ok(bscView.container.textContent.includes('0 resolved'));
+    const clear = bscView.container.querySelector('[data-testid="ledger-clear-chain-filter"]');
+    assert.ok(clear, 'CLEAR FILTER must be visible on BSC when illustrative examples are shown');
+    assert.equal(clear.textContent.trim(), 'CLEAR FILTER');
+    await click(clear);
+    assert.ok(fetched.some((u) => u.includes('chain=all')), 'clicking CLEAR FILTER fetches chain=all');
+    assert.equal(urls.at(-1), '/ledger', 'clicking CLEAR FILTER removes chain query param');
+    assert.equal(bscView.container.querySelector('[data-testid="ledger-clear-chain-filter"]'), null);
+    assert.equal(countPipelineRows(bscView.container), 4);
+  } finally {
+    await bscView.unmount();
+  }
+
+  // 3. Resolved records exist on other chains (resolvedTotal > 0, 0 on selected chain) -> CLEAR FILTER visible
+  const otherChainResolved = await mount(
+    React.createElement(LedgerGrid, {
+      ...baseProps,
+      initialChain: 'bsc',
+      initialResolvedTotal: 3,
+    })
+  );
+  try {
+    assert.equal(countPipelineRows(otherChainResolved.container), 4);
+    assert.ok(
+      otherChainResolved.container.querySelector('[data-testid="ledger-clear-chain-filter"]'),
+      'CLEAR FILTER stays visible when resolved records exist on other chains'
+    );
+  } finally {
+    await otherChainResolved.unmount();
+  }
+
+  // 4. Resolved records exist on selected chain (entries.length > 0) -> CLEAR FILTER visible & functional
+  const resolvedBscEntry = {
+    ...RESOLVED_ENTRY,
+    id: 'p31-resolved-bsc',
+    chain: 'bsc',
+  };
+  const resolvedBscView = await mount(
+    React.createElement(LedgerGrid, {
+      ...baseProps,
+      initialChain: 'bsc',
+      initialEntries: [resolvedBscEntry],
+      initialTotal: 1,
+      initialResolvedTotal: 1,
+    })
+  );
+  try {
+    assert.ok(resolvedBscView.container.querySelector(`[data-testid="ledger-row-${resolvedBscEntry.id}"]`));
+    const clear = resolvedBscView.container.querySelector('[data-testid="ledger-clear-chain-filter"]');
+    assert.ok(clear, 'CLEAR FILTER is visible when resolved entries are filtered by chain');
+    await click(clear);
+    assert.ok(fetched.at(-1).includes('chain=all'));
+  } finally {
+    await resolvedBscView.unmount();
+    dom.window.history.replaceState = origReplaceState;
     globalThis.fetch = origFetch;
   }
 });

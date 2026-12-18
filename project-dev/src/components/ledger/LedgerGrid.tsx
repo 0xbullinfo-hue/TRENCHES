@@ -218,29 +218,43 @@ export function LedgerGrid({
     <div className="space-y-6">
       {/* Filters Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-default">
-        {/* Chain Filter Pills (Canonical 4-chain set) */}
-        <div role="group" aria-label="Filter by chain" className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => handleFilterChain('all')}
-            aria-pressed={currentChain === 'all'}
-            className={chainButtonClass(currentChain === 'all')}
-          >
-            All
-          </Button>
-          {PUBLIC_LEDGER_CHAINS.map((c) => (
+        {/* Chain Filter Pills (Canonical 4-chain set) + Clear Filter */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Filter by chain" className="flex flex-wrap items-center gap-2">
             <Button
-              key={c.value}
               variant="secondary"
               size="sm"
-              onClick={() => handleFilterChain(c.value)}
-              aria-pressed={currentChain === c.value}
-              className={chainButtonClass(currentChain === c.value)}
+              onClick={() => handleFilterChain('all')}
+              aria-pressed={currentChain === 'all'}
+              className={chainButtonClass(currentChain === 'all')}
             >
-              {c.label}
+              All
             </Button>
-          ))}
+            {PUBLIC_LEDGER_CHAINS.map((c) => (
+              <Button
+                key={c.value}
+                variant="secondary"
+                size="sm"
+                onClick={() => handleFilterChain(c.value)}
+                aria-pressed={currentChain === c.value}
+                className={chainButtonClass(currentChain === c.value)}
+              >
+                {c.label}
+              </Button>
+            ))}
+          </div>
+          {normalizedChainFilter !== 'all' && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              data-testid="ledger-clear-chain-filter"
+              onClick={() => handleFilterChain('all')}
+              className="font-sans text-xs font-bold uppercase tracking-wider text-mint-400 border-mint-700/60 hover:border-mint-500"
+            >
+              CLEAR FILTER
+            </Button>
+          )}
         </div>
 
         {/* Result count + Sort Selector (Only on full /ledger page) */}
@@ -332,17 +346,6 @@ export function LedgerGrid({
               The rows below are illustrative examples, not verified results.
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              {currentChain !== 'all' && resolvedTotal > 0 && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  data-testid="ledger-clear-chain-filter"
-                  onClick={() => handleFilterChain('all')}
-                >
-                  CLEAR FILTER
-                </Button>
-              )}
               <Link
                 href="/#pipeline-section"
                 className="inline-flex items-center gap-1 font-mono text-xs text-mint-400 hover:text-mint-300 underline underline-offset-2 rounded tl-focus-ring"
@@ -393,20 +396,6 @@ export function LedgerGrid({
               </p>
             )}
           </div>
-
-          {currentChain !== 'all' && (
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                data-testid="ledger-clear-chain-filter"
-                onClick={() => handleFilterChain('all')}
-              >
-                CLEAR FILTER
-              </Button>
-            </div>
-          )}
         </div>
       )}
 
