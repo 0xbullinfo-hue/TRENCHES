@@ -2,6 +2,7 @@ import { getLedgerEntries } from '@/server/db';
 import { loadCallsRegistry, type AlphaRecord } from '@/server/alphas-data';
 import {
   getReliableLastUpdated,
+  isExplicitlyPublishedAlphaRecord,
   mergeAuthoritativeLedgerEntries,
   normalizeLedgerChain,
   type PublicLedgerRecord,
@@ -99,7 +100,8 @@ export async function getPublicLedgerData(options?: {
   const entries = filtered.slice(offset, offset + limit);
   const has_more = offset + limit < total;
 
-  const stats = computePerformanceStats(allResolved, calls);
+  const publishedCalls = calls.filter((c) => isExplicitlyPublishedAlphaRecord(c));
+  const stats = computePerformanceStats(allResolved, publishedCalls);
   const lastUpdated = getReliableLastUpdated(allResolved);
   const publicationState: PublicLedgerPublicationState =
     allResolved.length > 0 ? 'LIVE' : 'AWAITING_PUBLICATION';

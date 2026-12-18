@@ -28,6 +28,7 @@ export interface PublicLedgerRecord {
   source_type?: 'LEDGER_ENTRY' | 'ALPHA_CALL';
   sourceCallId?: string | null;
   sourceSubmissionId?: string | null;
+  publishStatus?: string | null;
   name?: string | null;
 }
 
@@ -99,12 +100,33 @@ export function isDraftOrArchivedRecord(record: unknown): boolean {
   return upper === 'DRAFT' || upper === 'ARCHIVED';
 }
 
+/**
+ * Explicit publication allowlist for Alpha records entering the public Ledger.
+ * `publishStatus` must be a string whose normalized value equals `'PUBLISHED'`.
+ * Missing, null, empty, malformed, draft, archived, pending, review, or unpublished
+ * statuses are all rejected.
+ */
+export function isExplicitlyPublishedAlphaRecord(record: unknown): boolean {
+  if (!record || typeof record !== 'object') return false;
+  const r = record as Record<string, unknown>;
+  if (typeof r.publishStatus !== 'string') return false;
+  return r.publishStatus.trim().toUpperCase() === 'PUBLISHED';
+}
+
 /** Validates whether a stored ledger_entries row is eligible for public ledger display. */
 export function isEligiblePublicLedgerEntry(entry: unknown): entry is PublicLedgerRecord {
   if (!entry || typeof entry !== 'object') return false;
   if (isIllustrativeRecord(entry) || isDraftOrArchivedRecord(entry)) return false;
 
   const r = entry as Record<string, unknown>;
+  const isAlphaDerived =
+    (typeof r.source_type === 'string' && r.source_type.trim().toUpperCase() === 'ALPHA_CALL') ||
+    (typeof r.sourceCallId === 'string' && r.sourceCallId.trim().length > 0) ||
+    Object.prototype.hasOwnProperty.call(r, 'publishStatus');
+  if (isAlphaDerived && !isExplicitlyPublishedAlphaRecord(r)) {
+    return false;
+  }
+
   if (typeof r.ticker !== 'string' || !r.ticker.trim()) return false;
   if (typeof r.status === 'string') {
     const st = r.status.trim().toUpperCase();
@@ -156,6 +178,7 @@ function parseIsoTimeMs(iso?: string | null): number | null {
 export function isEligibleClosedAlphaForLedger(call: unknown): call is AlphaCallCandidate {
   if (!call || typeof call !== 'object') return false;
   if (isIllustrativeRecord(call) || isDraftOrArchivedRecord(call)) return false;
+  if (!isExplicitlyPublishedAlphaRecord(call)) return false;
 
   const c = call as AlphaCallCandidate;
   if (typeof c.id !== 'string' || !c.id.trim()) return false;
@@ -297,6 +320,7 @@ export function mapPublishedClosedCallToLedgerEntry(
     source_type: 'ALPHA_CALL',
     sourceCallId: String(call.id),
     sourceSubmissionId: call.sourceSubmissionId ?? null,
+    publishStatus: 'PUBLISHED',
   };
 }
 

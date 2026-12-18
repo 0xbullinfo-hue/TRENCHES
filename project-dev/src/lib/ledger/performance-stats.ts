@@ -1,4 +1,8 @@
-import { isDraftOrArchivedRecord, isIllustrativeRecord } from './eligibility';
+import {
+  isDraftOrArchivedRecord,
+  isExplicitlyPublishedAlphaRecord,
+  isIllustrativeRecord,
+} from './eligibility';
 
 export interface PerformanceCalculationResult {
   totalRecordedCalls: number;
@@ -71,6 +75,12 @@ export function computePerformanceStats(
     for (const entry of ledgerEntries) {
       if (!entry || typeof entry !== 'object') continue;
       if (isIllustrativeRecord(entry) || isDraftOrArchivedRecord(entry)) continue;
+      const eRec = entry as Record<string, unknown>;
+      const isAlphaDerived =
+        (typeof eRec.source_type === 'string' && eRec.source_type.trim().toUpperCase() === 'ALPHA_CALL') ||
+        (typeof eRec.sourceCallId === 'string' && eRec.sourceCallId.trim().length > 0) ||
+        Object.prototype.hasOwnProperty.call(eRec, 'publishStatus');
+      if (isAlphaDerived && !isExplicitlyPublishedAlphaRecord(eRec)) continue;
       if (!entry.ticker || typeof entry.ticker !== 'string') continue;
       if (entry.status === 'CANCELLED') continue;
       if (entry.callType === 'WATCHLIST') continue;
@@ -111,6 +121,12 @@ export function computePerformanceStats(
     for (const call of callRecords) {
       if (!call || typeof call !== 'object') continue;
       if (isIllustrativeRecord(call) || isDraftOrArchivedRecord(call)) continue;
+      if (
+        Object.prototype.hasOwnProperty.call(call, 'publishStatus') &&
+        !isExplicitlyPublishedAlphaRecord(call)
+      ) {
+        continue;
+      }
       if (!call.ticker || typeof call.ticker !== 'string') continue;
       if (call.status === 'CANCELLED') continue;
       if (call.callType === 'WATCHLIST') continue;
@@ -120,6 +136,7 @@ export function computePerformanceStats(
       if (call.status === 'LIVE' || call.outcome === 'PENDING') {
         openCalls++;
       } else if (call.status === 'CLOSED') {
+        if (!isExplicitlyPublishedAlphaRecord(call)) continue;
         if (
           call.outcome === 'PROFIT' ||
           call.lifecycleState === 'CLOSED_PROFIT' ||

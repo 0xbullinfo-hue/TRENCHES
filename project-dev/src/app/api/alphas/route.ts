@@ -60,6 +60,10 @@ class NotFoundError extends Error {
   statusCode = 404 as const;
 }
 
+class BadRequestError extends Error {
+  statusCode = 400 as const;
+}
+
 const MOTIFS: ArtMotif[] = [
   'pill',
   'baton',
@@ -376,7 +380,18 @@ export async function POST(req: NextRequest) {
     const takeProfits = buildTakeProfits(entryMcUsd, currentMcUsd, multipliers);
 
     const pinned = Boolean(payload.pinned);
-    const publishStatus: PublicationStatus = normalizePublishStatus(payload.publishStatus) ?? 'PUBLISHED';
+    let publishStatus: PublicationStatus = 'PUBLISHED';
+    if (payload.publishStatus !== undefined) {
+      const normalizedPub = normalizePublishStatus(payload.publishStatus);
+      if (!normalizedPub) {
+        return err(
+          400,
+          'BAD_REQUEST',
+          'Invalid publishStatus; expected PUBLISHED, DRAFT, or ARCHIVED'
+        );
+      }
+      publishStatus = normalizedPub;
+    }
     const explicitDestinations = normalizeDestinations(payload.destinations);
     let callType: CallType = 'ALPHA';
     if (explicitDestinations) {
@@ -639,6 +654,9 @@ export async function POST(req: NextRequest) {
       { headers: NO_STORE }
     );
   } catch (e) {
+    if (e instanceof BadRequestError) {
+      return err(400, 'BAD_REQUEST', e.message);
+    }
     if (e instanceof ConflictError) {
       return err(409, 'CONFLICT', e.message);
     }
@@ -946,7 +964,15 @@ export async function PATCH(req: NextRequest) {
         );
       }
 
-      const nextPubStatus = normalizePublishStatus(payload.publishStatus);
+      let nextPubStatus: PublicationStatus | undefined = undefined;
+      if (payload.publishStatus !== undefined) {
+        nextPubStatus = normalizePublishStatus(payload.publishStatus);
+        if (!nextPubStatus) {
+          throw new BadRequestError(
+            'Invalid publishStatus; expected PUBLISHED, DRAFT, or ARCHIVED'
+          );
+        }
+      }
       let newlyPublished: AlphaRecord | null = null;
       if (nextPubStatus) {
         target.publishStatus = nextPubStatus;
@@ -1040,6 +1066,9 @@ export async function PATCH(req: NextRequest) {
       { headers: NO_STORE }
     );
   } catch (e) {
+    if (e instanceof BadRequestError) {
+      return err(400, 'BAD_REQUEST', e.message);
+    }
     if (e instanceof ConflictError) {
       return err(409, 'CONFLICT', e.message);
     }
