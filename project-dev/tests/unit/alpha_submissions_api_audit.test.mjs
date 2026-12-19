@@ -566,6 +566,7 @@ test('Audit §4 & §5: 1-to-1 publication provenance via POST /api/alphas & Admi
     entryMarketCapUsd: 100000,
     multipliers: [2, 3],
     stopLoss: '-50%',
+    publishStatus: 'PUBLISHED',
     sourceSubmissionId: submission.id,
   };
   const rawAlpha1 = JSON.stringify(alphaPayload);

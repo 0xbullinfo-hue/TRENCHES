@@ -607,3 +607,422 @@ test('Phase 3.2 [6/6]: /api/alphas rejects malformed publishStatus instead of si
   const registry = await loadCallsRegistry();
   assert.equal(registry.length, 0);
 });
+
+test('Phase 3.3 [1/4]: POST with omitted publishStatus defaults to DRAFT, requires explicit Admin PUBLISHED, and stays out of Ledger', async () => {
+  await resetStores([], []);
+
+  // 1. Unauthorized POST without admin signature is rejected with 403
+  const unauthBody = JSON.stringify({
+    name: 'Unauthorized Token',
+    ticker: 'UNAUTH33',
+    chain: 'SOL',
+    ca: VALID_SOL_CA,
+    marketCapUsd: 100000,
+    entryMarketCapUsd: 100000,
+    multipliers: [2],
+    stopLoss: '-25%',
+    publishStatus: 'PUBLISHED',
+  });
+  const unauthRes = await alphasPost(
+    new NextRequest('http://127.0.0.1:3008/api/alphas', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: unauthBody,
+    })
+  );
+  assert.equal(unauthRes.status, 403);
+
+  // 2. Authorized POST with omitted publishStatus defaults to DRAFT (never PUBLISHED)
+  const omittedBody = JSON.stringify({
+    name: 'Omitted Status Token',
+    ticker: 'OMIT33',
+    chain: 'SOL',
+    ca: VALID_SOL_CA,
+    marketCapUsd: 400000,
+    entryMarketCapUsd: 100000,
+    multipliers: [2, 4],
+    stopLoss: '-25%',
+  });
+  const postOmittedRes = await alphasPost(
+    new NextRequest('http://127.0.0.1:3008/api/alphas', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...signAdminRequest('POST', '/api/alphas', omittedBody, 20),
+      },
+      body: omittedBody,
+    })
+  );
+  assert.equal(postOmittedRes.status, 200);
+
+  let registry = await loadCallsRegistry();
+  const omittedCall = registry.find((c) => c.ticker === '$OMIT33');
+  assert.ok(omittedCall);
+  assert.equal(omittedCall.publishStatus, 'DRAFT');
+  assert.equal(omittedCall.statusLabel, 'DRAFT');
+  assert.equal(omittedCall.publishedAt, null);
+
+  // Even if marked CLOSED + PROFIT without publishing, it remains excluded from Ledger & stats
+  const closeOmittedBody = JSON.stringify({
+    id: omittedCall.id,
+    status: 'CLOSED',
+    outcome: 'PROFIT',
+    lifecycleState: 'CLOSED_PROFIT',
+  });
+  const closeOmittedRes = await alphasPatch(
+    new NextRequest('http://127.0.0.1:3008/api/alphas', {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        ...signAdminRequest('PATCH', '/api/alphas', closeOmittedBody, 21),
+      },
+      body: closeOmittedBody,
+    })
+  );
+  assert.equal(closeOmittedRes.status, 200);
+
+  let ledgerNow = await getPublicLedgerData();
+  assert.equal(ledgerNow.entries.length, 0);
+  assert.equal(ledgerNow.resolvedTotal, 0);
+  assert.equal(ledgerNow.stats.resolvedCalls, 0);
+  assert.equal(ledgerNow.stats.openCalls, 0);
+
+  // 3. Authorized POST with explicit publishStatus: 'PUBLISHED' publishes immediately
+  const explicitPubBody = JSON.stringify({
+    name: 'Explicit Published Token',
+    ticker: 'XPUB33',
+    chain: 'BSC',
+    ca: VALID_EVM_CA,
+    marketCapUsd: 500000,
+    entryMarketCapUsd: 100000,
+    multipliers: [2, 5],
+    stopLoss: '-25%',
+    publishStatus: 'PUBLISHED',
+  });
+  const postPubRes = await alphasPost(
+    new NextRequest('http://127.0.0.1:3008/api/alphas', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...signAdminRequest('POST', '/api/alphas', explicitPubBody, 22),
+      },
+      body: explicitPubBody,
+    })
+  );
+  assert.equal(postPubRes.status, 200);
+
+  registry = await loadCallsRegistry();
+  const publishedCall = registry.find((c) => c.ticker === '$XPUB33');
+  assert.ok(publishedCall);
+  assert.equal(publishedCall.publishStatus, 'PUBLISHED');
+  assert.ok(publishedCall.publishedAt);
+
+  // Open published call counts as active, not resolved; omitted draft stays excluded
+  ledgerNow = await getPublicLedgerData();
+  assert.equal(ledgerNow.entries.length, 0);
+  assert.equal(ledgerNow.activeCallsCount, 1);
+});
+
+test('Phase 3.3 [2/4]: POST fails closed (400) for null, empty, malformed, PENDING, or REVIEW status', async () => {
+  await resetStores([], []);
+
+  for (const [i, badStatus] of [null, '', '   ', 42, 'MALFORMED', 'PENDING', 'REVIEW'].entries()) {
+    const body = JSON.stringify({
+      name: 'Invalid Status Token',
+      ticker: `INV${i}`,
+      chain: 'SOL',
+      ca: VALID_SOL_CA,
+      marketCapUsd: 100000,
+      entryMarketCapUsd: 100000,
+      multipliers: [2],
+      stopLoss: '-25%',
+      publishStatus: badStatus,
+    });
+    const res = await alphasPost(
+      new NextRequest('http://127.0.0.1:3008/api/alphas', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...signAdminRequest('POST', '/api/alphas', body, 30 + i),
+        },
+        body,
+      })
+    );
+    assert.equal(res.status, 400, `POST must reject publishStatus=${JSON.stringify(badStatus)}`);
+  }
+
+  assert.equal((await loadCallsRegistry()).length, 0);
+});
+
+test('Phase 3.3 [3/4]: PATCH preserves status when omitted, keeps DRAFT unpublished, and publishes only on authorized PUBLISHED', async () => {
+  await resetStores([], []);
+
+  // Create one DRAFT (via omitted publishStatus) and one ARCHIVED record
+  const createDraftBody = JSON.stringify({
+    name: 'Patch Draft',
+    ticker: 'PDRFT',
+    chain: 'SOL',
+    ca: VALID_SOL_CA,
+    marketCapUsd: 300000,
+    entryMarketCapUsd: 100000,
+    multipliers: [2, 3],
+    stopLoss: '-25%',
+  });
+  await alphasPost(
+    new NextRequest('http://127.0.0.1:3008/api/alphas', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...signAdminRequest('POST', '/api/alphas', createDraftBody, 40),
+      },
+      body: createDraftBody,
+    })
+  );
+
+  const createArchBody = JSON.stringify({
+    name: 'Patch Archived',
+    ticker: 'PARCH',
+    chain: 'BSC',
+    ca: VALID_EVM_CA,
+    marketCapUsd: 200000,
+    entryMarketCapUsd: 100000,
+    multipliers: [2],
+    stopLoss: '-25%',
+    publishStatus: 'ARCHIVED',
+  });
+  await alphasPost(
+    new NextRequest('http://127.0.0.1:3008/api/alphas', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...signAdminRequest('POST', '/api/alphas', createArchBody, 41),
+      },
+      body: createArchBody,
+    })
+  );
+
+  let registry = await loadCallsRegistry();
+  const draftRec = registry.find((c) => c.ticker === '$PDRFT');
+  const archRec = registry.find((c) => c.ticker === '$PARCH');
+  assert.equal(draftRec.publishStatus, 'DRAFT');
+  assert.equal(archRec.publishStatus, 'ARCHIVED');
+
+  // PATCH with omitted publishStatus preserves DRAFT and ARCHIVED
+  const patchDraftOmit = JSON.stringify({
+    id: draftRec.id,
+    summary: 'Updated draft summary',
+    status: 'CLOSED',
+    outcome: 'PROFIT',
+    lifecycleState: 'CLOSED_PROFIT',
+  });
+  const res1 = await alphasPatch(
+    new NextRequest('http://127.0.0.1:3008/api/alphas', {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        ...signAdminRequest('PATCH', '/api/alphas', patchDraftOmit, 42),
+      },
+      body: patchDraftOmit,
+    })
+  );
+  assert.equal(res1.status, 200);
+
+  const patchArchOmit = JSON.stringify({
+    id: archRec.id,
+    summary: 'Updated archived summary',
+  });
+  const res2 = await alphasPatch(
+    new NextRequest('http://127.0.0.1:3008/api/alphas', {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        ...signAdminRequest('PATCH', '/api/alphas', patchArchOmit, 43),
+      },
+      body: patchArchOmit,
+    })
+  );
+  assert.equal(res2.status, 200);
+
+  registry = await loadCallsRegistry();
+  assert.equal(registry.find((c) => c.id === draftRec.id).publishStatus, 'DRAFT');
+  assert.equal(registry.find((c) => c.id === draftRec.id).publishedAt, null);
+  assert.equal(registry.find((c) => c.id === archRec.id).publishStatus, 'ARCHIVED');
+  assert.equal((await getPublicLedgerData()).entries.length, 0);
+
+  // PATCH with explicit DRAFT keeps it unpublished
+  const patchExplicitDraft = JSON.stringify({
+    id: draftRec.id,
+    publishStatus: 'DRAFT',
+    summary: 'Still a draft',
+  });
+  const res3 = await alphasPatch(
+    new NextRequest('http://127.0.0.1:3008/api/alphas', {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        ...signAdminRequest('PATCH', '/api/alphas', patchExplicitDraft, 44),
+      },
+      body: patchExplicitDraft,
+    })
+  );
+  assert.equal(res3.status, 200);
+  registry = await loadCallsRegistry();
+  assert.equal(registry.find((c) => c.id === draftRec.id).publishStatus, 'DRAFT');
+  assert.equal((await getPublicLedgerData()).entries.length, 0);
+
+  // Unauthorized PATCH with explicit PUBLISHED fails closed (403)
+  const unauthPatch = JSON.stringify({
+    id: draftRec.id,
+    publishStatus: 'PUBLISHED',
+  });
+  const resUnauth = await alphasPatch(
+    new NextRequest('http://127.0.0.1:3008/api/alphas', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: unauthPatch,
+    })
+  );
+  assert.equal(resUnauth.status, 403);
+  registry = await loadCallsRegistry();
+  assert.equal(registry.find((c) => c.id === draftRec.id).publishStatus, 'DRAFT');
+
+  // Authorized Admin PATCH with explicit PUBLISHED transitions DRAFT -> PUBLISHED and enters Ledger
+  const resPub = await alphasPatch(
+    new NextRequest('http://127.0.0.1:3008/api/alphas', {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        ...signAdminRequest('PATCH', '/api/alphas', unauthPatch, 45),
+      },
+      body: unauthPatch,
+    })
+  );
+  assert.equal(resPub.status, 200);
+
+  registry = await loadCallsRegistry();
+  const nowPub = registry.find((c) => c.id === draftRec.id);
+  assert.equal(nowPub.publishStatus, 'PUBLISHED');
+  assert.ok(nowPub.publishedAt);
+
+  // PATCH with omitted publishStatus preserves PUBLISHED
+  const patchPubOmit = JSON.stringify({
+    id: draftRec.id,
+    summary: 'Edited published summary',
+  });
+  const resPubOmit = await alphasPatch(
+    new NextRequest('http://127.0.0.1:3008/api/alphas', {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        ...signAdminRequest('PATCH', '/api/alphas', patchPubOmit, 46),
+      },
+      body: patchPubOmit,
+    })
+  );
+  assert.equal(resPubOmit.status, 200);
+  registry = await loadCallsRegistry();
+  assert.equal(registry.find((c) => c.id === draftRec.id).publishStatus, 'PUBLISHED');
+
+  const ledgerNow = await getPublicLedgerData();
+  assert.deepEqual(
+    ledgerNow.entries.map((e) => e.id),
+    [draftRec.id]
+  );
+  assert.equal(ledgerNow.stats.resolvedCalls, 1);
+  assert.equal(ledgerNow.stats.winRate, 100);
+});
+
+test('Phase 3.3 [4/4]: Admin Call Editor Save & Publish workflow explicitly submits PUBLISHED on edit', async () => {
+  const draftItem = {
+    id: 'edit-draft-33',
+    name: 'Edit Draft Token',
+    ticker: '$ED33',
+    chain: 'SOL',
+    quoteToken: 'SOL',
+    status: 'LIVE',
+    statusLabel: 'DRAFT',
+    category: 'NEW',
+    allocationLabel: 'Allocation',
+    allocation: '15.0 SOL',
+    risk: 3,
+    riskRewardRatio: 'Risk Lvl 3/5',
+    stopLoss: '-25% SL',
+    takeProfits: [{ label: '2x', multiple: 2, hit: false }],
+    pinned: false,
+    pinnedAt: null,
+    entryMarketCap: '$100K',
+    entryMarketCapUsd: 100000,
+    minTier: 'LAB_MEMBER',
+    minTierLabel: 'Lab Member',
+    minBalanceRequired: 1,
+    locked: false,
+    endsAt: null,
+    ca: VALID_SOL_CA,
+    links: [],
+    summary: 'Draft summary',
+    marketCap: '$100K',
+    marketCapUsd: 100000,
+    volume24h: '—',
+    netInflow24h: '—',
+    change24hPct: null,
+    age: '10m',
+    ageMinutes: 10,
+    caller: '@TrenchLabsAdmin',
+    callerWinRate: '—',
+    deployedVia: 'https://trenchlabshq.xyz',
+    callType: 'ALPHA',
+    isMaxAlpha: false,
+    destinations: ['ALPHA'],
+    publishStatus: 'DRAFT',
+    sparkline: [],
+    art: {
+      bgFrom: '#161C24',
+      bgTo: '#0A0E13',
+      accent: '#34D399',
+      secondary: '#6EE7B7',
+      motif: 'pill',
+      badgeText: 'SOL',
+    },
+  };
+
+  let capturedUpdate = null;
+  const view = await mountNode(
+    React.createElement(AdminWorkspace, {
+      items: [draftItem],
+      campaigns: [],
+      onCreateCall: async () => true,
+      onUpdateCall: async (id, updates) => {
+        capturedUpdate = { id, updates };
+        return true;
+      },
+      onDeleteCall: async () => true,
+      onTogglePin: async () => true,
+      onSetOutcome: async () => true,
+      onInspect: () => {},
+      onToast: () => {},
+    })
+  );
+
+  try {
+    await act(async () => {
+      view.container
+        .querySelector('[data-testid="admin-status-tab-draft"]')
+        .dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    await act(async () => {
+      view.container
+        .querySelector('button[aria-label="Edit $ED33"]')
+        .dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    const pubBtn = view.container.querySelector('[data-testid="admin-publish-now-btn"]');
+    assert.ok(pubBtn);
+    assert.ok(pubBtn.textContent.includes('Save & Publish'));
+    await act(async () => {
+      pubBtn.dispatchEvent(new dom.Event('click', { bubbles: true }));
+    });
+    assert.equal(capturedUpdate?.id, 'edit-draft-33');
+    assert.equal(capturedUpdate?.updates?.publishStatus, 'PUBLISHED');
+  } finally {
+    await view.cleanup();
+  }
+});

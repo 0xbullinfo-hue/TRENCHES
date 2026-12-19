@@ -380,7 +380,7 @@ export async function POST(req: NextRequest) {
     const takeProfits = buildTakeProfits(entryMcUsd, currentMcUsd, multipliers);
 
     const pinned = Boolean(payload.pinned);
-    let publishStatus: PublicationStatus = 'PUBLISHED';
+    let publishStatus: PublicationStatus = 'DRAFT';
     if (payload.publishStatus !== undefined) {
       const normalizedPub = normalizePublishStatus(payload.publishStatus);
       if (!normalizedPub) {
