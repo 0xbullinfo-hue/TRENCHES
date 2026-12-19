@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { LedgerMethodologyExplainer } from './LedgerMethodologyExplainer';
 
@@ -24,7 +24,36 @@ export function LedgerHeaderStatus({
   lastUpdatedLabel,
 }: LedgerHeaderStatusProps) {
   const [open, setOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
   const panelId = 'ledger-methodology-panel';
+
+  const closePanel = () => {
+    setOpen(false);
+    const focusToggle = () => toggleRef.current?.focus();
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(focusToggle);
+    } else {
+      focusToggle();
+    }
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+        const focusToggle = () => toggleRef.current?.focus();
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(focusToggle);
+        } else {
+          focusToggle();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
 
   return (
     <div className="space-y-3">
@@ -44,6 +73,7 @@ export function LedgerHeaderStatus({
           Last updated: {lastUpdatedLabel ?? 'Awaiting publication'}
         </span>
         <button
+          ref={toggleRef}
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
@@ -57,7 +87,7 @@ export function LedgerHeaderStatus({
       </div>
 
       <div id={panelId} hidden={!open}>
-        {open && <LedgerMethodologyExplainer onClose={() => setOpen(false)} />}
+        {open && <LedgerMethodologyExplainer onClose={closePanel} />}
       </div>
     </div>
   );

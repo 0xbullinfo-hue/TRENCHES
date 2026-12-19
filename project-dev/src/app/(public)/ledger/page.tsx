@@ -45,7 +45,7 @@ export default async function PublicLedgerPage(props: {
                   : 'bg-graphite-750 text-text-secondary border-graphite-600'
                 }`}
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
+              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{resolvedTotal > 0 ? 'Resolved Call Ledger' : 'Awaiting Publication'}</span>
             </span>
           </div>

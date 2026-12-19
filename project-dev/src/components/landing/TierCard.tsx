@@ -70,7 +70,7 @@ export function TierCard({
               {thresholdLabel}
             </div>
           ) : (
-            <div className="font-mono text-[11px] text-text-secondary font-medium pt-0.5 select-none">
+            <div aria-hidden="true" className="font-mono text-[11px] text-text-secondary font-medium pt-0.5 select-none">
               —
             </div>
           )}
@@ -80,7 +80,7 @@ export function TierCard({
         <ul className="space-y-2.5 pt-4 border-t border-default">
           {features.map((feature, idx) => (
             <li key={idx} className="flex items-start gap-2">
-              <span className="text-mint-400 font-bold text-xs select-none leading-none pt-0.5">✓</span>
+              <span aria-hidden="true" className="text-mint-400 font-bold text-xs select-none leading-none pt-0.5">✓</span>
               <span className="font-sans text-xs text-text-primary leading-tight">{feature}</span>
             </li>
           ))}

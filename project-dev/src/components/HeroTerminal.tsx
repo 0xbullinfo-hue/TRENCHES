@@ -58,19 +58,19 @@ export const HeroTerminal: React.FC = () => {
         {/* Soft-Launch Status Strip */}
         <div className="mb-6 flex flex-wrap items-center gap-2 sm:gap-3">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-badge bg-surface border border-default font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
-            <span className="w-1.5 h-1.5 rounded-full bg-status-success" />
+            <span className="w-1.5 h-1.5 rounded-full bg-status-success" aria-hidden="true" />
             <span className="text-text-secondary">TOKEN:</span>
             <span className="text-text-primary">LIVE</span>
           </div>
 
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-badge bg-surface border border-default font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
-            <span className="w-1.5 h-1.5 rounded-full bg-status-success" />
+            <span className="w-1.5 h-1.5 rounded-full bg-status-success" aria-hidden="true" />
             <span className="text-text-secondary">COMMUNITY:</span>
             <span className="text-text-primary">OPEN</span>
           </div>
 
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-badge bg-surface border border-default font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
-            <span className="w-1.5 h-1.5 rounded-full bg-status-success" />
+            <span className="w-1.5 h-1.5 rounded-full bg-status-success" aria-hidden="true" />
             <span className="text-text-secondary">DASHBOARD:</span>
             <span className="text-mint-400">LIVE TERMINAL</span>
           </div>
@@ -96,11 +96,11 @@ export const HeroTerminal: React.FC = () => {
                   href={communityUrl}
                   target="_blank"
                   rel="noreferrer"
-                  role="button" className="w-full h-12 px-6 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans font-semibold text-sm sm:text-base tracking-wide uppercase flex items-center justify-center gap-2.5 transition-colors cursor-pointer tl-focus-ring"
+                  className="w-full h-12 px-6 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans font-semibold text-sm sm:text-base tracking-wide uppercase flex items-center justify-center gap-2.5 transition-colors cursor-pointer tl-focus-ring"
                 >
-                  <Send className="w-4 h-4 fill-current" />
+                  <Send className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
                   <span>JOIN THE SOFT LAUNCH</span>
-                  <ArrowUpRight className="w-5 h-5 stroke-[2.5]" />
+                  <ArrowUpRight className="w-5 h-5 stroke-[2.5] shrink-0" aria-hidden="true" />
                 </a>
                 <p className="font-sans text-xs text-text-secondary text-center pt-2">
                   Get early access updates, launch announcements and community access.
@@ -121,7 +121,7 @@ export const HeroTerminal: React.FC = () => {
 
                 {BUY_LOCK ? (
                   <LaunchLockedButton className="h-12 min-h-[44px] px-3 sm:px-4 rounded-input font-sans font-bold text-xs sm:text-sm uppercase tracking-wide flex items-center justify-center gap-2">
-                    <span className="text-text-secondary">⚡</span>
+                    <span className="text-text-secondary" aria-hidden="true">⚡</span>
                     <span>VIEW $H42</span>
                   </LaunchLockedButton>
                 ) : (
@@ -131,9 +131,9 @@ export const HeroTerminal: React.FC = () => {
                     rel="noreferrer"
                     className="h-12 min-h-[44px] px-3 sm:px-4 rounded-input bg-transparent hover:bg-mint-900/40 active:bg-mint-900/60 border border-accent hover:border-mint-500 text-mint-400 font-sans font-medium text-xs sm:text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer tl-focus-ring"
                   >
-                    <span className="text-mint-400">⚡</span>
+                    <span className="text-mint-400" aria-hidden="true">⚡</span>
                     <span>VIEW $H42</span>
-                    <ArrowUpRight className="w-4 h-4 text-mint-400 stroke-[2]" />
+                    <ArrowUpRight className="w-4 h-4 text-mint-400 stroke-[2] shrink-0" aria-hidden="true" />
                   </a>
                 )}
               </div>
@@ -166,7 +166,7 @@ export const HeroTerminal: React.FC = () => {
                 {m.label}
               </div>
               <div
-                className={`font-sans text-lg sm:text-xl xl:text-2xl font-semibold tracking-tight whitespace-nowrap ${m.highlight ? 'text-mint-400' : 'text-text-primary'
+                className={`font-sans text-lg sm:text-xl xl:text-2xl font-semibold tracking-tight sm:whitespace-nowrap ${m.highlight ? 'text-mint-400' : 'text-text-primary'
                   }`}
               >
                 {m.value}

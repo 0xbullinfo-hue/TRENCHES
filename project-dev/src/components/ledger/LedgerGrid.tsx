@@ -271,10 +271,14 @@ export function LedgerGrid({
               {formattedLastUpdated ? ` · Updated ${formattedLastUpdated}` : ''}
             </span>
             <div className="flex items-center gap-2">
-              <span className="font-sans text-xs font-bold uppercase tracking-wider text-text-secondary">
+              <label
+                htmlFor="ledger-sort-select"
+                className="font-sans text-xs font-bold uppercase tracking-wider text-text-secondary"
+              >
                 Sort:
-              </span>
+              </label>
               <select
+                id="ledger-sort-select"
                 aria-label="Sort ledger entries"
                 value={currentSort}
                 onChange={(e) => handleFilterSort(e.target.value as 'newest' | 'multi')}

@@ -66,7 +66,7 @@ export const HowItWorksSection: React.FC = () => {
                       {stage.step}
                     </span>
                     <div className="w-9 h-9 rounded-input bg-graphite-850 flex items-center justify-center text-text-secondary">
-                      <Icon className="w-4 h-4 text-mint-400" />
+                      <Icon className="w-4 h-4 text-mint-400" aria-hidden="true" />
                     </div>
                   </div>
                   <h3 className="font-sans text-base font-extrabold text-text-primary uppercase tracking-wider mb-2">

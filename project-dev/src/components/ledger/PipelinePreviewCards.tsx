@@ -86,7 +86,7 @@ export const PipelinePreviewCards: React.FC<PipelinePreviewCardsProps> = ({
                   {/* Max Recorded Multiple */}
                   <div className="text-right shrink-0">
                     <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 font-sans text-base font-black tnum">
-                      <TrendingUp className="w-3.5 h-3.5 stroke-[3]" />
+                      <TrendingUp className="w-3.5 h-3.5 stroke-[3]" aria-hidden="true" />
                       <span>{token.profitMultiple}</span>
                     </div>
                     <div className="font-sans text-[10px] text-mint-400 font-bold uppercase mt-1 tracking-wider">
@@ -100,11 +100,13 @@ export const PipelinePreviewCards: React.FC<PipelinePreviewCardsProps> = ({
                   <span className="text-text-secondary text-[11px] uppercase font-bold shrink-0">
                     CA:
                   </span>
-                  <span className="text-text-primary font-medium truncate tnum">{shortCa}</span>
+                  <span className="text-text-primary font-medium truncate tnum" title={token.contractAddress}>
+                    {shortCa}
+                  </span>
                   <button
                     type="button"
                     onClick={(e) => handleCopyCa(token.contractAddress, e)}
-                    className="text-mint-400 hover:text-mint-300 font-sans text-[11px] font-bold uppercase inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors rounded tl-focus-ring"
+                    className="min-h-[32px] px-1.5 -mx-1.5 text-mint-400 hover:text-mint-300 font-sans text-[11px] font-bold uppercase inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors rounded tl-focus-ring"
                     title="Copy Contract Address"
                     aria-label={`Copy ${token.name} contract address`}
                   >
@@ -112,16 +114,23 @@ export const PipelinePreviewCards: React.FC<PipelinePreviewCardsProps> = ({
                       <span className="text-status-error font-bold">FAILED</span>
                     ) : isCopied ? (
                       <>
-                        <Check className="w-3 h-3 text-mint-300" />
+                        <Check className="w-3 h-3 text-mint-300" aria-hidden="true" />
                         <span className="text-mint-300">COPIED</span>
                       </>
                     ) : (
                       <>
-                        <Copy className="w-3 h-3" />
+                        <Copy className="w-3 h-3" aria-hidden="true" />
                         <span>COPY</span>
                       </>
                     )}
                   </button>
+                  <span role="status" aria-live="polite" className="sr-only">
+                    {copyFailedCa === token.contractAddress
+                      ? 'Copy failed'
+                      : isCopied
+                        ? 'Contract address copied'
+                        : ''}
+                  </span>
                 </div>
 
                 {/* Milestone notes */}
@@ -160,10 +169,11 @@ export const PipelinePreviewCards: React.FC<PipelinePreviewCardsProps> = ({
                 href={token.dexUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label={`View ${token.name} (${token.ticker}) on DexScreener`}
                 className="w-full h-10 px-4 rounded-input bg-transparent hover:bg-mint-900/40 border border-accent hover:border-mint-500 text-mint-400 font-sans text-xs font-medium uppercase inline-flex items-center justify-center gap-1.5 transition-colors tl-focus-ring"
               >
                 <span>VIEW ON DEXSCREENER</span>
-                <ArrowUpRight className="w-3.5 h-3.5 text-mint-400" />
+                <ArrowUpRight className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
               </a>
             </div>
           </article>

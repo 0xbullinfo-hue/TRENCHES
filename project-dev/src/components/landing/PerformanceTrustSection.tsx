@@ -68,7 +68,7 @@ export const PerformanceTrustSection: React.FC = () => {
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-default">
-          <div>
+          <div className="min-w-0">
             <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
               TRANSPARENCY &amp; ACCOUNTABILITY
             </span>
@@ -80,24 +80,24 @@ export const PerformanceTrustSection: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 shrink-0 self-start md:self-auto">
             {error && (
               <button
                 type="button"
                 onClick={fetchStats}
                 className="h-10 px-4 rounded-input bg-transparent hover:bg-elevated border border-default text-text-secondary hover:text-text-primary font-sans text-xs font-bold uppercase inline-flex items-center gap-1.5 transition-colors cursor-pointer tl-focus-ring"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Retry</span>
               </button>
             )}
 
             <Link
               href="/ledger"
-              className="self-start md:self-auto h-10 px-5 rounded-input bg-transparent hover:bg-mint-900/40 active:bg-mint-900/60 border border-accent hover:border-mint-500 text-mint-400 font-sans text-xs font-medium uppercase tracking-wider inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0 tl-focus-ring"
+              className="h-10 px-5 rounded-input bg-transparent hover:bg-mint-900/40 active:bg-mint-900/60 border border-accent hover:border-mint-500 text-mint-400 font-sans text-xs font-medium uppercase tracking-wider inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0 tl-focus-ring whitespace-nowrap"
             >
               <span>EXPLORE FULL LEDGER</span>
-              <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
+              <ArrowUpRight className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
             </Link>
           </div>
         </div>

@@ -33,7 +33,11 @@ export const Footer: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
           {/* Brand (4 cols) */}
           <div className="lg:col-span-4 space-y-4">
-            <Link href="/" className="flex items-center gap-2.5 rounded-input focus:ring-2 focus:ring-focus focus:ring-offset-2">
+            <Link
+              href="/"
+              aria-label="TrenchLabsHQ Home"
+              className="inline-flex items-center gap-2.5 rounded-input tl-focus-ring"
+            >
               <HexCubeLogo />
               <span className="font-sans font-extrabold tracking-tight text-xl text-text-primary">
                 Trench<span className="text-mint-400">Labs</span>HQ
@@ -43,7 +47,7 @@ export const Footer: React.FC = () => {
               The premier crypto intelligence terminal in the trenches. Multi-chain curation, disciplined take-profit milestones, and community reward campaigns.
             </p>
             <div className="flex items-center gap-2 font-mono text-[11px] text-text-tertiary">
-              <span className="w-2 h-2 rounded-full bg-status-success" />
+              <span className="w-2 h-2 rounded-full bg-status-success" aria-hidden="true" />
               <span>Token: $H42 • Solana Native</span>
             </div>
           </div>
@@ -55,29 +59,29 @@ export const Footer: React.FC = () => {
             </div>
             <ul className="space-y-2">
               <li>
-                <Link href="/#hero-section" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
+                <Link href="/#hero-section" className="inline-flex items-center py-0.5 hover:text-mint-400 transition-colors rounded tl-focus-ring">
                   Home
                 </Link>
               </li>
               <li>
-                <Link href="/#how-it-works" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
+                <Link href="/#how-it-works" className="inline-flex items-center py-0.5 hover:text-mint-400 transition-colors rounded tl-focus-ring">
                   How The Lab Works
                 </Link>
               </li>
               <li>
-                <Link href="/#pipeline-section" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
+                <Link href="/#pipeline-section" className="inline-flex items-center py-0.5 hover:text-mint-400 transition-colors rounded tl-focus-ring">
                   Incubator Pipeline
                 </Link>
               </li>
               <li>
-                <Link href="/#choose-your-access" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
+                <Link href="/#choose-your-access" className="inline-flex items-center py-0.5 hover:text-mint-400 transition-colors rounded tl-focus-ring">
                   Membership Tiers
                 </Link>
               </li>
               <li>
-                <Link href="/ledger" className="hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
+                <Link href="/ledger" className="py-0.5 hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded tl-focus-ring">
                   <span>Performance Ledger</span>
-                  <ArrowUpRight className="w-3 h-3 text-mint-400" />
+                  <ArrowUpRight className="w-3 h-3 text-mint-400" aria-hidden="true" />
                 </Link>
               </li>
             </ul>
@@ -94,10 +98,10 @@ export const Footer: React.FC = () => {
                   href={communityUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded focus:ring-2 focus:ring-focus focus:ring-offset-2"
+                  className="py-0.5 hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded tl-focus-ring"
                 >
                   <span>Telegram</span>
-                  <ArrowUpRight className="w-3 h-3 text-text-tertiary" />
+                  <ArrowUpRight className="w-3 h-3 text-text-tertiary" aria-hidden="true" />
                 </a>
               </li>
               <li>
@@ -105,10 +109,10 @@ export const Footer: React.FC = () => {
                   href={SOCIAL_LINKS.x}
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded focus:ring-2 focus:ring-focus focus:ring-offset-2"
+                  className="py-0.5 hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded tl-focus-ring"
                 >
                   <span>X (Twitter)</span>
-                  <ArrowUpRight className="w-3 h-3 text-text-tertiary" />
+                  <ArrowUpRight className="w-3 h-3 text-text-tertiary" aria-hidden="true" />
                 </a>
               </li>
             </ul>
@@ -134,10 +138,10 @@ export const Footer: React.FC = () => {
                     href={BUY_LINKS.pump}
                     target="_blank"
                     rel="noreferrer"
-                    className="hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded focus:ring-2 focus:ring-focus focus:ring-offset-2"
+                    className="py-0.5 hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded tl-focus-ring"
                   >
                     <span>Buy on Pump.fun</span>
-                    <ArrowUpRight className="w-3 h-3 text-mint-400" />
+                    <ArrowUpRight className="w-3 h-3 text-mint-400" aria-hidden="true" />
                   </a>
                 )}
               </li>
@@ -146,14 +150,14 @@ export const Footer: React.FC = () => {
                   href={SOLSCAN.token(GENESIS_MINT)}
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded focus:ring-2 focus:ring-focus focus:ring-offset-2"
+                  className="py-0.5 hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded tl-focus-ring"
                 >
                   <span>Solscan SPL Explorer</span>
-                  <ArrowUpRight className="w-3 h-3 text-text-tertiary" />
+                  <ArrowUpRight className="w-3 h-3 text-text-tertiary" aria-hidden="true" />
                 </a>
               </li>
               <li>
-                <Link href="/dashboard" className="hover:text-mint-400 transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2">
+                <Link href="/dashboard" className="inline-flex items-center py-0.5 hover:text-mint-400 transition-colors rounded tl-focus-ring">
                   Terminal Login
                 </Link>
               </li>
@@ -174,7 +178,7 @@ export const Footer: React.FC = () => {
         {/* Bottom Copyright & Back to Top Row */}
         <div className="pt-6 border-t border-default flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
           <div className="flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-status-success" />
+            <span className="w-1.5 h-1.5 rounded-full bg-status-success" aria-hidden="true" />
             <span className="text-text-primary font-medium">
               TrenchLabsHQ © 2026 — Built in the Trenches. All rights reserved.
             </span>
@@ -183,10 +187,10 @@ export const Footer: React.FC = () => {
           <Link
             href={isHomePage ? '#hero-section' : '/#hero-section'}
             onClick={handleBackToTop}
-            className="inline-flex items-center gap-1 text-text-secondary hover:text-mint-400 font-bold uppercase transition-colors rounded focus:ring-2 focus:ring-focus focus:ring-offset-2"
+            className="inline-flex items-center gap-1 py-1 text-text-secondary hover:text-mint-400 font-bold uppercase transition-colors rounded tl-focus-ring"
           >
             <span>BACK TO TOP</span>
-            <ArrowUp className="w-3.5 h-3.5" />
+            <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
           </Link>
         </div>
       </div>

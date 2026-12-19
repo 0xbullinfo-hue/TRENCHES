@@ -36,9 +36,9 @@ export const PipelineGrid: React.FC<PipelineGridProps> = () => {
             href="/ledger"
             className="self-start md:self-auto h-10 px-5 rounded-input bg-transparent hover:bg-mint-900/40 active:bg-mint-900/60 border border-accent hover:border-mint-500 text-mint-400 font-sans text-xs font-medium uppercase tracking-wider inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0 tl-focus-ring"
           >
-            <ShieldCheck className="w-4 h-4 text-mint-400" />
+            <ShieldCheck className="w-4 h-4 text-mint-400" aria-hidden="true" />
             <span>VIEW FULL PERFORMANCE LEDGER</span>
-            <ArrowUpRight className="w-4 h-4" />
+            <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
           </Link>
         </div>
 
@@ -47,7 +47,7 @@ export const PipelineGrid: React.FC<PipelineGridProps> = () => {
 
         {/* Realised Profit Disclaimer Note */}
         <div className="rounded-card bg-surface border border-default p-5 flex items-start gap-3">
-          <AlertCircle className="w-4 h-4 text-text-secondary shrink-0 mt-0.5" />
+          <AlertCircle className="w-4 h-4 text-text-secondary shrink-0 mt-0.5" aria-hidden="true" />
           <p className="font-sans text-xs text-text-secondary leading-relaxed">
             <strong className="text-text-primary">PERFORMANCE DISCLOSURE:</strong> Peak market-cap multiples reflect the highest recorded valuation following the original research call timestamp. Peak multiple performance does not guarantee realized profit; actual investor returns depend on individual trade timing, execution, slippage, liquidity, and risk management.
           </p>

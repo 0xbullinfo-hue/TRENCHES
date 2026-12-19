@@ -27,7 +27,7 @@ export const AlphaIntelligencePreview: React.FC = () => {
             <div className="space-y-3">
               <div className="p-5 rounded-card bg-surface border border-default space-y-1">
                 <div className="flex items-center gap-2 text-mint-400 font-mono text-xs font-bold uppercase">
-                  <Target className="w-4 h-4" />
+                  <Target className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Entry &amp; Target Valuation</span>
                 </div>
                 <p className="font-sans text-xs text-text-secondary leading-relaxed">
@@ -37,7 +37,7 @@ export const AlphaIntelligencePreview: React.FC = () => {
 
               <div className="p-5 rounded-card bg-surface border border-default space-y-1">
                 <div className="flex items-center gap-2 text-mint-400 font-mono text-xs font-bold uppercase">
-                  <Shield className="w-4 h-4" />
+                  <Shield className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Risk Parameter &amp; Invalidation (SL)</span>
                 </div>
                 <p className="font-sans text-xs text-text-secondary leading-relaxed">
@@ -47,7 +47,7 @@ export const AlphaIntelligencePreview: React.FC = () => {
 
               <div className="p-5 rounded-card bg-surface border border-default space-y-1">
                 <div className="flex items-center gap-2 text-text-primary font-mono text-xs font-bold uppercase">
-                  <Activity className="w-4 h-4 text-mint-400" />
+                  <Activity className="w-4 h-4 text-mint-400 shrink-0" aria-hidden="true" />
                   <span>Verified Contract Address &amp; Provider Freshness</span>
                 </div>
                 <p className="font-sans text-xs text-text-secondary leading-relaxed">
@@ -115,14 +115,16 @@ export const AlphaIntelligencePreview: React.FC = () => {
               </div>
 
               {/* CA Row */}
-              <div className="px-3 py-2 rounded-input bg-graphite-850 flex items-center justify-between font-mono text-xs">
-                <span className="text-text-secondary text-[11px]">CA: SAMPLE1111111111111111111111111111111111111</span>
-                <span className="text-mint-400 text-[11px] font-bold">FORMAT SPEC</span>
+              <div className="px-3 py-2 rounded-input bg-graphite-850 flex items-center justify-between gap-2 font-mono text-xs min-w-0">
+                <span className="text-text-secondary text-[11px] truncate min-w-0">
+                  CA: SAMPLE1111111111111111111111111111111111111
+                </span>
+                <span className="text-mint-400 text-[11px] font-bold shrink-0">FORMAT SPEC</span>
               </div>
 
               {/* Bottom Notice */}
               <div className="pt-2 flex items-center gap-2 text-[11px] font-sans text-text-secondary">
-                <Info className="w-3.5 h-3.5 text-text-secondary shrink-0" />
+                <Info className="w-3.5 h-3.5 text-text-secondary shrink-0" aria-hidden="true" />
                 <span>Illustrative call anatomy representation. Not live advice or active recommendations.</span>
               </div>
             </div>

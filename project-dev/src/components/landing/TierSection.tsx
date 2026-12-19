@@ -291,10 +291,10 @@ export async function TierSection() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-default bg-canvas font-sans text-xs uppercase tracking-wider text-text-secondary">
-                  <th className="py-3.5 px-6 font-bold">Feature</th>
-                  <th className="py-3.5 px-4 font-bold text-center w-36">Free</th>
-                  <th className="py-3.5 px-4 font-bold text-center w-48 text-text-primary">Member</th>
-                  <th className="py-3.5 px-4 font-bold text-center w-56 text-mint-400">Pro</th>
+                  <th scope="col" className="py-3.5 px-6 font-bold">Feature</th>
+                  <th scope="col" className="py-3.5 px-4 font-bold text-center w-36">Free</th>
+                  <th scope="col" className="py-3.5 px-4 font-bold text-center w-48 text-text-primary">Member</th>
+                  <th scope="col" className="py-3.5 px-4 font-bold text-center w-56 text-mint-400">Pro</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle font-sans text-xs">
@@ -306,9 +306,15 @@ export async function TierSection() {
                     <td className="py-3.5 px-4 text-center">
                       {typeof row.free === 'boolean' ? (
                         row.free ? (
-                          <Check className="w-4 h-4 text-mint-400 mx-auto" />
+                          <>
+                            <Check className="w-4 h-4 text-mint-400 mx-auto" aria-hidden="true" />
+                            <span className="sr-only">Included</span>
+                          </>
                         ) : (
-                          <Minus className="w-4 h-4 text-text-disabled mx-auto" />
+                          <>
+                            <Minus className="w-4 h-4 text-text-disabled mx-auto" aria-hidden="true" />
+                            <span className="sr-only">Not included</span>
+                          </>
                         )
                       ) : (
                         <span className="font-mono text-text-secondary">{row.free}</span>
@@ -319,9 +325,15 @@ export async function TierSection() {
                     <td className="py-3.5 px-4 text-center">
                       {typeof row.member === 'boolean' ? (
                         row.member ? (
-                          <Check className="w-4 h-4 text-mint-400 mx-auto" />
+                          <>
+                            <Check className="w-4 h-4 text-mint-400 mx-auto" aria-hidden="true" />
+                            <span className="sr-only">Included</span>
+                          </>
                         ) : (
-                          <Minus className="w-4 h-4 text-text-disabled mx-auto" />
+                          <>
+                            <Minus className="w-4 h-4 text-text-disabled mx-auto" aria-hidden="true" />
+                            <span className="sr-only">Not included</span>
+                          </>
                         )
                       ) : (
                         <span className="font-mono text-text-primary font-semibold">{row.member}</span>
@@ -332,9 +344,15 @@ export async function TierSection() {
                     <td className="py-3.5 px-4 text-center bg-mint-900/20">
                       {typeof row.pro === 'boolean' ? (
                         row.pro ? (
-                          <Check className="w-4 h-4 text-mint-400 mx-auto" />
+                          <>
+                            <Check className="w-4 h-4 text-mint-400 mx-auto" aria-hidden="true" />
+                            <span className="sr-only">Included</span>
+                          </>
                         ) : (
-                          <Minus className="w-4 h-4 text-text-disabled mx-auto" />
+                          <>
+                            <Minus className="w-4 h-4 text-text-disabled mx-auto" aria-hidden="true" />
+                            <span className="sr-only">Not included</span>
+                          </>
                         )
                       ) : (
                         <span className="font-mono text-mint-400 font-bold">{row.pro}</span>
@@ -359,7 +377,17 @@ export async function TierSection() {
                     <div className="text-[10px] text-text-secondary uppercase font-bold">FREE</div>
                     <div className="mt-1 flex items-center justify-center">
                       {typeof row.free === 'boolean' ? (
-                        row.free ? <Check className="w-3.5 h-3.5 text-mint-400" /> : <Minus className="w-3.5 h-3.5 text-text-disabled" />
+                        row.free ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
+                            <span className="sr-only">Included</span>
+                          </>
+                        ) : (
+                          <>
+                            <Minus className="w-3.5 h-3.5 text-text-disabled" aria-hidden="true" />
+                            <span className="sr-only">Not included</span>
+                          </>
+                        )
                       ) : (
                         <span className="truncate">{row.free}</span>
                       )}
@@ -369,7 +397,17 @@ export async function TierSection() {
                     <div className="text-[10px] text-text-primary uppercase font-bold">MEMBER</div>
                     <div className="mt-1 flex items-center justify-center">
                       {typeof row.member === 'boolean' ? (
-                        row.member ? <Check className="w-3.5 h-3.5 text-mint-400" /> : <Minus className="w-3.5 h-3.5 text-text-disabled" />
+                        row.member ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
+                            <span className="sr-only">Included</span>
+                          </>
+                        ) : (
+                          <>
+                            <Minus className="w-3.5 h-3.5 text-text-disabled" aria-hidden="true" />
+                            <span className="sr-only">Not included</span>
+                          </>
+                        )
                       ) : (
                         <span className="truncate text-text-primary font-semibold">{row.member}</span>
                       )}
@@ -379,7 +417,17 @@ export async function TierSection() {
                     <div className="text-[10px] text-mint-300 uppercase font-bold">PRO</div>
                     <div className="mt-1 flex items-center justify-center">
                       {typeof row.pro === 'boolean' ? (
-                        row.pro ? <Check className="w-3.5 h-3.5 text-mint-400" /> : <Minus className="w-3.5 h-3.5 text-text-disabled" />
+                        row.pro ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
+                            <span className="sr-only">Included</span>
+                          </>
+                        ) : (
+                          <>
+                            <Minus className="w-3.5 h-3.5 text-text-disabled" aria-hidden="true" />
+                            <span className="sr-only">Not included</span>
+                          </>
+                        )
                       ) : (
                         <span className="truncate text-mint-300 font-bold">{row.pro}</span>
                       )}
