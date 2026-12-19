@@ -46,9 +46,14 @@ export const PublicHeader: React.FC = () => {
 
   const isNavigatingRef = useRef(false);
   const navTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const headerBrandRef = useRef<HTMLAnchorElement | null>(null);
+  const headerSecondaryActionsRef = useRef<HTMLDivElement | null>(null);
+  const drawerDialogRef = useRef<HTMLDivElement | null>(null);
   const toggleButtonRef = useRef<HTMLButtonElement | null>(null);
   const firstMobileLinkRef = useRef<HTMLAnchorElement | null>(null);
   const restoreFocusOnCloseRef = useRef(false);
+  const pendingFocusTargetRef = useRef<HTMLElement | null>(null);
   const wasMenuOpenRef = useRef(false);
 
   const closeMobileMenu = useCallback((restoreFocus = false) => {
@@ -56,14 +61,61 @@ export const PublicHeader: React.FC = () => {
     setMobileMenuOpen(false);
   }, []);
 
-  // Close mobile menu on Escape key press and restore focus to the toggle button
+  // Keyboard handling while modal mobile drawer is open: Escape dismissal + strict Tab/Shift+Tab containment
   useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const getDialogFocusables = (): HTMLElement[] => {
+      const root = drawerDialogRef.current;
+      if (!root) return [];
+      const candidates = Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      );
+      return candidates.filter((el) => {
+        if (el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true') {
+          return false;
+        }
+        if (typeof window.getComputedStyle === 'function') {
+          const style = window.getComputedStyle(el);
+          if (style.display === 'none' || style.visibility === 'hidden') return false;
+        }
+        return true;
+      });
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && mobileMenuOpen) {
+      if (e.key === 'Escape') {
         e.preventDefault();
         closeMobileMenu(true);
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        const focusables = getDialogFocusables();
+        if (focusables.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        const insideDialog = active ? Boolean(drawerDialogRef.current?.contains(active)) : false;
+
+        if (!insideDialog) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && active === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
+
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
@@ -76,12 +128,49 @@ export const PublicHeader: React.FC = () => {
     };
   }, []);
 
-  // Manage mobile drawer focus, scroll lock, and automatic close on desktop breakpoint
+  // Manage modal drawer focus, background inert/aria-hidden isolation, scroll lock, and desktop resize cleanup
   useEffect(() => {
     if (mobileMenuOpen) {
       wasMenuOpenRef.current = true;
       const prevOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
+
+      const touchedElements: Array<{
+        el: Element;
+        prevInert: string | null;
+        prevAriaHidden: string | null;
+      }> = [];
+
+      const markInert = (el: Element | null | undefined) => {
+        if (!el) return;
+        touchedElements.push({
+          el,
+          prevInert: el.getAttribute('inert'),
+          prevAriaHidden: el.getAttribute('aria-hidden'),
+        });
+        el.setAttribute('inert', '');
+        el.setAttribute('aria-hidden', 'true');
+      };
+
+      // Isolate sibling layout regions (skip link, <main>, <footer>) from pointer, keyboard, and AT
+      const layoutParent = headerRef.current?.parentElement;
+      if (layoutParent) {
+        for (const child of Array.from(layoutParent.children)) {
+          if (child !== headerRef.current) {
+            markInert(child);
+          }
+        }
+      }
+
+      // Isolate non-toggle header elements (brand link, wallet/CTA controls) while keeping X toggle clickable
+      markInert(headerBrandRef.current);
+      if (headerSecondaryActionsRef.current) {
+        for (const child of Array.from(headerSecondaryActionsRef.current.children)) {
+          if (child !== toggleButtonRef.current) {
+            markInert(child);
+          }
+        }
+      }
 
       let rafId: number | null = null;
       let timerId: ReturnType<typeof setTimeout> | null = null;
@@ -98,7 +187,11 @@ export const PublicHeader: React.FC = () => {
       const handleBreakpoint = (ev: MediaQueryListEvent) => {
         if (ev.matches) closeMobileMenu(false);
       };
+      const handleResize = () => {
+        if (window.innerWidth >= 1024) closeMobileMenu(false);
+      };
       mq?.addEventListener?.('change', handleBreakpoint);
+      window.addEventListener('resize', handleResize);
 
       return () => {
         if (rafId !== null && typeof window.cancelAnimationFrame === 'function') {
@@ -108,11 +201,24 @@ export const PublicHeader: React.FC = () => {
           globalThis.clearTimeout(timerId);
         }
         document.body.style.overflow = prevOverflow;
+        for (const { el, prevInert, prevAriaHidden } of touchedElements) {
+          if (prevInert === null) el.removeAttribute('inert');
+          else el.setAttribute('inert', prevInert);
+          if (prevAriaHidden === null) el.removeAttribute('aria-hidden');
+          else el.setAttribute('aria-hidden', prevAriaHidden);
+        }
         mq?.removeEventListener?.('change', handleBreakpoint);
+        window.removeEventListener('resize', handleResize);
       };
     } else if (wasMenuOpenRef.current) {
       wasMenuOpenRef.current = false;
-      if (restoreFocusOnCloseRef.current) {
+      const targetEl = pendingFocusTargetRef.current;
+      pendingFocusTargetRef.current = null;
+
+      if (targetEl) {
+        if (!targetEl.hasAttribute('tabindex')) targetEl.setAttribute('tabindex', '-1');
+        targetEl.focus({ preventScroll: true });
+      } else if (restoreFocusOnCloseRef.current) {
         restoreFocusOnCloseRef.current = false;
         const focusToggle = () => toggleButtonRef.current?.focus();
         if (typeof window.requestAnimationFrame === 'function') {
@@ -236,7 +342,6 @@ export const PublicHeader: React.FC = () => {
     (sectionId: string, e: React.MouseEvent) => {
       if (effectivePath === '/') {
         e.preventDefault();
-        closeMobileMenu(false);
         setActiveSection(sectionId);
         isNavigatingRef.current = true;
         if (navTimeoutRef.current) clearTimeout(navTimeoutRef.current);
@@ -246,7 +351,9 @@ export const PublicHeader: React.FC = () => {
 
         const el = document.getElementById(sectionId);
         if (el) {
-          const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          const prefersReduced =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
           const headerHeight = window.innerWidth < 640 ? 68 : 84;
           const targetY = Math.max(0, el.getBoundingClientRect().top + window.scrollY - headerHeight);
           window.scrollTo({
@@ -254,14 +361,21 @@ export const PublicHeader: React.FC = () => {
             behavior: prefersReduced ? 'auto' : 'smooth',
           });
           window.history.pushState(null, '', `#${sectionId}`);
-          if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
-          el.focus({ preventScroll: true });
+          if (mobileMenuOpen) {
+            pendingFocusTargetRef.current = el;
+            closeMobileMenu(false);
+          } else {
+            if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+            el.focus({ preventScroll: true });
+          }
+        } else {
+          closeMobileMenu(false);
         }
       } else {
         closeMobileMenu(false);
       }
     },
-    [effectivePath, closeMobileMenu]
+    [effectivePath, mobileMenuOpen, closeMobileMenu]
   );
 
   const getDesktopNavClass = (sectionId: string) => {
@@ -288,10 +402,11 @@ export const PublicHeader: React.FC = () => {
   const communityUrl = process.env.NEXT_PUBLIC_COMMUNITY_TG_URL?.trim() || SOCIAL_LINKS.telegram;
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-canvas border-b border-default">
+    <header ref={headerRef} className="sticky top-0 z-40 w-full bg-canvas border-b border-default">
       <div className="max-w-[1360px] mx-auto px-3 sm:px-6 xl:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-3 xl:gap-4">
         {/* Left: Hex Cube Icon + Bold TrenchLabsHQ Wordmark */}
         <Link
+          ref={headerBrandRef}
           href="/"
           onClick={() => closeMobileMenu(false)}
           aria-label="TrenchLabsHQ Home"
@@ -353,7 +468,10 @@ export const PublicHeader: React.FC = () => {
         </nav>
 
         {/* Right: Community CTA, Wallet Connect & Mobile Hamburger Toggle */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 xl:gap-3 shrink-0">
+        <div
+          ref={headerSecondaryActionsRef}
+          className="flex items-center gap-1.5 sm:gap-2.5 xl:gap-3 shrink-0"
+        >
           {/* Secondary CTA in Header so Landing page maintains single primary bg-mint-400 button in Hero */}
           <a
             href={communityUrl}
@@ -425,6 +543,7 @@ export const PublicHeader: React.FC = () => {
             className="lg:hidden h-11 w-11 min-h-[44px] min-w-[44px] p-0 text-text-primary border border-default bg-surface hover:bg-elevated shrink-0"
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-navigation-drawer"
+            aria-haspopup="dialog"
             aria-label={mobileMenuOpen ? 'Close Navigation Menu' : 'Open Navigation Menu'}
           >
             {mobileMenuOpen ? (
@@ -446,73 +565,78 @@ export const PublicHeader: React.FC = () => {
         />
       )}
 
-      {/* Mobile Collapsible Navigation Drawer */}
+      {/* Mobile Modal Navigation Drawer */}
       {mobileMenuOpen && (
-        <nav
+        <div
+          ref={drawerDialogRef}
           id="mobile-navigation-drawer"
+          role="dialog"
+          aria-modal="true"
           aria-label="Mobile Navigation"
-          className="lg:hidden absolute top-full left-0 right-0 z-40 border-t border-b border-default bg-surface px-4 py-4 space-y-2 max-h-[calc(100dvh-4rem)] sm:max-h-[calc(100dvh-5rem)] overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-150"
+          className="lg:hidden absolute top-full left-0 right-0 z-40 border-t border-b border-default bg-surface max-h-[calc(100dvh-4rem)] sm:max-h-[calc(100dvh-5rem)] overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-150"
         >
-          <Link
-            ref={firstMobileLinkRef}
-            href="/#hero-section"
-            onClick={(e) => handleSectionNav('hero-section', e)}
-            aria-current={isHome && activeSection === 'hero-section' ? 'location' : undefined}
-            className={getMobileNavClass('hero-section')}
-          >
-            HOME
-          </Link>
-          <Link
-            href="/#how-it-works"
-            onClick={(e) => handleSectionNav('how-it-works', e)}
-            aria-current={isHome && activeSection === 'how-it-works' ? 'location' : undefined}
-            className={getMobileNavClass('how-it-works')}
-          >
-            HOW IT WORKS
-          </Link>
-          <Link
-            href="/#pipeline-section"
-            onClick={(e) => handleSectionNav('pipeline-section', e)}
-            aria-current={isHome && activeSection === 'pipeline-section' ? 'location' : undefined}
-            className={getMobileNavClass('pipeline-section')}
-          >
-            INCUBATOR
-          </Link>
-          <Link
-            href="/#choose-your-access"
-            onClick={(e) => handleSectionNav('choose-your-access', e)}
-            aria-current={isHome && activeSection === 'choose-your-access' ? 'location' : undefined}
-            className={getMobileNavClass('choose-your-access')}
-          >
-            MEMBERSHIP
-          </Link>
-          <Link
-            href="/ledger"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-current={isPerformanceActive ? 'page' : undefined}
-            className={`flex items-center h-12 min-h-[44px] px-4 rounded-input font-sans font-bold text-sm hover:bg-elevated hover:text-text-primary transition-colors uppercase tracking-wider tl-focus-ring ${isPerformanceActive
-                ? 'text-mint-400 font-black bg-elevated border border-accent'
-                : 'text-text-secondary border border-transparent'
-              }`}
-          >
-            PERFORMANCE
-          </Link>
-          <div className="pt-2">
-            <a
-              href={communityUrl}
-              target="_blank"
-              rel="noreferrer"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center justify-between h-12 min-h-[44px] px-4 rounded-input bg-transparent border border-accent text-mint-400 hover:bg-mint-900/40 hover:border-mint-500 font-sans font-black text-sm uppercase tracking-wider transition-colors tl-focus-ring"
+          <nav aria-label="Mobile Navigation" className="px-4 py-4 space-y-2">
+            <Link
+              ref={firstMobileLinkRef}
+              href="/#hero-section"
+              onClick={(e) => handleSectionNav('hero-section', e)}
+              aria-current={isHome && activeSection === 'hero-section' ? 'location' : undefined}
+              className={getMobileNavClass('hero-section')}
             >
-              <span className="flex items-center gap-2">
-                <Send className="w-4 h-4 fill-current" aria-hidden="true" />
-                <span>JOIN COMMUNITY</span>
-              </span>
-              <ArrowUpRight className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
-            </a>
-          </div>
-        </nav>
+              HOME
+            </Link>
+            <Link
+              href="/#how-it-works"
+              onClick={(e) => handleSectionNav('how-it-works', e)}
+              aria-current={isHome && activeSection === 'how-it-works' ? 'location' : undefined}
+              className={getMobileNavClass('how-it-works')}
+            >
+              HOW IT WORKS
+            </Link>
+            <Link
+              href="/#pipeline-section"
+              onClick={(e) => handleSectionNav('pipeline-section', e)}
+              aria-current={isHome && activeSection === 'pipeline-section' ? 'location' : undefined}
+              className={getMobileNavClass('pipeline-section')}
+            >
+              INCUBATOR
+            </Link>
+            <Link
+              href="/#choose-your-access"
+              onClick={(e) => handleSectionNav('choose-your-access', e)}
+              aria-current={isHome && activeSection === 'choose-your-access' ? 'location' : undefined}
+              className={getMobileNavClass('choose-your-access')}
+            >
+              MEMBERSHIP
+            </Link>
+            <Link
+              href="/ledger"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-current={isPerformanceActive ? 'page' : undefined}
+              className={`flex items-center h-12 min-h-[44px] px-4 rounded-input font-sans font-bold text-sm hover:bg-elevated hover:text-text-primary transition-colors uppercase tracking-wider tl-focus-ring ${isPerformanceActive
+                  ? 'text-mint-400 font-black bg-elevated border border-accent'
+                  : 'text-text-secondary border border-transparent'
+                }`}
+            >
+              PERFORMANCE
+            </Link>
+            <div className="pt-2">
+              <a
+                href={communityUrl}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-between h-12 min-h-[44px] px-4 rounded-input bg-transparent border border-accent text-mint-400 hover:bg-mint-900/40 hover:border-mint-500 font-sans font-black text-sm uppercase tracking-wider transition-colors tl-focus-ring"
+              >
+                <span className="flex items-center gap-2">
+                  <Send className="w-4 h-4 fill-current" aria-hidden="true" />
+                  <span>JOIN COMMUNITY</span>
+                </span>
+                <ArrowUpRight className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
+              </a>
+            </div>
+          </nav>
+        </div>
       )}
     </header>
   );

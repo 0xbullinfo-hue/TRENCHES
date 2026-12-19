@@ -76,22 +76,44 @@ const mockGenesis = {
   disconnectDemoOrWallet: async () => {},
 };
 
-test('Phase 4 [1/4]: PublicHeader exposes aria-controls, aria-current, Escape close and body scroll lock', async () => {
-  const view = await mount(
-    React.createElement(
-      GenesisContext.Provider,
-      { value: mockGenesis },
-      React.createElement(PublicHeader)
-    )
-  );
+test('Phase 4 [1/4]: PublicHeader exposes modal dialog semantics, aria-controls, aria-current, inert background, Escape close and scroll lock', async () => {
+  const wrapper = dom.document.createElement('div');
+  const bgMain = dom.document.createElement('main');
+  bgMain.setAttribute('id', 'main-content');
+  const headerMount = dom.document.createElement('div');
+  wrapper.appendChild(headerMount);
+  wrapper.appendChild(bgMain);
+  dom.document.body.appendChild(wrapper);
+
+  let root;
+  await act(async () => {
+    root = createRoot(wrapper);
+    root.render(
+      React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(
+          GenesisContext.Provider,
+          { value: mockGenesis },
+          React.createElement(PublicHeader)
+        ),
+        React.createElement('main', { id: 'main-content' }, 'Main content')
+      )
+    );
+  });
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 20));
+  });
+
   try {
-    const toggle = view.container.querySelector('button[aria-controls="mobile-navigation-drawer"]');
+    const toggle = wrapper.querySelector('button[aria-controls="mobile-navigation-drawer"]');
     assert.ok(toggle, 'Mobile toggle references drawer via aria-controls');
     assert.equal(toggle.getAttribute('aria-expanded'), 'false');
-    assert.equal(view.container.querySelector('#mobile-navigation-drawer'), null);
+    assert.equal(toggle.getAttribute('aria-haspopup'), 'dialog');
+    assert.equal(wrapper.querySelector('#mobile-navigation-drawer'), null);
 
     // Desktop nav marks HOME as active location on '/'
-    const desktopNav = view.container.querySelector('nav[aria-label="Public Navigation"]');
+    const desktopNav = wrapper.querySelector('nav[aria-label="Public Navigation"]');
     assert.ok(desktopNav);
     const homeLink = desktopNav.querySelector('a[href="/#hero-section"]');
     assert.equal(homeLink.getAttribute('aria-current'), 'location');
@@ -102,16 +124,27 @@ test('Phase 4 [1/4]: PublicHeader exposes aria-controls, aria-current, Escape cl
     await click(toggle);
 
     assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-    const drawer = view.container.querySelector('#mobile-navigation-drawer');
-    assert.ok(drawer, 'Mobile drawer renders with nav semantics');
-    assert.equal(drawer.tagName.toLowerCase(), 'nav');
+    const drawer = wrapper.querySelector('#mobile-navigation-drawer');
+    assert.ok(drawer, 'Mobile drawer renders with modal dialog semantics');
+    assert.equal(drawer.getAttribute('role'), 'dialog');
+    assert.equal(drawer.getAttribute('aria-modal'), 'true');
     assert.equal(drawer.getAttribute('aria-label'), 'Mobile Navigation');
+    const innerNav = drawer.querySelector('nav[aria-label="Mobile Navigation"]');
+    assert.ok(innerNav, 'Modal dialog wraps semantic navigation landmark');
     assert.equal(dom.document.body.style.overflow, 'hidden', 'Background scroll locked while open');
+
+    const mainEl = wrapper.querySelector('#main-content');
+    assert.equal(mainEl.hasAttribute('inert'), true, 'Background main is inert while drawer is open');
+    assert.equal(
+      mainEl.getAttribute('aria-hidden'),
+      'true',
+      'Background main is hidden from AT while drawer is open'
+    );
 
     const mobileHome = drawer.querySelector('a[href="/#hero-section"]');
     assert.equal(mobileHome.getAttribute('aria-current'), 'location');
 
-    // Escape closes mobile drawer and unlocks body scroll
+    // Escape closes mobile drawer, unlocks body scroll, and restores background main
     await act(async () => {
       dom.window.dispatchEvent(
         Object.assign(new dom.Event('keydown', { bubbles: true }), { key: 'Escape' })
@@ -121,11 +154,16 @@ test('Phase 4 [1/4]: PublicHeader exposes aria-controls, aria-current, Escape cl
       await new Promise((r) => setTimeout(r, 15));
     });
 
-    assert.equal(view.container.querySelector('#mobile-navigation-drawer'), null);
+    assert.equal(wrapper.querySelector('#mobile-navigation-drawer'), null);
     assert.equal(toggle.getAttribute('aria-expanded'), 'false');
     assert.equal(dom.document.body.style.overflow || '', '');
+    assert.equal(mainEl.hasAttribute('inert'), false, 'Background main inert cleared on close');
+    assert.equal(mainEl.getAttribute('aria-hidden'), null, 'Background aria-hidden cleared on close');
   } finally {
-    await view.unmount();
+    await act(async () => {
+      root.unmount();
+    });
+    if (wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
   }
 });
 

@@ -171,6 +171,7 @@ test.describe('Phase 4 — Mobile Navigation & WCAG 2.2 AA Accessibility', () =>
         await expect(toggle).toBeVisible();
         await expect(toggle).toHaveAttribute('aria-expanded', 'false');
         await expect(toggle).toHaveAttribute('aria-controls', 'mobile-navigation-drawer');
+        await expect(toggle).toHaveAttribute('aria-haspopup', 'dialog');
         const toggleBox = await toggle.boundingBox();
         expect(toggleBox && toggleBox.width >= 44 && toggleBox.height >= 44).toBe(true);
 
@@ -180,14 +181,55 @@ test.describe('Phase 4 — Mobile Navigation & WCAG 2.2 AA Accessibility', () =>
 
         const drawer = page.locator('#mobile-navigation-drawer');
         await expect(drawer).toBeVisible();
+        await expect(drawer).toHaveAttribute('role', 'dialog');
+        await expect(drawer).toHaveAttribute('aria-modal', 'true');
+        await expect(drawer).toHaveAttribute('aria-label', 'Mobile Navigation');
+        await expect(drawer.locator('nav[aria-label="Mobile Navigation"]')).toBeVisible();
         await expect(page.getByRole('button', { name: /Close Navigation Menu/i })).toHaveAttribute(
           'aria-expanded',
           'true'
         );
 
         // Background body scroll is locked while drawer is open
-        const locked = await page.evaluate(() => document.body.style.overflow);
-        expect(locked).toBe('hidden');
+        expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
+
+        // Background regions are inert and hidden from assistive tech; background controls cannot focus/activate
+        const bgStateOpen = await page.evaluate(() => {
+          const main = document.querySelector('main#main-content');
+          const footer = document.querySelector('footer');
+          const skip = document.querySelector('a[href="#main-content"]');
+          const heroCta = document.querySelector('main a[href*="t.me"]') as HTMLElement | null;
+          heroCta?.focus();
+          return {
+            mainInert: main?.hasAttribute('inert'),
+            mainHidden: main?.getAttribute('aria-hidden'),
+            footerInert: footer?.hasAttribute('inert'),
+            footerHidden: footer?.getAttribute('aria-hidden'),
+            skipInert: skip?.hasAttribute('inert'),
+            skipHidden: skip?.getAttribute('aria-hidden'),
+            heroCtaFocused: document.activeElement === heroCta,
+          };
+        });
+        expect(bgStateOpen).toEqual({
+          mainInert: true,
+          mainHidden: 'true',
+          footerInert: true,
+          footerHidden: 'true',
+          skipInert: true,
+          skipHidden: 'true',
+          heroCtaFocused: false,
+        });
+
+        let bgActivated = false;
+        try {
+          await page.locator('main a[href*="t.me"]').first().click({ timeout: 400 });
+          bgActivated = true;
+        } catch {
+          bgActivated = false;
+        }
+        expect(bgActivated, `${vp.name}: background CTA cannot be activated while drawer is open`).toBe(
+          false
+        );
 
         // Focus moves into the first mobile navigation link
         const firstLinkFocused = await page.evaluate(
@@ -207,7 +249,24 @@ test.describe('Phase 4 — Mobile Navigation & WCAG 2.2 AA Accessibility', () =>
         await assertZeroOverflow(page, `Mobile menu open (${vp.name})`);
         await assertAxeClean(page, `Mobile menu open (${vp.name})`);
 
-        // Tab through every item inside mobile nav drawer (to PERFORMANCE and JOIN COMMUNITY)
+        // Shift+Tab from the first control (HOME) wraps cleanly to the last control (JOIN COMMUNITY)
+        await page.keyboard.press('Shift+Tab');
+        const wrappedToLast = await page.evaluate(() => ({
+          inDrawer: Boolean(document.activeElement?.closest('#mobile-navigation-drawer')),
+          text: document.activeElement?.textContent?.trim() || '',
+        }));
+        expect(wrappedToLast.inDrawer, `${vp.name}: Shift+Tab stays inside modal drawer`).toBe(true);
+        expect(wrappedToLast.text).toContain('JOIN COMMUNITY');
+
+        // Tab from the last control wraps back to HOME
+        await page.keyboard.press('Tab');
+        const wrappedBackToFirst = await page.evaluate(() => ({
+          inDrawer: Boolean(document.activeElement?.closest('#mobile-navigation-drawer')),
+          text: document.activeElement?.textContent?.trim() || '',
+        }));
+        expect(wrappedBackToFirst).toEqual({ inDrawer: true, text: 'HOME' });
+
+        // Tab traverses every item inside mobile nav drawer (to PERFORMANCE and JOIN COMMUNITY)
         const visitedLabels: string[] = [];
         for (let i = 0; i < 7; i++) {
           const info = await page.evaluate(() => {
@@ -230,22 +289,52 @@ test.describe('Phase 4 — Mobile Navigation & WCAG 2.2 AA Accessibility', () =>
           'JOIN COMMUNITY',
         ]);
 
+        // Extra Tab from last control wraps to first (never escapes into background)
+        await page.keyboard.press('Tab');
+        const stillInsideAfterLast = await page.evaluate(() => ({
+          inDrawer: Boolean(document.activeElement?.closest('#mobile-navigation-drawer')),
+          text: document.activeElement?.textContent?.trim() || '',
+        }));
+        expect(stillInsideAfterLast).toEqual({ inDrawer: true, text: 'HOME' });
+
         await page.screenshot({
           path: path.join(SCREENSHOT_DIR, `phase4-mobile-menu-${vp.name}.png`),
           fullPage: false,
         });
 
-        // Escape closes menu, unlocks scroll, and returns focus to the toggle button
+        // Escape closes menu, unlocks scroll, restores background accessibility & focuses toggle
         await page.keyboard.press('Escape');
         await expect(drawer).toBeHidden();
-        const unlocked = await page.evaluate(() => document.body.style.overflow);
-        expect(unlocked).toBe('');
+        expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
         const restoredToToggle = await page.evaluate(
           () => document.activeElement?.getAttribute('aria-controls') === 'mobile-navigation-drawer'
         );
         expect(restoredToToggle, `${vp.name}: Escape returns focus to menu toggle`).toBe(true);
 
-        // Re-open and navigate via PERFORMANCE link -> /ledger has aria-current="page"
+        const bgRestoredAfterEscape = await page.evaluate(() => {
+          const main = document.querySelector('main#main-content');
+          const footer = document.querySelector('footer');
+          const heroCta = document.querySelector('main a[href*="t.me"]') as HTMLElement | null;
+          heroCta?.focus();
+          return {
+            mainInert: main?.hasAttribute('inert'),
+            mainHidden: main?.getAttribute('aria-hidden'),
+            footerInert: footer?.hasAttribute('inert'),
+            footerHidden: footer?.getAttribute('aria-hidden'),
+            heroCtaFocused: document.activeElement === heroCta,
+          };
+        });
+        expect(bgRestoredAfterEscape).toEqual({
+          mainInert: false,
+          mainHidden: null,
+          footerInert: false,
+          footerHidden: null,
+          heroCtaFocused: true,
+        });
+        await assertAxeClean(page, `After Escape close (${vp.name})`);
+
+        // Re-open via toggle, navigate via PERFORMANCE link -> /ledger has aria-current="page"
+        await toggle.focus();
         await page.keyboard.press('Enter');
         await expect(drawer).toBeVisible();
         await drawer.getByRole('link', { name: 'PERFORMANCE', exact: true }).click();
@@ -259,11 +348,31 @@ test.describe('Phase 4 — Mobile Navigation & WCAG 2.2 AA Accessibility', () =>
           'page'
         );
 
-        // Clicking exposed backdrop below drawer dismisses the mobile menu cleanly
+        // Clicking exposed backdrop below drawer dismisses the mobile menu and restores focus to toggle
         await page.getByTestId('mobile-nav-backdrop').click({
           position: { x: Math.floor(vp.width / 2), y: vp.height - 120 },
         });
         await expect(drawer).toBeHidden();
+        const restoredAfterBackdrop = await page.evaluate(
+          () => document.activeElement?.getAttribute('aria-controls') === 'mobile-navigation-drawer'
+        );
+        expect(restoredAfterBackdrop, `${vp.name}: backdrop click returns focus to toggle`).toBe(
+          true
+        );
+
+        // Resizing to desktop while drawer is open closes drawer, unlocks scroll, and clears inert
+        await page.getByRole('button', { name: /Open Navigation Menu/i }).click();
+        await expect(drawer).toBeVisible();
+        expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await expect(drawer).toBeHidden();
+        const afterResize = await page.evaluate(() => ({
+          overflow: document.body.style.overflow,
+          mainInert: document.querySelector('main#main-content')?.hasAttribute('inert'),
+          mainHidden: document.querySelector('main#main-content')?.getAttribute('aria-hidden'),
+        }));
+        expect(afterResize).toEqual({ overflow: '', mainInert: false, mainHidden: null });
+        await assertAxeClean(page, `After desktop resize (${vp.name})`);
       } finally {
         await ctx.close();
       }
