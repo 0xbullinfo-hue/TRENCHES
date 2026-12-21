@@ -46,6 +46,7 @@ export function formatCount(value: number | null): string {
 export function formatTokenReserve(value: number | null): string {
   if (value === null || !Number.isFinite(value) || value < 0) return 'UNAVAILABLE';
   if (value === 0) return '0';
+  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(2)}B`;
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`;
   if (value >= 1_000) return value.toLocaleString('en-US', { maximumFractionDigits: 1 });
   if (value >= 1) return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -174,10 +175,8 @@ export function buildPresentedMetricSections(
           ? ` (${formatTokenReserve(liquidity.rawQuoteReserve ?? null)} ${liquidity.quoteDenomination} reserve)`
           : '';
       liquiditySub = resolvedPairLabel
-        ? `Pair: ${resolvedPairLabel}${reserveText}`
-        : reserveText
-          ? reserveText.trim()
-          : undefined;
+        ? `Est. pool value · Pair: ${resolvedPairLabel}${reserveText}`
+        : `Est. pool value${reserveText}`;
     } else if (resolvedPairLabel) {
       liquiditySub = `Pair: ${resolvedPairLabel}`;
     }

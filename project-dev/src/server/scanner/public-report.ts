@@ -933,20 +933,28 @@ function buildLiquidityDepthCard(
       id: 'liquidity_depth',
       category: 'liquidity',
       status: 'UNAVAILABLE',
-      title: 'Liquidity Depth',
-      summary: 'Liquidity depth unavailable.',
-      whatDetected: `${unresolvedPairReasonText(pairVerification.failureReason)} No definitive liquidity depth finding is issued until pair identity and quote denomination are verified.`,
+      title: 'Pool Liquidity',
+      summary: 'Pool liquidity unavailable.',
+      whatDetected: `${unresolvedPairReasonText(pairVerification.failureReason)} No definitive pool liquidity finding is issued until pair identity and quote denomination are verified.`,
       whyItMatters:
-        'Liquidity depth depends on verifying the exact trading pair, quote asset denomination, and reserve balances.',
+        'Interpreting pool liquidity requires verifying the exact trading pair, quote asset denomination, and reserve balances.',
       potentialRisk:
-        'Unverified or mismatched pair metadata cannot establish whether usable exit liquidity exists.',
+        'Unverified or mismatched pair metadata cannot establish pool size or reserve composition.',
     };
   }
 
   const quoteAsset = pairVerification.denomination ?? market.quoteSymbol ?? 'quote asset';
+  const scannedAsset =
+    pairVerification.scannedTokenSymbol ?? market.symbol ?? 'token';
   const primaryPair =
     pairVerification.pairLabel ??
     (market.symbol ? `${market.symbol} / ${quoteAsset}` : quoteAsset);
+
+  const scannedReserveLine =
+    typeof pairVerification.scannedTokenReserve === 'number' &&
+    Number.isFinite(pairVerification.scannedTokenReserve)
+      ? `Token reserve: ${formatTokenReserve(pairVerification.scannedTokenReserve)} ${scannedAsset}`
+      : null;
 
   const reserveLine =
     pairVerification.counterpartyReserve !== null
@@ -961,6 +969,7 @@ function buildLiquidityDepthCard(
   const evidenceLines = [
     `Primary pair: ${primaryPair}`,
     `Quote asset: ${quoteAsset}`,
+    ...(scannedReserveLine ? [scannedReserveLine] : []),
     reserveLine,
     usdLine,
   ];
@@ -973,50 +982,50 @@ function buildLiquidityDepthCard(
       id: 'liquidity_depth',
       category: 'liquidity',
       status: 'UNAVAILABLE',
-      title: 'Liquidity Depth',
+      title: 'Pool Liquidity',
       summary: hasNativeReserve
-        ? `Liquidity reported in ${quoteAsset} (USD conversion unavailable).`
-        : 'Liquidity depth unavailable.',
+        ? `Pool liquidity reported in ${quoteAsset} (USD conversion unavailable).`
+        : 'Pool liquidity unavailable.',
       whatDetected: [
         ...evidenceLines,
-        'Assessment retains verified quote-asset reserves without applying USD thresholds to unconverted balances.',
+        'Retains verified quote-asset reserves without applying USD thresholds or inferring executable swap depth.',
       ].join('\n'),
       whyItMatters:
-        'Quote-asset reserves establish pool composition, while a verified USD equivalent is required before evaluating USD-denominated depth tiers.',
+        'Quote-asset reserves establish pool composition, while a verified USD equivalent is required before comparing against USD pool-size tiers. Live executable swap depth is not reported without pool curve simulation.',
       potentialRisk:
-        'Unconverted reserves prevent standardized USD depth comparison across pools.',
+        'Unconverted reserves prevent standardized USD comparison, and estimated pool value does not establish exact trade impact.',
     };
   }
 
   const summary =
     check.state === 'PASS'
-      ? 'Substantial liquidity depth observed.'
+      ? 'Substantial primary pool liquidity observed.'
       : check.state === 'WARN'
-        ? 'Moderate liquidity depth.'
-        : 'Very low liquidity depth.';
+        ? 'Moderate primary pool liquidity.'
+        : 'Very low primary pool liquidity.';
 
   return {
     id: 'liquidity_depth',
     category: 'liquidity',
     status: check.state,
-    title: 'Liquidity Depth',
+    title: 'Pool Liquidity',
     summary,
     whatDetected: [
       ...evidenceLines,
-      'Assessment based on the verified primary pool and available reserve evidence.',
+      'Based on provider-reported total pool reserves; estimated pool value does not establish executable swap depth or guaranteed slippage.',
     ].join('\n'),
     whyItMatters:
       check.state === 'PASS'
-        ? 'Deeper pool reserves against a verified quote asset generally support smoother entries and exits with lower slippage.'
+        ? 'Larger verified pool reserves reflect greater total capital in the primary pair, though executable depth still depends on pool type and trade size.'
         : check.state === 'WARN'
-          ? 'Moderate pool reserves limit swap size before price impact rises, even in native-asset or stablecoin pairs.'
-          : 'Very thin pool reserves leave trades exposed to steep price impact and severe exit slippage.',
+          ? 'Moderate total pool value limits overall pool capacity across native-asset or stablecoin pairs and does not guarantee executable swap depth.'
+          : 'Very small verified pool reserves indicate limited total capital in the primary pair.',
     potentialRisk:
       check.state === 'PASS'
-        ? 'Liquidity can still be withdrawn if it is not permanently locked or burned.'
+        ? 'Estimated pool value is not a guarantee of fixed execution price, and unlocked liquidity can still be withdrawn.'
         : check.state === 'WARN'
-          ? 'Moderate selling pressure can move pool reserves sharply.'
-          : 'Exiting positions near quoted market prices may not be possible.',
+          ? 'Even moderate sells can represent a large fraction of limited pool reserves.'
+          : 'Thin pool capital leaves market price highly sensitive to exits and incomplete fills.',
   };
 }
 

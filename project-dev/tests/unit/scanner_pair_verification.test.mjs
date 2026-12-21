@@ -481,11 +481,14 @@ test('Pair Verification [8-10]: Multiple ambiguous/conflicting pairs, invalid li
   assert.ok(liqMetric?.sub?.includes('USD conversion unavailable'));
   assert.equal(ratioMetric?.value, 'UNAVAILABLE');
   const depthCard = report.liquidity.checks.find((c) => c.id === 'liquidity_depth');
+  assert.equal(depthCard?.title, 'Pool Liquidity');
   assert.equal(depthCard?.status, 'UNAVAILABLE');
-  assert.match(depthCard?.summary ?? '', /Liquidity reported in SOL/i);
+  assert.match(depthCard?.summary ?? '', /Pool liquidity reported in SOL/i);
   assert.match(depthCard?.whatDetected ?? '', /Primary pair: BONK \/ SOL/);
+  assert.match(depthCard?.whatDetected ?? '', /Token reserve: 1\.00B BONK/);
   assert.match(depthCard?.whatDetected ?? '', /Paired-asset reserve: 125\.5 SOL/);
   assert.match(depthCard?.whatDetected ?? '', /Estimated total pool value: Unavailable/);
+  assert.match(depthCard?.whatDetected ?? '', /without applying USD thresholds or inferring executable swap depth/i);
 });
 
 test('Pair Verification [11-16]: All chains, other verified quote assets, symbol spoofing rejection, quote-side orientation, missing reserves, and stale evidence', async () => {
@@ -594,13 +597,17 @@ test('Pair Verification [11-16]: All chains, other verified quote assets, symbol
   assert.equal(invertedReport.liquidity.rawQuoteReserve, 210);
   assert.equal(invertedReport.liquidity.scannedTokenReserve, 500_000);
   const invertedDepth = invertedReport.liquidity.checks.find((c) => c.id === 'liquidity_depth');
+  assert.equal(invertedDepth?.title, 'Pool Liquidity');
   assert.equal(invertedDepth?.status, 'WARN');
-  assert.equal(invertedDepth?.summary, 'Moderate liquidity depth.');
+  assert.equal(invertedDepth?.summary, 'Moderate primary pool liquidity.');
   assert.match(invertedDepth?.whatDetected ?? '', /Primary pair: INVT \/ SOL/);
   assert.match(invertedDepth?.whatDetected ?? '', /Quote asset: SOL/);
+  assert.match(invertedDepth?.whatDetected ?? '', /Token reserve: 500,000 INVT/);
   assert.match(invertedDepth?.whatDetected ?? '', /Paired-asset reserve: 210 SOL/);
   assert.match(invertedDepth?.whatDetected ?? '', /Estimated total pool value: \$42\.00K/);
+  assert.match(invertedDepth?.whatDetected ?? '', /does not establish executable swap depth or guaranteed slippage/i);
   assert.equal((invertedDepth?.whatDetected ?? '').includes('limited USD liquidity'), false);
+  assert.equal(/lower slippage|price impact rises/i.test(invertedDepth?.whyItMatters ?? ''), false);
 
   // 14. Missing quote reserves with verified USD + EVM native WBNB Cardio depth assessment wording
   const bscDepthMarket = {
@@ -663,12 +670,16 @@ test('Pair Verification [11-16]: All chains, other verified quote assets, symbol
     analysis: bscAnalysis,
   });
   const bscDepth = bscReport.liquidity.checks.find((c) => c.id === 'liquidity_depth');
-  assert.equal(bscDepth?.summary, 'Moderate liquidity depth.');
+  assert.equal(bscDepth?.title, 'Pool Liquidity');
+  assert.equal(bscDepth?.summary, 'Moderate primary pool liquidity.');
   assert.match(bscDepth?.whatDetected ?? '', /Primary pair: Cardio \/ WBNB/);
   assert.match(bscDepth?.whatDetected ?? '', /Quote asset: WBNB/);
+  assert.match(bscDepth?.whatDetected ?? '', /Token reserve: 1\.00M Cardio/);
   assert.match(bscDepth?.whatDetected ?? '', /Paired-asset reserve: 23\.42 WBNB/);
   assert.match(bscDepth?.whatDetected ?? '', /Estimated total pool value: \$20\.52K/);
   assert.equal((bscDepth?.whatDetected ?? '').includes('limited USD liquidity'), false);
+  const bscMetrics = buildPresentedMetricSections(bscReport);
+  assert.match(bscMetrics.market.find((m) => m.id === 'liquidity')?.sub ?? '', /Est\. pool value · Pair: Cardio \/ WBNB \(23\.42 WBNB reserve\)/);
 
   // Missing quote reserve retains USD while reporting missing paired-asset reserve transparently
   const missingReservePair = verifyDexScreenerPair({
