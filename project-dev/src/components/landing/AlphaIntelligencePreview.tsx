@@ -1,27 +1,46 @@
 'use client';
 
-import React from 'react';
-import { Target, Shield, Activity, Info } from 'lucide-react';
+import React, { useState } from 'react';
+import { Target, Shield, Activity, Info, ChevronDown, ChevronUp } from 'lucide-react';
 
 export const AlphaIntelligencePreview: React.FC = () => {
+  const [expanded, setExpanded] = useState(false);
+
   return (
-    <section id="alpha-intelligence" className="border-b border-default bg-canvas py-16">
-      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        {/* Section Header */}
-        <div className="pb-6 border-b border-default">
-          <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
-            INTELLIGENCE TELEMETRY
-          </span>
-          <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
-            WHAT INSIDE AN ALPHA CALL LOOKS LIKE
-          </h2>
-          <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
-            Every trade call published by TrenchLabs contains structured risk and execution parameters so members trade with clarity.
-          </p>
+    <section id="alpha-intelligence" className="border-b border-default bg-canvas py-12">
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* Section Header with Progressive Disclosure Toggle */}
+        <div className="pb-5 border-b border-default flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
+              INTELLIGENCE TELEMETRY
+            </span>
+            <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
+              WHAT INSIDE AN ALPHA CALL LOOKS LIKE
+            </h2>
+            <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
+              Every trade call published by TrenchLabs contains structured risk and execution parameters so members trade with clarity.
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls="alpha-anatomy-details"
+            onClick={() => setExpanded((prev) => !prev)}
+            className="self-start sm:self-auto h-10 min-h-[44px] px-4 rounded-input bg-surface hover:bg-elevated border border-default hover:border-strong text-text-primary font-sans text-xs font-bold uppercase tracking-wide inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0 tl-focus-ring"
+          >
+            <span>{expanded ? 'Hide call anatomy' : 'Inspect call anatomy'}</span>
+            {expanded ? (
+              <ChevronUp className="w-4 h-4 text-mint-400" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-mint-400" aria-hidden="true" />
+            )}
+          </button>
         </div>
 
-        {/* 2-Column Showcase: Breakdown Explanations on Left, Representative Card on Right */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        {/* 2-Column Showcase (collapsed by default to simplify initial decision path) */}
+        {expanded && (
+        <div id="alpha-anatomy-details" className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           {/* Left: Key Dimensions List */}
           <div className="lg:col-span-6 space-y-4">
             <div className="space-y-3">
@@ -130,6 +149,7 @@ export const AlphaIntelligencePreview: React.FC = () => {
             </div>
           </div>
         </div>
+        )}
       </div>
     </section>
   );

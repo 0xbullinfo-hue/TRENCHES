@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { CountValue } from '@/components/primitives/formats';
 import { formatLedgerDate } from '@/lib/ledger/format';
-import { ArrowUpRight, CheckCircle2, ShieldCheck, AlertCircle, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
 import type { PerformanceCalculationResult } from '@/lib/ledger/performance-stats';
 
 export const PerformanceTrustSection: React.FC = () => {
@@ -221,17 +221,6 @@ export const PerformanceTrustSection: React.FC = () => {
             )}
           </div>
         )}
-
-        {/* Institutional Trust & Non-Guarantee Statement */}
-        <div className="rounded-card bg-surface border border-default p-6 space-y-3">
-          <div className="flex items-center gap-2 text-mint-400 font-mono text-xs font-extrabold uppercase">
-            <ShieldCheck className="w-4 h-4" />
-            <span>INSTITUTIONAL INTEGRITY PLEDGE</span>
-          </div>
-          <p className="font-sans text-xs sm:text-sm text-text-secondary leading-relaxed">
-            TrenchLabs is committed to zero fabrication. Illustrative preview examples and pending or open calls are never counted as completed wins or losses. Historical performance reflects past outcomes under specific market regimes and does not guarantee future results. Cryptocurrency trading carries substantial risk of loss; never trade capital you cannot afford to lose completely.
-          </p>
-        </div>
       </div>
     </section>
   );

@@ -1,11 +1,12 @@
 import React from 'react';
 import { TierCard } from './TierCard';
-import { SignalDelayComparison } from './SignalDelayComparison';
 import { MarketDataBadge } from '@/components/dashboard/MarketDataBadge';
 import { toGenesisProvenanceItem } from '@/lib/stake/provenance';
+import { resolveStakePointConfig } from '@/lib/stakepoint/config';
 import { getTierThresholds, TOKEN_DECIMALS } from '@/server/db';
 import { BUY_LINKS, BUY_LOCK, GENESIS_MINT, SOCIAL_LINKS } from '@/lib/config';
 import { LaunchLockedButton } from '@/components/LaunchLockedButton';
+import { TrackedCommunityLink } from '@/components/analytics/PublicAnalytics';
 import {
   ArrowUpRight,
   Check,
@@ -54,6 +55,12 @@ interface MatrixRow {
 
 const COMPARISON_MATRIX: MatrixRow[] = [
   {
+    feature: 'Public CA Scanner (no wallet or $H42 required)',
+    free: true,
+    member: true,
+    pro: true,
+  },
+  {
     feature: 'Public Track Record & Performance Ledger',
     free: true,
     member: true,
@@ -66,19 +73,25 @@ const COMPARISON_MATRIX: MatrixRow[] = [
     pro: true,
   },
   {
-    feature: 'Standard Alpha Calls & Invalidation Parameters',
+    feature: 'Standard Alpha Calls',
     free: false,
-    member: true,
-    pro: true,
+    member: 'First & last of each 5-post cohort (40%)',
+    pro: 'All (100%)',
   },
   {
     feature: 'Telegram Signal Delivery',
     free: 'Public Channel',
-    member: '5m Delayed Alerts',
-    pro: 'Instant Real-Time Signals',
+    member: 'Selected cohort alerts (40%)',
+    pro: 'All Alpha & MAX Alpha alerts',
   },
   {
-    feature: 'Max Alpha High-Conviction Research',
+    feature: 'MAX Alpha',
+    free: false,
+    member: false,
+    pro: true,
+  },
+  {
+    feature: 'Submit Alpha',
     free: false,
     member: false,
     pro: true,
@@ -86,42 +99,42 @@ const COMPARISON_MATRIX: MatrixRow[] = [
   {
     feature: 'Automated Take-Profit & Stop-Loss Push Alerts',
     free: false,
-    member: false,
-    pro: true,
-  },
-  {
-    feature: 'Exclusive Pro Syndicate Group Access',
-    free: false,
-    member: false,
+    member: 'Selected cohort alerts',
     pro: true,
   },
   {
     feature: 'Eligibility Requirement',
     free: 'Free ($0)',
-    member: 'Hold ~$20 $H42 in Wallet',
-    pro: 'Stake ~$250 on StakePoint (90 Days)',
+    member: 'Hold $25 $H42',
+    pro: 'Stake $100 $H42 for 60 days',
   },
 ];
 
 export async function TierSection() {
-  let memberTokenFormatted = '1.2M $H42';
-  let proTokenFormatted = '15.2M $H42';
+  let memberTokenFormatted = '';
+  let proTokenFormatted = '';
   let recalculatedAt = '';
-  let priceSource = 'cached';
-  let stale = false;
+  let priceSource = 'unavailable';
+  let stale = true;
   let showFootnote = false;
 
   try {
     const res = await getTierThresholds();
-    memberTokenFormatted = formatTokenAmountDisplay(res.member.token_amount, TOKEN_DECIMALS);
-    proTokenFormatted = formatTokenAmountDisplay(res.pro.token_amount, TOKEN_DECIMALS);
     recalculatedAt = res.member.valid_from;
     priceSource = res.priceSource;
     stale = res.stale;
-    showFootnote = true;
+    if (res.priceSource !== 'unavailable' && !res.stale) {
+      memberTokenFormatted = formatTokenAmountDisplay(res.member.token_amount, TOKEN_DECIMALS);
+      proTokenFormatted = formatTokenAmountDisplay(res.pro.token_amount, TOKEN_DECIMALS);
+      showFootnote = true;
+    }
   } catch {
     showFootnote = false;
   }
+
+  const hasLiveTokenEstimate = Boolean(showFootnote && memberTokenFormatted && proTokenFormatted);
+  const stakePointConfig = resolveStakePointConfig();
+  const stakePoolLive = stakePointConfig.status === 'ACTIVE';
 
   const provenanceItem = toGenesisProvenanceItem({
     twap_source: priceSource,
@@ -133,25 +146,25 @@ export async function TierSection() {
   const freeCtaDisabled = false;
 
   const freeFeatures = [
+    'Free Public CA Scanner (no wallet or $H42 required)',
     'Closed calls + P&L ledger',
     'Public results channel',
     'Community Social Raids',
-    'Education content',
   ];
 
   const memberFeatures = [
-    'Open calls (Standard)',
-    'Member Telegram group',
-    'Incubator dashboard access',
-    '5-minute delayed signals',
+    'First & last of each 5-post Alpha cohort (40%)',
+    'Matching Member Telegram alerts (no holding-time wait)',
+    'Member Telegram community group',
+    'MAX Alpha remains locked',
   ];
 
   const proFeatures = [
-    'Everything in Member',
-    'Max Alpha high-conviction calls',
-    'Real-time instant Telegram signals',
-    'Automated TP/SL push alerts',
-    'Pro Syndicate group access',
+    'All standard Alpha Calls (100%)',
+    'All MAX Alpha calls included',
+    'Submit Alpha workspace included',
+    'Full Alpha & TP/SL Telegram alerts',
+    'Pro community group access',
   ];
 
   return (
@@ -166,7 +179,7 @@ export async function TierSection() {
             Choose your access
           </h2>
           <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
-            Hold $H42 in your wallet or stake for 90 days to unlock incubator signals and real-time alpha.
+            The Public CA Scanner is free for everyone — no wallet, membership, or $H42 required. Hold $25 $H42 for Member access or stake $100 $H42 for 60 days to unlock PRO.
           </p>
         </div>
 
@@ -191,11 +204,11 @@ export async function TierSection() {
                   <span className="text-mint-400 font-extrabold">$H42</span>
                 </div>
                 <p className="font-sans text-sm text-text-secondary leading-relaxed pt-1">
-                  Hold at least <strong className="text-mint-400">$20 $H42</strong> from contract{' '}
+                  Hold at least <strong className="text-mint-400">$25 $H42</strong> from contract{' '}
                   <span className="font-mono text-xs text-text-primary break-all">
                     {GENESIS_MINT}
                   </span>{' '}
-                  in your wallet (or stake $250 for 90 days on StakePoint) to enter the incubator dashboard.
+                  in your wallet for Member access, or stake <strong className="text-mint-400">$100 $H42 for 60 days</strong> on StakePoint for full PRO access.
                 </p>
               </div>
 
@@ -217,16 +230,15 @@ export async function TierSection() {
                   </a>
                 )}
 
-                <a
+                <TrackedCommunityLink
                   href={communityUrl || SOCIAL_LINKS.telegram}
-                  target="_blank"
-                  rel="noreferrer"
+                  placement="membership_panel"
                   className="w-full h-10 px-6 rounded-input bg-transparent hover:bg-mint-900/40 active:bg-mint-900/60 border border-accent hover:border-mint-500 text-mint-400 font-sans font-medium text-xs uppercase tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer tl-focus-ring"
                 >
                   <Send className="w-4 h-4 text-mint-400" />
                   <span>JOIN TELEGRAM</span>
                   <ArrowUpRight className="w-4 h-4 text-mint-400 stroke-[2.5]" />
-                </a>
+                </TrackedCommunityLink>
               </div>
             </div>
 
@@ -247,27 +259,40 @@ export async function TierSection() {
               {/* MEMBER */}
               <TierCard
                 name="Member"
-                priceLabel="~$20 held"
-                subtitle="Follow in real time"
-                thresholdLabel={`≈ ${memberTokenFormatted}`}
+                priceLabel="$25 $H42 held"
+                subtitle="40% cohort access · No wait"
+                thresholdLabel={
+                  hasLiveTokenEstimate
+                    ? `≈ ${memberTokenFormatted} (live estimate)`
+                    : 'Checked live in USD at verification'
+                }
+                thresholdNote="Varies with live $H42 market price — verified on-chain from your Solana wallet balance."
                 features={memberFeatures}
-                ctaLabel="CONNECT WALLET · LIVE SOON"
+                ctaLabel="CHECK ACCESS"
                 ctaHref="/dashboard"
-                ctaDisabled={true}
-                ctaTooltip="Wallet connection live soon"
+                ctaDisabled={false}
+                ctaAction="connect-wallet"
               />
 
               {/* PRO */}
               <TierCard
                 name="Pro"
-                priceLabel="~$250 staked"
-                subtitle="90-day lock · Real-time alpha"
-                thresholdLabel={`≈ ${proTokenFormatted}`}
+                priceLabel="$100 staked"
+                subtitle="60-day StakePoint lock · Full Alpha & MAX Alpha"
+                thresholdLabel={
+                  hasLiveTokenEstimate
+                    ? `≈ ${proTokenFormatted} at deposit (est.)`
+                    : 'Evaluated in USD at deposit time'
+                }
+                thresholdNote={
+                  stakePoolLive
+                    ? 'Active StakePoint pool requires $100 deposit-time value and ≥ 60-day lock. Withdrawal or balance reduction revokes PRO.'
+                    : 'StakePoint pool launches alongside $H42. Withdrawal, closure, or drop below threshold revokes PRO.'
+                }
                 features={proFeatures}
-                ctaLabel="EXPLORE STAKEPOINT · LIVE SOON"
+                ctaLabel={stakePoolLive ? 'Stake on StakePoint' : 'Check PRO eligibility'}
                 ctaHref="/dashboard/stake"
-                ctaDisabled={true}
-                ctaTooltip="StakePoint staking live soon"
+                ctaDisabled={false}
                 emphasized={true}
                 badge="Recommended"
               />
@@ -439,14 +464,15 @@ export async function TierSection() {
           </div>
         </div>
 
-        {/* Signal-Delay Cost Comparison Panel (Instruction 38) */}
-        <SignalDelayComparison />
-
         {/* Footnote */}
-        {showFootnote && recalculatedAt && (
-          <p className="text-center font-sans text-xs text-text-tertiary max-w-xl mx-auto pt-2 leading-relaxed">
-            Thresholds are USD-denominated, recalculated weekly from a 7-day TWAP. Last updated{' '}
-            {formatDate(recalculatedAt)}.
+        {hasLiveTokenEstimate && recalculatedAt ? (
+          <p className="text-center font-sans text-xs text-text-secondary max-w-xl mx-auto pt-2 leading-relaxed">
+            Estimated $H42 token quantities reflect the latest available oracle quote ({priceSource.toUpperCase()} · updated{' '}
+            {formatDate(recalculatedAt)}), are not fixed token amounts, and are verified in USD on-chain at check or deposit time.
+          </p>
+        ) : (
+          <p className="text-center font-sans text-xs text-text-secondary max-w-xl mx-auto pt-2 leading-relaxed">
+            Live $H42 market pricing is currently unavailable. Token quantities are never fixed in advance and require live on-chain/oracle USD verification at eligibility check or StakePoint deposit time.
           </p>
         )}
       </div>

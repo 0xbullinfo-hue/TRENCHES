@@ -16,9 +16,21 @@ const { createRoot } = await import('react-dom/client');
 const { ILLUSTRATIVE_PIPELINE_EXAMPLES } = await import('../../src/lib/ledger/illustrative-preview.ts');
 const { isEligiblePublicLedgerEntry } = await import('../../src/lib/ledger/eligibility.ts');
 const { computePerformanceStats } = await import('../../src/lib/ledger/performance-stats.ts');
+const { AppRouterContext } = await import(
+  'next/dist/shared/lib/app-router-context.shared-runtime.js'
+);
 const { HeroTerminal } = await import('../../src/components/HeroTerminal.tsx');
 const { PipelineGrid } = await import('../../src/components/PipelineGrid.tsx');
 const { LedgerGrid } = await import('../../src/components/ledger/LedgerGrid.tsx');
+
+const mockRouter = {
+  back() {},
+  forward() {},
+  refresh() {},
+  push() {},
+  replace() {},
+  prefetch() {},
+};
 
 async function mount(element) {
   const container = dom.document.createElement('div');
@@ -26,7 +38,9 @@ async function mount(element) {
   let root;
   await act(async () => {
     root = createRoot(container);
-    root.render(element);
+    root.render(
+      React.createElement(AppRouterContext.Provider, { value: mockRouter }, element)
+    );
   });
   await act(async () => {
     await new Promise((r) => setTimeout(r, 20));
@@ -71,7 +85,7 @@ test('Phase 2 [1/4]: Homepage preserves the 7 original sections and excludes can
   }
 });
 
-test('Phase 2 [2/4]: HeroTerminal preserves original hero image, headline, CTAs & 4 info blocks', async () => {
+test('Phase 2 [2/4]: HeroTerminal preserves original hero image, headline, CTAs & replaces 4 info blocks with TrenchScannerCard', async () => {
   const mounted = await mount(React.createElement(HeroTerminal));
   try {
     const text = mounted.container.textContent || '';
@@ -79,23 +93,35 @@ test('Phase 2 [2/4]: HeroTerminal preserves original hero image, headline, CTAs 
 
     assert.ok(heroImg, 'Hero must render mascot image');
     assert.ok(
-      String(heroImg.getAttribute('src') || '').includes('trenchlabs-hero-removebg.png'),
-      'Hero must keep original mascot image'
+      String(heroImg.getAttribute('src') || '').includes('trenchlabs-hero.webp'),
+      'Hero must use optimized WebP mascot image'
     );
     assert.ok(text.includes('A research platform for on-chain communities'));
     assert.ok(text.includes('The GENESIS ($H42) is your access key.'));
-    assert.ok(text.includes('JOIN THE SOFT LAUNCH'));
+    assert.ok(text.includes('Check access requirements') || text.includes('Connect wallet'));
+    assert.ok(text.includes('TELEGRAM'));
     assert.ok(text.includes('FOLLOW ON X'));
     assert.ok(text.includes('VIEW $H42'));
 
-    for (const block of [
+    // Former 4-card feature strip must remain removed
+    for (const removedBlock of [
       'MEMBER ACCESS',
       'TRADE INTELLIGENCE',
       'MULTI-CHAIN COVERAGE',
       'NON-CUSTODIAL EXECUTION',
     ]) {
-      assert.ok(text.includes(block), `Hero info block ${block} must be present`);
+      assert.equal(text.includes(removedBlock), false, `Removed hero info block ${removedBlock} must be absent`);
     }
+
+    // Public CA Scanner occupies the former feature-strip position inside HeroTerminal
+    const scannerCard = mounted.container.querySelector('[data-testid="trench-scanner-card"]');
+    assert.ok(scannerCard, 'HeroTerminal must render TrenchScannerCard');
+    assert.ok(text.includes('CA SECURITY SCANNER'), 'Scanner heading must be discoverable on landing page');
+    assert.ok(text.includes('SCAN CONTRACT'), 'Scanner submit action must be discoverable on landing page');
+    assert.ok(
+      mounted.container.querySelector('[data-testid="scanner-submit-btn"]'),
+      'Scanner submit button must be rendered on landing page'
+    );
   } finally {
     await mounted.unmount();
   }

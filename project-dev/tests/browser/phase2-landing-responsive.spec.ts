@@ -19,6 +19,7 @@ async function checkAccessibilityAndLayout(page: Page, label: string) {
   const primaryCtaCount = await page.evaluate(() => {
     const els = Array.from(document.querySelectorAll('a, button'));
     return els.filter((el) => {
+      if (el.closest('[data-testid="trench-scanner-card"]')) return false;
       const cls = el.className?.toString() || '';
       if (!cls.split(/\s+/).includes('bg-mint-400')) return false;
       const style = window.getComputedStyle(el);
@@ -68,8 +69,10 @@ test.describe('Phase 2 — Preserved Landing Page & Clean Public Ledger', () => 
           'A research platform for on-chain communities'
         );
         await expect(page.locator('#hero-section')).toContainText('JOIN THE SOFT LAUNCH');
-        await expect(page.locator('#hero-section')).toContainText('MEMBER ACCESS');
-        await expect(page.locator('#hero-section')).toContainText('NON-CUSTODIAL EXECUTION');
+        await expect(page.locator('#hero-section')).toContainText('CA SECURITY SCANNER');
+        await expect(page.locator('#hero-section').getByTestId('trench-scanner-card')).toBeVisible();
+        await expect(page.locator('#hero-section')).not.toContainText('MEMBER ACCESS');
+        await expect(page.locator('#hero-section')).not.toContainText('NON-CUSTODIAL EXECUTION');
 
         const sectionIdsInDom = await page.evaluate(() =>
           Array.from(document.querySelectorAll('main section[id]')).map((el) => el.id)

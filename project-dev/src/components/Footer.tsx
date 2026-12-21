@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BUY_LINKS, BUY_LOCK, GENESIS_MINT, SOCIAL_LINKS, SOLSCAN } from '@/lib/config';
+import { trackPublicEvent } from '@/lib/analytics/public-events';
 import { HexCubeLogo } from '@/components/HexCubeLogo';
 import { ArrowUp, ArrowUpRight } from 'lucide-react';
 
@@ -84,6 +85,12 @@ export const Footer: React.FC = () => {
                   <ArrowUpRight className="w-3 h-3 text-mint-400" aria-hidden="true" />
                 </Link>
               </li>
+              <li>
+                <Link href="/scanner" className="py-0.5 hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded tl-focus-ring">
+                  <span>CA Security Scanner</span>
+                  <ArrowUpRight className="w-3 h-3 text-mint-400" aria-hidden="true" />
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -98,6 +105,7 @@ export const Footer: React.FC = () => {
                   href={communityUrl}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={() => trackPublicEvent('community_click', { placement: 'footer' })}
                   className="py-0.5 hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded tl-focus-ring"
                 >
                   <span>Telegram</span>
@@ -157,7 +165,7 @@ export const Footer: React.FC = () => {
                 </a>
               </li>
               <li>
-                <Link href="/dashboard" className="inline-flex items-center py-0.5 hover:text-mint-400 transition-colors rounded tl-focus-ring">
+                <Link href="/dashboard" prefetch={false} className="inline-flex items-center py-0.5 hover:text-mint-400 transition-colors rounded tl-focus-ring">
                   Terminal Login
                 </Link>
               </li>

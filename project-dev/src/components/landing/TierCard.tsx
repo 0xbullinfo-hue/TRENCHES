@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useGenesisBalance } from '@/context/GenesisContext';
 import { WALLET_LOCK } from '@/lib/config';
+import { trackPublicEvent } from '@/lib/analytics/public-events';
 import { Button, getButtonClass } from '@/components/ui/Button';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { TierCardProps } from './TierCard.types';
@@ -13,14 +14,25 @@ export function TierCard({
   priceLabel,
   subtitle,
   thresholdLabel,
+  thresholdNote,
   features,
   ctaLabel,
   ctaHref,
   ctaDisabled = false,
   ctaTooltip,
+  ctaAction = 'link',
   emphasized = false,
   badge,
 }: TierCardProps) {
+  const trackActiveCta = () => {
+    if (name === 'Free') {
+      trackPublicEvent('community_click', { placement: 'tier_free' });
+    } else if (name === 'Member') {
+      trackPublicEvent('membership_cta_click', { tier: 'member', placement: 'tier_cards' });
+    } else if (name === 'Pro') {
+      trackPublicEvent('membership_cta_click', { tier: 'pro', placement: 'tier_cards' });
+    }
+  };
   const { connectWallet } = useGenesisBalance();
   const [isLocalhost, setIsLocalhost] = useState(false);
 
@@ -32,6 +44,10 @@ export function TierCard({
     });
   }, []);
 
+  const isDirectWalletAction =
+    !WALLET_LOCK &&
+    !ctaDisabled &&
+    ctaAction === 'connect-wallet';
   const isLocalWalletCta =
     !WALLET_LOCK &&
     isLocalhost &&
@@ -74,6 +90,11 @@ export function TierCard({
               —
             </div>
           )}
+          {thresholdNote && (
+            <p className="font-sans text-[11px] text-text-secondary leading-snug pt-0.5">
+              {thresholdNote}
+            </p>
+          )}
         </div>
 
         {/* Feature List */}
@@ -89,15 +110,18 @@ export function TierCard({
 
       {/* CTA Button (Secondary variant to preserve single-primary-button rule on Landing) */}
       <div className="pt-6 mt-auto">
-        {isLocalWalletCta ? (
+        {isLocalWalletCta || isDirectWalletAction ? (
           <Button
             type="button"
             variant="secondary"
             size="md"
-            onClick={connectWallet}
+            onClick={() => {
+              trackActiveCta();
+              connectWallet();
+            }}
             className="w-full uppercase font-bold tracking-wide"
           >
-            CONNECT WALLET
+            {isLocalWalletCta ? 'CONNECT WALLET' : ctaLabel.toUpperCase()}
           </Button>
         ) : ctaDisabled ? (
           <div data-target-href={ctaHref}>
@@ -120,6 +144,7 @@ export function TierCard({
             href={ctaHref}
             target="_blank"
             rel="noreferrer"
+            onClick={trackActiveCta}
             className={getButtonClass({
               variant: 'secondary',
               size: 'md',
@@ -131,6 +156,8 @@ export function TierCard({
         ) : (
           <Link
             href={ctaHref}
+            prefetch={ctaHref.startsWith('/dashboard') ? false : undefined}
+            onClick={trackActiveCta}
             className={getButtonClass({
               variant: 'secondary',
               size: 'md',

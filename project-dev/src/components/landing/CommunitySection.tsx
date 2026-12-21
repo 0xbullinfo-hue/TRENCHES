@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { SOCIAL_LINKS } from '@/lib/config';
+import { trackPublicEvent } from '@/lib/analytics/public-events';
 import { ArrowUpRight, Send } from 'lucide-react';
 
 function XIcon({ className = 'w-4 h-4' }: { className?: string }) {
@@ -41,6 +42,9 @@ export const CommunitySection: React.FC = () => {
               href={communityUrl}
               target="_blank"
               rel="noreferrer"
+              onClick={() =>
+                trackPublicEvent('community_click', { placement: 'community_section' })
+              }
               className="w-full sm:w-auto h-12 min-h-[44px] px-8 rounded-input bg-transparent hover:bg-mint-900/40 active:bg-mint-900/60 text-mint-400 border border-accent hover:border-mint-500 font-sans font-medium text-sm uppercase tracking-wide inline-flex items-center justify-center gap-2 transition-colors cursor-pointer tl-focus-ring"
             >
               <Send className="w-4 h-4 fill-current" aria-hidden="true" />
