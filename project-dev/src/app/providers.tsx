@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react';
-import { WalletModalProvider } from '@solana/wallet-adapter-react-ui';
 import { PhantomWalletAdapter } from '@solana/wallet-adapter-phantom';
 import { SolflareWalletAdapter } from '@solana/wallet-adapter-solflare';
 import { TrustWalletAdapter } from '@/lib/trustWalletAdapter';
@@ -12,8 +11,6 @@ import { GenesisProvider } from '@/context/GenesisContext';
 import { AccountDrawerProvider } from '@/context/AccountDrawerContext';
 import { useWalletGuard } from '@/hooks/useWalletGuard';
 import { cleanupLegacyVerificationStorage } from '@/lib/auth/legacyCleanup';
-
-import '@solana/wallet-adapter-react-ui/styles.css';
 
 function WalletGuardBootstrap() {
   useWalletGuard();
@@ -53,12 +50,10 @@ export function Providers({ children }: { children: ReactNode }) {
           console.error('[TrenchLabs Wallet Error]:', err?.message || err);
         }}
       >
-        <WalletModalProvider>
-          <WalletGuardBootstrap />
-          <GenesisProvider>
-            <AccountDrawerProvider>{children}</AccountDrawerProvider>
-          </GenesisProvider>
-        </WalletModalProvider>
+        <WalletGuardBootstrap />
+        <GenesisProvider>
+          <AccountDrawerProvider>{children}</AccountDrawerProvider>
+        </GenesisProvider>
       </WalletProvider>
     </SafeConnectionProvider>
   );

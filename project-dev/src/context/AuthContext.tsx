@@ -9,6 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { usePathname } from 'next/navigation';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { ADMIN_WALLET } from '@/lib/config';
 import type { TierId } from '@/lib/tiers';
@@ -254,6 +255,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [verificationError, setVerificationError] = useState<string | null>(null);
   const clearVerificationError = useCallback(() => setVerificationError(null), []);
   const dismissalCtx = useOptionalVerificationDismissal();
+  const pathname = usePathname();
+  const skipGuestSessionProbe =
+    pathname === '/' || pathname === '/ledger' || pathname === '/scanner';
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [favorites, setFavorites] = useState<FavoritePostRecord[]>([]);
@@ -568,6 +572,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setHasExpiredProStake(false);
         setAuthChecking(false);
         setAuthSession(DISCONNECTED_AUTH_SESSION);
+        if (skipGuestSessionProbe) {
+          if (abortControllerRef.current) {
+            abortControllerRef.current.abort();
+          }
+          return DISCONNECTED_AUTH_SESSION;
+        }
         if (!DEMO_ENABLED || demoPreset === 'live' || demoPreset === 'disconnected') {
           if (abortControllerRef.current) {
             abortControllerRef.current.abort();
@@ -839,9 +849,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setVerifiedUsersCount(0);
           const errData = data as AlphasErr;
           if (errData.error === 'ACCESS_DENIED_ZERO_BALANCE') {
+            setVerificationError(null);
             setVerificationState('INSUFFICIENT_MEMBERSHIP');
             setAuthSession((prev) => ({ ...prev, tier: 'guest', membershipTier: 'free' }));
           } else {
+            setVerificationError('Verification unavailable. Try again.');
             setVerificationState('VERIFICATION_FAILED');
           }
           setApiError(!data.ok ? errData.message || errData.error : 'ACCESS_DENIED_ZERO_BALANCE');
@@ -870,6 +882,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setPortfolio(data.portfolio);
         setVerifiedUsersCount(typeof data.verifiedUsersCount === 'number' ? data.verifiedUsersCount : 0);
         setApiError(null);
+        setVerificationError(null);
         setVerificationState('VERIFIED');
         return nextAuth;
       } catch (err) {
@@ -892,7 +905,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             };
             setAuthSession(unverifiedFallback);
             setNeedsSignature(true);
-            setVerificationState('CONNECTED_UNVERIFIED');
+            setVerificationError('Verification unavailable. Try again.');
+            setVerificationState('VERIFICATION_FAILED');
           }
         }
         return DISCONNECTED_AUTH_SESSION;
@@ -907,7 +921,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [connected, publicKeyBase58, demoPreset, isAdmin, setOnChainBalance, setServerTier, wallet.connected, wallet.publicKey]
+    [connected, publicKeyBase58, demoPreset, isAdmin, setOnChainBalance, setServerTier, skipGuestSessionProbe, wallet.connected, wallet.publicKey]
   );
 
   useEffect(() => {
@@ -975,9 +989,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const ts = Date.now();
       const msg = `TrenchLabs Access|POST|/api/auth/session|${ts}`;
 
-      let sigBytes: Uint8Array;
+      let rawSigOutput: unknown;
       try {
-        sigBytes = await activeSignMessage(new TextEncoder().encode(msg));
+        rawSigOutput = await activeSignMessage(new TextEncoder().encode(msg));
       } catch (signErr: unknown) {
         if (activeWalletRef.current !== addr || requestGenerationRef.current !== gen) {
           return;
@@ -998,6 +1012,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (activeWalletRef.current !== addr || requestGenerationRef.current !== gen) {
+        return;
+      }
+
+      const sigBytes: Uint8Array | null =
+        rawSigOutput instanceof Uint8Array
+          ? rawSigOutput
+          : rawSigOutput &&
+              typeof rawSigOutput === 'object' &&
+              'signature' in rawSigOutput &&
+              (rawSigOutput as { signature?: unknown }).signature instanceof Uint8Array
+            ? (rawSigOutput as { signature: Uint8Array }).signature
+            : null;
+
+      if (!sigBytes || sigBytes.byteLength === 0) {
+        setVerificationError('Verification unavailable. Try again.');
+        setVerificationState('VERIFICATION_FAILED');
         return;
       }
 
@@ -1026,6 +1056,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (!sessionRes.ok) {
+        if (sessionRes.status === 400 || sessionRes.status === 401) {
+          setVerificationError('Verification signature expired or invalid. Please sign again.');
+          setVerificationState('CONNECTED_UNVERIFIED');
+          return;
+        }
+        if (sessionRes.status === 429) {
+          setVerificationError('Too many verification attempts. Wait a minute and retry.');
+          setVerificationState('VERIFICATION_FAILED');
+          return;
+        }
         setVerificationError('Verification unavailable. Try again.');
         setVerificationState('VERIFICATION_FAILED');
         return;

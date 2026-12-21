@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_SEC,
@@ -12,14 +14,75 @@ import {
 import { resolveDashboardTier } from '@/lib/auth/sessionState';
 import { TOKEN_SYMBOL } from '@/lib/config';
 import { hasPublishedAlphaRecords } from '@/server/alphas-data';
+import { getTrenchDataDir } from '@/server/data-dir';
 import { resolveWalletEntitlement } from '@/server/entitlements';
 import { getTelegramMember } from '@/server/db';
-import { KV_CONFIGURED, kvLock } from '@/server/kv';
+import { isKvConfigured, kvLock } from '@/server/kv';
 import { clientIp, rateLimit } from '@/server/ratelimit';
 
 export const dynamic = 'force-dynamic';
 
 const seenSessionSigs = new Map<string, number>();
+
+function isHttpsRequest(req: NextRequest): boolean {
+  const fwdProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+  if (fwdProto === 'https') return true;
+  if (fwdProto === 'http') return false;
+  try {
+    return req.nextUrl.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function consumeFileReplayLock(replayId: string, ttlMs: number): boolean {
+  const replayDir = path.join(getTrenchDataDir(), 'session-replay');
+  fs.mkdirSync(replayDir, { recursive: true });
+  const now = Date.now();
+  const filePath = path.join(replayDir, `${replayId}.lock`);
+  const expiresAt = now + ttlMs;
+
+  try {
+    fs.writeFileSync(filePath, String(expiresAt), { flag: 'wx', encoding: 'utf8' });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') {
+      throw err;
+    }
+    try {
+      const existingExp = Number(fs.readFileSync(filePath, 'utf8').trim());
+      if (Number.isFinite(existingExp) && existingExp > now) {
+        return false;
+      }
+      // Expired replay entry: remove and re-acquire once
+      fs.unlinkSync(filePath);
+      fs.writeFileSync(filePath, String(expiresAt), { flag: 'wx', encoding: 'utf8' });
+    } catch {
+      return false;
+    }
+  }
+
+  // Opportunistic bounded sweep of expired lockfiles
+  try {
+    const entries = fs.readdirSync(replayDir);
+    if (entries.length > 200) {
+      for (const name of entries.slice(0, 100)) {
+        if (!name.endsWith('.lock')) continue;
+        const p = path.join(replayDir, name);
+        try {
+          const exp = Number(fs.readFileSync(p, 'utf8').trim());
+          if (!Number.isFinite(exp) || exp <= now) {
+            fs.unlinkSync(p);
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+  } catch {
+    // ignore cleanup error
+  }
+  return true;
+}
 
 async function readSessionTelegramStatus(wallet: string): Promise<boolean> {
   try {
@@ -33,7 +96,7 @@ async function readSessionTelegramStatus(wallet: string): Promise<boolean> {
 export async function GET(req: NextRequest) {
   const [session, hasPublishedAlpha] = await Promise.all([
     getAuthSession(req),
-    hasPublishedAlphaRecords(),
+    hasPublishedAlphaRecords().catch(() => false),
   ]);
   if (!session) {
     return NextResponse.json(
@@ -83,6 +146,8 @@ export async function GET(req: NextRequest) {
       expiresAt: session.expiresAt ?? null,
       hasExpiredProStake: entitlement.proEligibility.isExpired,
       hasPublishedAlpha,
+      verificationStatus: entitlement.verificationStatus,
+      diagnosticCode: entitlement.diagnosticCode,
       entitlement,
     },
     { headers: { 'Cache-Control': 'no-store' } }
@@ -124,15 +189,30 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Invalid signature' }, { status: 401 });
   }
 
-  // A signature may mint a session cookie only once (shared lock across instances)
+  // A signature may mint a session cookie only once (shared Redis in serverless, atomic file lock when ALLOW_FILE_PERSISTENCE=true)
   const replayId = crypto.createHash('sha256').update(`session:${sig}`).digest('hex');
-  if (KV_CONFIGURED) {
-    const first = await kvLock(`session-replay:${replayId}`, '1', Math.ceil(MAX_TIMESTAMP_DRIFT_MS / 1000));
-    if (!first) {
-      return NextResponse.json({ ok: false, error: 'Signature already used' }, { status: 401 });
+  if (isKvConfigured()) {
+    try {
+      const first = await kvLock(`session-replay:${replayId}`, '1', Math.ceil(MAX_TIMESTAMP_DRIFT_MS / 1000));
+      if (!first) {
+        return NextResponse.json({ ok: false, error: 'Signature already used' }, { status: 401 });
+      }
+    } catch {
+      return NextResponse.json({ ok: false, error: 'Replay store unavailable' }, { status: 503 });
     }
   } else if (process.env.NODE_ENV === 'production') {
-    return NextResponse.json({ ok: false, error: 'Replay store unavailable' }, { status: 503 });
+    if (process.env.ALLOW_FILE_PERSISTENCE === 'true') {
+      try {
+        const first = consumeFileReplayLock(replayId, MAX_TIMESTAMP_DRIFT_MS);
+        if (!first) {
+          return NextResponse.json({ ok: false, error: 'Signature already used' }, { status: 401 });
+        }
+      } catch {
+        return NextResponse.json({ ok: false, error: 'Replay store unavailable' }, { status: 503 });
+      }
+    } else {
+      return NextResponse.json({ ok: false, error: 'Replay store unavailable' }, { status: 503 });
+    }
   } else {
     const now = Date.now();
     if (seenSessionSigs.has(replayId)) {
@@ -153,7 +233,7 @@ export async function POST(req: NextRequest) {
   const [entitlement, telegramConnected, hasPublishedAlpha] = await Promise.all([
     resolveWalletEntitlement(wallet),
     readSessionTelegramStatus(wallet),
-    hasPublishedAlphaRecords(),
+    hasPublishedAlphaRecords().catch(() => false),
   ]);
   const parsedToken = verifySessionTokenWithExpiry(token);
   const dashboardTier = resolveDashboardTier({
@@ -182,6 +262,8 @@ export async function POST(req: NextRequest) {
       expiresAt: parsedToken?.expiresAt ?? null,
       hasExpiredProStake: entitlement.proEligibility.isExpired,
       hasPublishedAlpha,
+      verificationStatus: entitlement.verificationStatus,
+      diagnosticCode: entitlement.diagnosticCode,
       entitlement,
     },
     { headers: { 'Cache-Control': 'no-store' } }
@@ -191,7 +273,7 @@ export async function POST(req: NextRequest) {
     name: SESSION_COOKIE_NAME,
     value: token,
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: process.env.NODE_ENV === 'production' && isHttpsRequest(req),
     sameSite: 'lax',
     path: '/',
     maxAge: SESSION_MAX_AGE_SEC,
@@ -200,9 +282,17 @@ export async function POST(req: NextRequest) {
   return res;
 }
 
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
   const res = NextResponse.json({ ok: true });
-  res.cookies.delete(SESSION_COOKIE_NAME);
+  res.cookies.set({
+    name: SESSION_COOKIE_NAME,
+    value: '',
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production' && isHttpsRequest(req),
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
+  });
   return res;
 }
 

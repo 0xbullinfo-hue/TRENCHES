@@ -15,6 +15,7 @@ import { WalletReadyState } from '@solana/wallet-adapter-base';
 import { PublicKey } from '@solana/web3.js';
 import {
   ADMIN_WALLET,
+  DEFAULT_GENESIS_MINT,
   GENESIS_MINT,
   isAdminWallet,
 } from '@/lib/config';
@@ -33,6 +34,7 @@ import {
 
 // Derived locally so we don't depend on @solana/spl-token (bigint-buffer advisory).
 const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
+const TOKEN_2022_PROGRAM_ID = new PublicKey('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb');
 const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
 
 export type DemoPreset = 'disconnected' | '0' | '1m' | 'admin' | 'live';
@@ -409,8 +411,10 @@ export function WalletProvider({
     }
     try {
       const mintKey = new PublicKey(GENESIS_MINT);
+      const tokenProgram =
+        GENESIS_MINT === DEFAULT_GENESIS_MINT ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
       const [ata] = PublicKey.findProgramAddressSync(
-        [wallet.publicKey.toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), mintKey.toBuffer()],
+        [wallet.publicKey.toBuffer(), tokenProgram.toBuffer(), mintKey.toBuffer()],
         ASSOCIATED_TOKEN_PROGRAM_ID
       );
       queueMicrotask(() => setAtaAddress(ata.toBase58()));

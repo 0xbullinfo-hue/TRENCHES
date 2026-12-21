@@ -239,7 +239,7 @@ export function clearVerificationReturnTo(
  */
 export function consumeVerificationReturnTo(
   wallet: string | null | undefined,
-  authState: Pick<AuthSessionState, 'cryptoVerified' | 'tier'>,
+  authState: Pick<AuthSessionState, 'cryptoVerified' | 'tier'> & { isAdmin?: boolean },
   options?: { storage?: Storage | null; now?: number }
 ): VerificationReturnTo | null {
   const cleanWallet = wallet?.trim();
