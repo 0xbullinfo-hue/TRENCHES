@@ -20,6 +20,8 @@ const RETAINED_DIRECT_KEYS = new Set<string>([
   'freezeAuthority',
   'mintAuthority',
   'risks',
+  'score',
+  'score_normalised',
   'lockers',
   'totalMarketLiquidity',
   'totalHolders',

@@ -3,6 +3,7 @@ import {
   detectCandidateP5ConfidenceTriggers,
   type ConfidenceInput,
 } from '@/lib/scanner/confidence';
+import { verifyMarketSnapshotPair } from '@/lib/scanner/pair-verification';
 import {
   classifyEvmOwnerAddress,
   evaluateCreatorExposureFactor,
@@ -278,26 +279,48 @@ export function analyzeTokenSecurity(
     }
   }
 
+  // Step 0: Mandatory Pair-First Verification Gate (validate pair & denomination before liquidity)
+  const pairVerification = verifyMarketSnapshotPair(input.market, input.chain);
+  const isPairVerified = pairVerification.status === 'verified';
+  const hasVerifiedUsdLiquidity =
+    isPairVerified && pairVerification.usdConversionStatus === 'verified';
+
   // LP Scope state
-  const lpScopeState: LpScopeState = solObs
-    ? (solObs.lpScopeState ?? (solObs.lpLockedPct !== null ? 'exact_primary_match' : 'unavailable'))
-    : evmObs
-      ? (evmObs.lpScopeState ?? (evmObs.lpLockedPct !== null ? 'exact_primary_match' : 'unavailable'))
-      : 'unavailable';
+  const lpScopeState: LpScopeState = !isPairVerified
+    ? 'unavailable'
+    : solObs
+      ? (solObs.lpScopeState ?? (solObs.lpLockedPct !== null ? 'exact_primary_match' : 'unavailable'))
+      : evmObs
+        ? (evmObs.lpScopeState ?? (evmObs.lpLockedPct !== null ? 'exact_primary_match' : 'unavailable'))
+        : 'unavailable';
 
   // Liquidity discrepancy state (Option A single-owner; no Delta_contra penalty or 79 cap)
   let liquidityDiscrepancyState: LiquidityDiscrepancyState = 'unavailable_liquidity_evidence';
-  const primaryLiqUsd = input.market.liquidityUsd;
-  const pairAge = input.market.pairAgeSeconds;
+  const primaryLiqUsd = hasVerifiedUsdLiquidity ? input.market.liquidityUsd : null;
+  const pairAge = isPairVerified ? input.market.pairAgeSeconds : null;
 
-  if (
+  if (!isPairVerified) {
+    liquidityDiscrepancyState =
+      pairVerification.failureReason === 'duplicate_pair_conflict' ||
+      input.duplicatePairConflict === true
+        ? 'confirmed_contradiction'
+        : 'unavailable_liquidity_evidence';
+    limitations.push(
+      `Pair verification unresolved (${pairVerification.failureReason ?? 'unknown'}): liquidity findings withheld until pair and denomination are confirmed.`
+    );
+  } else if (
     input.duplicatePairConflict === true ||
     input.reconciliation?.hasLiquidityConflict === true
   ) {
     liquidityDiscrepancyState = 'confirmed_contradiction';
     limitations.push('Contradictory pool liquidity evidence detected across provider records.');
-  } else if (primaryLiqUsd === null || !Number.isFinite(primaryLiqUsd)) {
+  } else if (!hasVerifiedUsdLiquidity || primaryLiqUsd === null || !Number.isFinite(primaryLiqUsd)) {
     liquidityDiscrepancyState = 'unavailable_liquidity_evidence';
+    if (pairVerification.usdConversionStatus === 'missing_conversion') {
+      limitations.push(
+        `USD liquidity conversion unavailable for ${pairVerification.pairLabel ?? pairVerification.denomination ?? 'pair'}; retaining raw denomination only.`
+      );
+    }
   } else if (isEvm) {
     if (input.resolvedFrom === 'dexscreener_pair_url') {
       liquidityDiscrepancyState = 'missing_pool_match';
@@ -617,108 +640,133 @@ export function analyzeTokenSecurity(
     }
   }
 
-  // 7. liq_usd_depth
-  pushCheck('liq_usd_depth', evaluateLiquidityDepthFactor(input.market.liquidityUsd));
-
-  // 8. liq_lock_burn_ratio
-  if (!isEvm && lpScopeState === 'liquidity_fallback' && !resolvedGates.enableStrictLpFallbackUnavailable) {
-    addPolicyGap({
-      policyId: 'P4',
-      disabledPolicy: 'enableStrictLpFallbackUnavailable',
-      affectedCheck: 'liq_lock_burn_ratio',
-      reason:
-        'Strict fallback-LP-unavailable policy is gated off pending owner approval; fallback pool LP lock is scored descriptively via default compatibility mode rather than treated as UNAVAILABLE.',
-      resultIncomplete: true,
-      classificationRestricted: false,
-    });
-  }
-  const eligibleLpLockedPct = !isEvm
-    ? resolvedGates.enableStrictLpFallbackUnavailable
-      ? lpScopeState === 'exact_primary_match'
-        ? (solObs?.primaryPoolLpLockedPct ?? null)
-        : null
-      : (solObs?.lpLockedPct ?? null)
-    : evmObs?.lpEmptyOnClmm
-      ? null
-      : (evmObs?.lpLockedPct ?? null);
-
-  if (eligibleLpLockedPct === null) {
-    pushCheck(
-      'liq_lock_burn_ratio',
-      { state: 'UNAVAILABLE', factor: null },
-      lpScopeState === 'liquidity_fallback' && resolvedGates.enableStrictLpFallbackUnavailable
-        ? 'Fallback pool LP lock is shown descriptively only and not scored as exact primary-pool LP.'
-        : evmObs?.lpEmptyOnClmm
-          ? 'Empty lp_holders[] on CLMM/V3 pool treated as UNAVAILABLE.'
-          : null
-    );
-    addCeiling('missing_lp_lock_evidence', 89);
+  // 7-10: Pair-Gated Liquidity Checks (never emitted before pair & denomination verification succeeds)
+  if (!isPairVerified) {
+    const unresolvedNote = `Pair verification unresolved (${pairVerification.failureReason ?? 'unavailable'}): cannot report liquidity findings without a validated trading pair and quote denomination.`;
+    pushCheck('liq_usd_depth', { state: 'UNAVAILABLE', factor: null }, unresolvedNote);
+    pushCheck('liq_lock_burn_ratio', { state: 'UNAVAILABLE', factor: null }, unresolvedNote);
+    pushCheck('liq_mcap_ratio', { state: 'UNAVAILABLE', factor: null }, unresolvedNote);
+    pushCheck('liq_primary_pool_and_consistency', { state: 'UNAVAILABLE', factor: null }, unresolvedNote);
   } else {
-    const lpRes = evaluateLpLockFactor(eligibleLpLockedPct);
-    pushCheck('liq_lock_burn_ratio', lpRes);
-    if (lpRes.state === 'FAIL') {
-      addCeiling('lp_locked_below_50_pct', 69);
-    }
-  }
-
-  // 9. liq_mcap_ratio
-  pushCheck(
-    'liq_mcap_ratio',
-    evaluateMcapRatioFactor(input.market.liquidityUsd, input.market.marketCapUsd)
-  );
-
-  // 10. liq_primary_pool_and_consistency (Option A — single owner, zero Delta_contra, zero 79 cap)
-  if (isEvm) {
-    if (resolvedGates.enableEvmOptionF2) {
+    // 7. liq_usd_depth (requires verified USD conversion — never treats raw native units as USD)
+    if (!hasVerifiedUsdLiquidity) {
       pushCheck(
-        'liq_primary_pool_and_consistency',
+        'liq_usd_depth',
         { state: 'UNAVAILABLE', factor: null },
-        'Option F2: no independent second EVM USD liquidity provider verified in v1.'
+        `USD conversion unavailable for ${pairVerification.denomination ?? 'pair'}; raw pair liquidity retained without USD valuation.`
       );
     } else {
+      pushCheck('liq_usd_depth', evaluateLiquidityDepthFactor(primaryLiqUsd));
+    }
+
+    // 8. liq_lock_burn_ratio
+    if (!isEvm && lpScopeState === 'liquidity_fallback' && !resolvedGates.enableStrictLpFallbackUnavailable) {
       addPolicyGap({
-        policyId: 'P3',
-        disabledPolicy: 'enableEvmOptionF2',
-        affectedCheck: 'liq_primary_pool_and_consistency',
+        policyId: 'P4',
+        disabledPolicy: 'enableStrictLpFallbackUnavailable',
+        affectedCheck: 'liq_lock_burn_ratio',
         reason:
-          'EVM Option F2 is gated off pending owner approval; primary pool share is evaluated using DexScreener single-provider data without an independent second EVM liquidity provider.',
+          'Strict fallback-LP-unavailable policy is gated off pending owner approval; fallback pool LP lock is scored descriptively via default compatibility mode rather than treated as UNAVAILABLE.',
         resultIncomplete: true,
         classificationRestricted: false,
       });
-      if (liquidityDiscrepancyState === 'stale_provider_data') {
-        pushCheck('liq_primary_pool_and_consistency', { state: 'WARN', factor: 0.5 });
-      } else if (input.resolvedFrom === 'dexscreener_pair_url') {
-        pushCheck('liq_primary_pool_and_consistency', { state: 'WARN', factor: 0.5 });
-      } else if (input.primaryPoolSharePct !== null) {
+    }
+    const eligibleLpLockedPct = !isEvm
+      ? resolvedGates.enableStrictLpFallbackUnavailable
+        ? lpScopeState === 'exact_primary_match'
+          ? (solObs?.primaryPoolLpLockedPct ?? null)
+          : null
+        : (solObs?.lpLockedPct ?? null)
+      : evmObs?.lpEmptyOnClmm
+        ? null
+        : (evmObs?.lpLockedPct ?? null);
+
+    if (eligibleLpLockedPct === null) {
+      pushCheck(
+        'liq_lock_burn_ratio',
+        { state: 'UNAVAILABLE', factor: null },
+        lpScopeState === 'liquidity_fallback' && resolvedGates.enableStrictLpFallbackUnavailable
+          ? 'Fallback pool LP lock is shown descriptively only and not scored as exact primary-pool LP.'
+          : evmObs?.lpEmptyOnClmm
+            ? 'Empty lp_holders[] on CLMM/V3 pool treated as UNAVAILABLE.'
+            : null
+      );
+      addCeiling('missing_lp_lock_evidence', 89);
+    } else {
+      const lpRes = evaluateLpLockFactor(eligibleLpLockedPct);
+      pushCheck('liq_lock_burn_ratio', lpRes);
+      if (lpRes.state === 'FAIL') {
+        addCeiling('lp_locked_below_50_pct', 69);
+      }
+    }
+
+    // 9. liq_mcap_ratio (requires compatible verified USD denominations for both liquidity & mcap)
+    if (!hasVerifiedUsdLiquidity) {
+      pushCheck(
+        'liq_mcap_ratio',
+        { state: 'UNAVAILABLE', factor: null },
+        'Cannot compute Liquidity/MCap ratio without a verified USD liquidity conversion.'
+      );
+    } else {
+      pushCheck(
+        'liq_mcap_ratio',
+        evaluateMcapRatioFactor(primaryLiqUsd, input.market.marketCapUsd)
+      );
+    }
+
+    // 10. liq_primary_pool_and_consistency (Option A — single owner, zero Delta_contra, zero 79 cap)
+    if (isEvm) {
+      if (resolvedGates.enableEvmOptionF2) {
         pushCheck(
           'liq_primary_pool_and_consistency',
-          evaluatePoolShareFactor(input.primaryPoolSharePct)
+          { state: 'UNAVAILABLE', factor: null },
+          'Option F2: no independent second EVM USD liquidity provider verified in v1.'
         );
+      } else {
+        addPolicyGap({
+          policyId: 'P3',
+          disabledPolicy: 'enableEvmOptionF2',
+          affectedCheck: 'liq_primary_pool_and_consistency',
+          reason:
+            'EVM Option F2 is gated off pending owner approval; primary pool share is evaluated using DexScreener single-provider data without an independent second EVM liquidity provider.',
+          resultIncomplete: true,
+          classificationRestricted: false,
+        });
+        if (liquidityDiscrepancyState === 'stale_provider_data') {
+          pushCheck('liq_primary_pool_and_consistency', { state: 'WARN', factor: 0.5 });
+        } else if (input.resolvedFrom === 'dexscreener_pair_url') {
+          pushCheck('liq_primary_pool_and_consistency', { state: 'WARN', factor: 0.5 });
+        } else if (input.primaryPoolSharePct !== null) {
+          pushCheck(
+            'liq_primary_pool_and_consistency',
+            evaluatePoolShareFactor(input.primaryPoolSharePct)
+          );
+        } else {
+          pushCheck('liq_primary_pool_and_consistency', { state: 'UNAVAILABLE', factor: null });
+        }
+      }
+    } else {
+      if (!solObs || primaryLiqUsd === null) {
+        pushCheck('liq_primary_pool_and_consistency', { state: 'UNAVAILABLE', factor: null });
+      } else if (liquidityDiscrepancyState === 'confirmed_contradiction') {
+        pushCheck('liq_primary_pool_and_consistency', { state: 'FAIL', factor: 0.0 });
+      } else if (
+        liquidityDiscrepancyState === 'incomplete_indexing' ||
+        liquidityDiscrepancyState === 'missing_pool_match' ||
+        liquidityDiscrepancyState === 'stale_provider_data' ||
+        input.resolvedFrom === 'dexscreener_pair_url' ||
+        (input.primaryPoolSharePct !== null && input.primaryPoolSharePct < 0.6)
+      ) {
+        pushCheck('liq_primary_pool_and_consistency', { state: 'WARN', factor: 0.5 });
+      } else if (liquidityDiscrepancyState === 'consistent') {
+        const shareFactor =
+          input.primaryPoolSharePct !== null
+            ? evaluatePoolShareFactor(input.primaryPoolSharePct)
+            : ({ state: 'WARN', factor: 0.5 } as const);
+        pushCheck('liq_primary_pool_and_consistency', shareFactor);
       } else {
         pushCheck('liq_primary_pool_and_consistency', { state: 'UNAVAILABLE', factor: null });
       }
-    }
-  } else {
-    if (!solObs || primaryLiqUsd === null) {
-      pushCheck('liq_primary_pool_and_consistency', { state: 'UNAVAILABLE', factor: null });
-    } else if (liquidityDiscrepancyState === 'confirmed_contradiction') {
-      pushCheck('liq_primary_pool_and_consistency', { state: 'FAIL', factor: 0.0 });
-    } else if (
-      liquidityDiscrepancyState === 'incomplete_indexing' ||
-      liquidityDiscrepancyState === 'missing_pool_match' ||
-      liquidityDiscrepancyState === 'stale_provider_data' ||
-      input.resolvedFrom === 'dexscreener_pair_url' ||
-      (input.primaryPoolSharePct !== null && input.primaryPoolSharePct < 0.6)
-    ) {
-      pushCheck('liq_primary_pool_and_consistency', { state: 'WARN', factor: 0.5 });
-    } else if (liquidityDiscrepancyState === 'consistent') {
-      const shareFactor =
-        input.primaryPoolSharePct !== null
-          ? evaluatePoolShareFactor(input.primaryPoolSharePct)
-          : ({ state: 'WARN', factor: 0.5 } as const);
-      pushCheck('liq_primary_pool_and_consistency', shareFactor);
-    } else {
-      pushCheck('liq_primary_pool_and_consistency', { state: 'UNAVAILABLE', factor: null });
     }
   }
 
@@ -1159,9 +1207,9 @@ export function analyzeTokenSecurity(
     securityProviderStatus: input.securityOutcome.outcome.status,
     globalCoverage: coverageRatio,
     liquidityDiscrepancyState,
-    primaryLiquidityUsd: input.market.liquidityUsd,
+    primaryLiquidityUsd: primaryLiqUsd,
     primaryPoolSharePct: input.primaryPoolSharePct,
-    poolIdentificationConfidence,
+    poolIdentificationConfidence: isPairVerified ? poolIdentificationConfidence : 'UNKNOWN',
     lpScopeState,
     holderSampleState,
     resolvedFrom: input.resolvedFrom,

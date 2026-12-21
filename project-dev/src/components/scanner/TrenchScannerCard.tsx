@@ -60,6 +60,7 @@ export interface TrenchScannerCardProps {
   initialChain?: ScannerChain | '';
   loading?: boolean;
   onScanSubmit?: (ca: string, chain: ScannerChain | null) => void;
+  onClearInput?: () => void;
 }
 
 const NETWORK_OPTIONS: ReadonlyArray<{ value: ScannerChain | ''; label: string }> = [
@@ -70,20 +71,18 @@ const NETWORK_OPTIONS: ReadonlyArray<{ value: ScannerChain | ''; label: string }
   { value: 'BASE', label: 'BASE' },
 ];
 
-const SUPPORTED_BADGES = ['SOLANA', 'ETHEREUM', 'BNB CHAIN', 'BASE'] as const;
-
 export const TrenchScannerCard: React.FC<TrenchScannerCardProps> = ({
   variant = 'landing',
   initialCa = '',
   initialChain = '',
   loading = false,
   onScanSubmit,
+  onClearInput,
 }) => {
   const router = useRouter();
   const pathname = usePathname();
   const inputId = useId();
   const errorId = useId();
-  const hintId = useId();
 
   const [ca, setCa] = useState(initialCa);
   const [selectedChain, setSelectedChain] = useState<ScannerChain | ''>(initialChain);
@@ -134,7 +133,7 @@ export const TrenchScannerCard: React.FC<TrenchScannerCardProps> = ({
 
   const busy = loading || isNavigating;
   const trimmed = ca.trim();
-  const looksLikeEvm = EVM_ADDR_RE.test(trimmed);
+  void trimmed;
 
   const handlePaste = async () => {
     setClipboardNotice(null);
@@ -161,8 +160,8 @@ export const TrenchScannerCard: React.FC<TrenchScannerCardProps> = ({
     setCa('');
     setErrorMessage(null);
     setClipboardNotice(null);
-    submittingRef.current = false;
-    lastNavKeyRef.current = null;
+    resetNavigationLock();
+    onClearInput?.();
   };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -223,7 +222,7 @@ export const TrenchScannerCard: React.FC<TrenchScannerCardProps> = ({
       }
     >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 mb-4 border-b border-default">
+      <div className="pb-4 mb-4 border-b border-default">
         <div className="min-w-0">
           <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-mint-400">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -231,7 +230,7 @@ export const TrenchScannerCard: React.FC<TrenchScannerCardProps> = ({
           </div>
           {isLanding ? (
             <h2 className="font-sans text-xl sm:text-2xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
-              CA SECURITY SCANNER
+              CA ANALYST
             </h2>
           ) : (
             <p className="font-sans text-sm sm:text-base font-bold text-text-primary mt-0.5">
@@ -239,24 +238,15 @@ export const TrenchScannerCard: React.FC<TrenchScannerCardProps> = ({
             </p>
           )}
         </div>
-
-        <div
-          className="flex flex-wrap items-center gap-1.5"
-          aria-label="Supported networks"
-        >
-          {SUPPORTED_BADGES.map((badge) => (
-            <span
-              key={badge}
-              className="inline-flex items-center px-2 py-1 rounded-badge bg-graphite-850 border border-default font-mono text-[10px] font-semibold uppercase tracking-wide text-text-secondary"
-            >
-              {badge}
-            </span>
-          ))}
-        </div>
       </div>
 
       {/* Scanner Form */}
-      <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        aria-busy={busy ? true : undefined}
+        className="space-y-3.5"
+      >
         <div>
           <label
             htmlFor={inputId}
@@ -265,9 +255,9 @@ export const TrenchScannerCard: React.FC<TrenchScannerCardProps> = ({
             Contract Address or DexScreener URL
           </label>
           <div className="flex flex-col sm:flex-row items-stretch gap-2.5">
-            <div className="relative flex-1 min-w-0 flex items-center">
+            <div className="flex-1 min-w-0 flex items-center bg-input border border-default rounded-input focus-within:border-accent focus-within:ring-2 focus-within:ring-focus transition-colors">
               <Search
-                className="w-4 h-4 text-text-tertiary absolute left-3 pointer-events-none shrink-0"
+                className="w-4 h-4 text-mint-400 ml-3.5 shrink-0 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -289,18 +279,17 @@ export const TrenchScannerCard: React.FC<TrenchScannerCardProps> = ({
                 spellCheck={false}
                 placeholder="Paste Solana mint, EVM 0x contract, or DexScreener URL..."
                 aria-invalid={errorMessage ? true : undefined}
-                aria-describedby={errorMessage ? `${hintId} ${errorId}` : hintId}
-                className={`w-full h-12 pl-10 ${
-                  ca.length > 0 ? 'pr-[124px]' : 'pr-24'
-                } bg-input border border-default rounded-input font-mono text-xs sm:text-sm text-text-primary placeholder:text-graphite-500 focus:border-accent focus:outline-none focus:ring-2 focus:ring-focus`}
+                aria-describedby={errorMessage ? errorId : undefined}
+                className="min-w-0 flex-1 h-12 px-2.5 bg-transparent border-0 font-mono text-xs sm:text-sm text-text-primary placeholder:text-graphite-500 focus:outline-none"
               />
-              <div className="absolute right-2 flex items-center gap-1 bg-input pl-1 rounded-input">
+              <div className="flex items-center shrink-0 pr-1.5">
                 {ca.length > 0 && (
                   <button
                     type="button"
                     onClick={handleClear}
+                    data-testid="scanner-clear-btn"
                     aria-label="Clear contract address"
-                    className="inline-flex items-center justify-center w-8 h-8 rounded-input text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors cursor-pointer tl-focus-ring"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-input text-text-tertiary hover:text-text-primary hover:bg-elevated transition-colors cursor-pointer tl-focus-ring"
                   >
                     <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -310,7 +299,8 @@ export const TrenchScannerCard: React.FC<TrenchScannerCardProps> = ({
                   onClick={handlePaste}
                   disabled={busy}
                   data-testid="scanner-paste-btn"
-                  className="inline-flex items-center gap-1 h-8 px-2.5 rounded-input bg-surface border border-default hover:bg-elevated hover:border-strong text-[11px] font-mono font-semibold uppercase text-text-primary transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed tl-focus-ring"
+                  aria-label="Paste contract address from clipboard"
+                  className="inline-flex items-center gap-1.5 h-8 pl-2.5 pr-2 border-l border-default hover:text-mint-400 text-[10px] font-mono font-semibold uppercase tracking-wider text-text-secondary transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed tl-focus-ring"
                 >
                   <ClipboardPaste className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>PASTE</span>
@@ -323,7 +313,7 @@ export const TrenchScannerCard: React.FC<TrenchScannerCardProps> = ({
               disabled={busy}
               aria-busy={busy ? true : undefined}
               data-testid="scanner-submit-btn"
-              className="h-12 min-w-[168px] px-5 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans font-semibold text-xs sm:text-sm uppercase tracking-wide inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shrink-0 tl-focus-ring"
+              className="h-12 w-full sm:w-auto sm:min-w-[168px] px-5 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans font-semibold text-xs sm:text-sm uppercase tracking-wide inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shrink-0 tl-focus-ring"
             >
               {busy ? (
                 <>
@@ -346,7 +336,7 @@ export const TrenchScannerCard: React.FC<TrenchScannerCardProps> = ({
             Network
           </span>
           <div
-            role="radiogroup"
+            role="group"
             aria-label="Select blockchain network"
             className="flex flex-wrap items-center gap-1.5"
           >
@@ -356,8 +346,7 @@ export const TrenchScannerCard: React.FC<TrenchScannerCardProps> = ({
                 <button
                   key={opt.value || 'AUTO'}
                   type="button"
-                  role="radio"
-                  aria-checked={active}
+                  aria-pressed={active}
                   disabled={busy}
                   data-testid={`scanner-chain-${opt.value || 'AUTO'}`}
                   onClick={() => {
@@ -376,13 +365,6 @@ export const TrenchScannerCard: React.FC<TrenchScannerCardProps> = ({
             })}
           </div>
         </div>
-
-        {/* Inline EVM hint */}
-        <p id={hintId} className="font-sans text-xs text-text-tertiary">
-          {looksLikeEvm && !selectedChain
-            ? 'Chain will be resolved automatically, or select Ethereum, BNB Chain, or Base.'
-            : 'Public research utility — no wallet, membership, or trade execution. Read-only on-chain analysis.'}
-        </p>
 
         {/* Clipboard Notice */}
         {clipboardNotice && (

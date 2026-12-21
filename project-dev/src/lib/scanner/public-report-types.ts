@@ -1,6 +1,9 @@
 import type {
   ParsedScannerInput,
   RiskClassificationBand,
+  RugCheckRating,
+  RugCheckScoreSource,
+  RugCheckScoreStatus,
   ScanAmbiguousResponse,
   ScanConfidence,
   ScanErrorResponse,
@@ -152,6 +155,16 @@ export interface PublicLiquidityIntelligence {
   primaryPairAddress: string;
   primaryPairUrl: string | null;
   quoteSymbol: string | null;
+  pairLabel?: string | null;
+  quoteDenomination?: string | null;
+  denominationKind?: 'native' | 'stablecoin' | 'other_known' | 'unknown';
+  pairStatus?: 'verified' | 'unresolved';
+  pairFailureReason?: string | null;
+  scannedTokenReserve?: number | null;
+  rawQuoteReserve?: number | null;
+  usdValuationSource?: 'dexscreener' | 'snapshot' | null;
+  usdConversionStatus?: 'verified' | 'missing_conversion' | 'unavailable';
+  liquidityReportedIn?: 'usd_equivalent' | 'native_reserve_only' | 'unavailable';
   liquidityUsd: number | null;
   marketCapUsd: number | null;
   liquidityToMcapRatioPct: number | null;
@@ -183,6 +196,16 @@ export interface PublicTradingRisks {
   checks: PublicFindingCard[];
 }
 
+export interface PublicRugCheckAssessment {
+  rugCheckScore: number | null;
+  rugCheckScoreNormalised: number | null;
+  rugCheckRating: RugCheckRating | null;
+  rugCheckStatus: RugCheckScoreStatus;
+  rugCheckSource: RugCheckScoreSource | null;
+  scaleDescription: string;
+  disclaimer: string;
+}
+
 export interface PublicScanReportOkResponse {
   ok: true;
   status: 'ok';
@@ -199,6 +222,7 @@ export interface PublicScanReportOkResponse {
   overview: PublicTokenOverview;
   decision: PublicTradeDecision;
   assessment: PublicRiskAssessment;
+  rugCheck?: PublicRugCheckAssessment;
   holders: PublicHolderAnalysis;
   liquidity: PublicLiquidityIntelligence;
   contractSecurity: PublicContractSecurity;

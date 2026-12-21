@@ -1,4 +1,6 @@
 import { EVM_BURN_ADDRESSES } from '@/lib/scanner/holders';
+import { formatTokenReserve, formatUsd } from '@/lib/scanner/metric-presentation';
+import { verifyMarketSnapshotPair } from '@/lib/scanner/pair-verification';
 import {
   SCANNER_CHAIN_SPECS,
   type DexScreenerMarketSnapshot,
@@ -9,6 +11,7 @@ import {
   type ScanConfidence,
   type ScannerChain,
   type SolanaRugCheckObservations,
+  type VerifiedPairInfo,
 } from '@/lib/scanner/types';
 import type {
   PublicBondingCurveStatus,
@@ -19,6 +22,7 @@ import type {
   PublicFindingCategory,
   PublicIndicatorRow,
   PublicLiquidityIntelligence,
+  PublicRugCheckAssessment,
   PublicScanReportOkResponse,
   PublicTradeDecision,
   PublicUnavailableArea,
@@ -38,6 +42,12 @@ export const DEX_PAID_DISCLAIMER =
 
 export const LOW_RISK_NOTICE =
   'A LOW RISK classification reflects currently verified on-chain checks and does not guarantee token safety, liquidity stability, or trading outcomes.';
+
+export const RUGCHECK_ASSESSMENT_DISCLAIMER =
+  'RugCheck is an independent third-party security assessment. Its score is separate from the TRENCHLABS risk assessment.';
+
+export const RUGCHECK_SCALE_DESCRIPTION =
+  'RugCheck raw risk score (0+, lower indicates lower risk; GOOD < 1,000, FAIR 1,000-4,999, RUG >= 5,000)';
 
 const DEX_DISPLAY_NAMES: Record<string, string> = {
   raydium: 'Raydium',
@@ -167,6 +177,50 @@ function buildProviderNotice(
     return 'The security provider is temporarily rate-limiting requests. Market data is shown below; please retry shortly for full security verification.';
   }
   return 'Security provider data is temporarily unavailable. Market data is shown below, and unverified security checks are marked Unavailable.';
+}
+
+function buildPublicRugCheckAssessment(
+  securityOutcome: BuildPublicScanReportParams['securityOutcome']
+): PublicRugCheckAssessment {
+  if (securityOutcome.provider === 'rugcheck' && securityOutcome.outcome.status === 'ok') {
+    const obs = securityOutcome.outcome.data;
+    if (obs.reportSource !== 'goplus_solana_fallback' && obs.rugCheckStatus === 'AVAILABLE' && typeof obs.rugCheckScore === 'number' && Number.isFinite(obs.rugCheckScore) && obs.rugCheckRating) {
+      return {
+        rugCheckScore: obs.rugCheckScore,
+        rugCheckScoreNormalised:
+          typeof obs.rugCheckScoreNormalised === 'number' && Number.isFinite(obs.rugCheckScoreNormalised)
+            ? obs.rugCheckScoreNormalised
+            : null,
+        rugCheckRating: obs.rugCheckRating,
+        rugCheckStatus: 'AVAILABLE',
+        rugCheckSource: 'rugcheck',
+        scaleDescription: RUGCHECK_SCALE_DESCRIPTION,
+        disclaimer: RUGCHECK_ASSESSMENT_DISCLAIMER,
+      };
+    }
+
+    if (obs.reportSource !== 'goplus_solana_fallback' && obs.rugCheckStatus === 'INVALID') {
+      return {
+        rugCheckScore: null,
+        rugCheckScoreNormalised: null,
+        rugCheckRating: null,
+        rugCheckStatus: 'INVALID',
+        rugCheckSource: null,
+        scaleDescription: RUGCHECK_SCALE_DESCRIPTION,
+        disclaimer: RUGCHECK_ASSESSMENT_DISCLAIMER,
+      };
+    }
+  }
+
+  return {
+    rugCheckScore: null,
+    rugCheckScoreNormalised: null,
+    rugCheckRating: null,
+    rugCheckStatus: 'UNAVAILABLE',
+    rugCheckSource: null,
+    scaleDescription: RUGCHECK_SCALE_DESCRIPTION,
+    disclaimer: RUGCHECK_ASSESSMENT_DISCLAIMER,
+  };
 }
 
 function buildCriticalAlert(
@@ -428,37 +482,6 @@ function getCheckCopy(checkId: string, isEvm: boolean): CopyTemplate | null {
             whatDetected: 'Security data did not provide complete proxy or privileged-admin indicators.',
             whyItMatters: 'Upgradeable or hidden administrative paths can override standard token rules.',
             potentialRisk: 'Unverified admin capabilities cannot be excluded.',
-          },
-        },
-      };
-    case 'liq_usd_depth':
-      return {
-        title: 'Liquidity Depth',
-        category: 'liquidity',
-        byStatus: {
-          PASS: {
-            summary: 'Substantial liquidity depth observed.',
-            whatDetected: 'The primary trading pool holds sufficient USD liquidity relative to thin-pool thresholds.',
-            whyItMatters: 'Deeper liquidity generally supports smoother entries and exits with lower slippage.',
-            potentialRisk: 'Liquidity can still be withdrawn if it is not permanently locked or burned.',
-          },
-          WARN: {
-            summary: 'Moderate or limited liquidity depth.',
-            whatDetected: 'The primary pool has limited USD liquidity.',
-            whyItMatters: 'Limited liquidity increases price impact on medium or large trades.',
-            potentialRisk: 'Even modest selling pressure can cause sharp price swings and slippage.',
-          },
-          FAIL: {
-            summary: 'Very low liquidity depth.',
-            whatDetected: 'The primary trading pool holds minimal USD liquidity.',
-            whyItMatters: 'Very thin pools are vulnerable to extreme slippage and volatile pricing.',
-            potentialRisk: 'Exiting positions near displayed prices may not be possible.',
-          },
-          UNAVAILABLE: {
-            summary: 'Liquidity depth unavailable.',
-            whatDetected: 'Verified USD liquidity was not reported for the primary pool.',
-            whyItMatters: 'Liquidity depth determines whether trades can execute without severe slippage.',
-            potentialRisk: 'Execution quality and market stability cannot be assessed.',
           },
         },
       };
@@ -877,13 +900,138 @@ function buildSolanaTradingRiskCard(
   };
 }
 
+function unresolvedPairReasonText(reason: VerifiedPairInfo['failureReason']): string {
+  switch (reason) {
+    case 'wrong_chain':
+      return 'Trading pair network does not match the selected blockchain.';
+    case 'token_contract_mismatch':
+      return 'Trading pair contract addresses do not match the scanned token.';
+    case 'identical_pair_assets':
+      return 'Trading pair base and quote assets are identical and cannot represent market liquidity.';
+    case 'unknown_quote_asset':
+      return 'Quote asset identity could not be verified on this blockchain.';
+    case 'ambiguous_multiple_pairs':
+      return 'Multiple matching pools lacked verified liquidity valuations for unambiguous primary pair selection.';
+    case 'duplicate_pair_conflict':
+      return 'Provider records reported conflicting liquidity values for duplicate pool identifiers.';
+    case 'missing_liquidity_valuation':
+      return 'Primary pool reserve and liquidity valuation were missing or invalid.';
+    default:
+      return 'Primary trading pair metadata could not be verified.';
+  }
+}
+
+function buildLiquidityDepthCard(
+  check: EvaluatedCheckResult,
+  market: DexScreenerMarketSnapshot,
+  pairVerification: VerifiedPairInfo
+): PublicFindingCard {
+  const isPairVerified = pairVerification.status === 'verified';
+
+  if (!isPairVerified) {
+    return {
+      id: 'liquidity_depth',
+      category: 'liquidity',
+      status: 'UNAVAILABLE',
+      title: 'Liquidity Depth',
+      summary: 'Liquidity depth unavailable.',
+      whatDetected: `${unresolvedPairReasonText(pairVerification.failureReason)} No definitive liquidity depth finding is issued until pair identity and quote denomination are verified.`,
+      whyItMatters:
+        'Liquidity depth depends on verifying the exact trading pair, quote asset denomination, and reserve balances.',
+      potentialRisk:
+        'Unverified or mismatched pair metadata cannot establish whether usable exit liquidity exists.',
+    };
+  }
+
+  const quoteAsset = pairVerification.denomination ?? market.quoteSymbol ?? 'quote asset';
+  const primaryPair =
+    pairVerification.pairLabel ??
+    (market.symbol ? `${market.symbol} / ${quoteAsset}` : quoteAsset);
+
+  const reserveLine =
+    pairVerification.counterpartyReserve !== null
+      ? `Paired-asset reserve: ${formatTokenReserve(pairVerification.counterpartyReserve)} ${quoteAsset}`
+      : `Paired-asset reserve: Unavailable (${quoteAsset} reserve not reported)`;
+
+  const usdLine =
+    pairVerification.usdConversionStatus === 'verified' && pairVerification.usdEquivalent !== null
+      ? `Estimated total pool value: ${formatUsd(pairVerification.usdEquivalent)}`
+      : 'Estimated total pool value: Unavailable (USD conversion missing)';
+
+  const evidenceLines = [
+    `Primary pair: ${primaryPair}`,
+    `Quote asset: ${quoteAsset}`,
+    reserveLine,
+    usdLine,
+  ];
+
+  if (check.state === 'UNAVAILABLE') {
+    const hasNativeReserve =
+      pairVerification.usdConversionStatus === 'missing_conversion' &&
+      pairVerification.counterpartyReserve !== null;
+    return {
+      id: 'liquidity_depth',
+      category: 'liquidity',
+      status: 'UNAVAILABLE',
+      title: 'Liquidity Depth',
+      summary: hasNativeReserve
+        ? `Liquidity reported in ${quoteAsset} (USD conversion unavailable).`
+        : 'Liquidity depth unavailable.',
+      whatDetected: [
+        ...evidenceLines,
+        'Assessment retains verified quote-asset reserves without applying USD thresholds to unconverted balances.',
+      ].join('\n'),
+      whyItMatters:
+        'Quote-asset reserves establish pool composition, while a verified USD equivalent is required before evaluating USD-denominated depth tiers.',
+      potentialRisk:
+        'Unconverted reserves prevent standardized USD depth comparison across pools.',
+    };
+  }
+
+  const summary =
+    check.state === 'PASS'
+      ? 'Substantial liquidity depth observed.'
+      : check.state === 'WARN'
+        ? 'Moderate liquidity depth.'
+        : 'Very low liquidity depth.';
+
+  return {
+    id: 'liquidity_depth',
+    category: 'liquidity',
+    status: check.state,
+    title: 'Liquidity Depth',
+    summary,
+    whatDetected: [
+      ...evidenceLines,
+      'Assessment based on the verified primary pool and available reserve evidence.',
+    ].join('\n'),
+    whyItMatters:
+      check.state === 'PASS'
+        ? 'Deeper pool reserves against a verified quote asset generally support smoother entries and exits with lower slippage.'
+        : check.state === 'WARN'
+          ? 'Moderate pool reserves limit swap size before price impact rises, even in native-asset or stablecoin pairs.'
+          : 'Very thin pool reserves leave trades exposed to steep price impact and severe exit slippage.',
+    potentialRisk:
+      check.state === 'PASS'
+        ? 'Liquidity can still be withdrawn if it is not permanently locked or burned.'
+        : check.state === 'WARN'
+          ? 'Moderate selling pressure can move pool reserves sharply.'
+          : 'Exiting positions near quoted market prices may not be possible.',
+  };
+}
+
 function buildFindingCard(
   check: EvaluatedCheckResult,
   isEvm: boolean,
-  hasCriticalSolanaTradingRisk: boolean
+  hasCriticalSolanaTradingRisk: boolean,
+  market: DexScreenerMarketSnapshot,
+  pairVerification: VerifiedPairInfo
 ): PublicFindingCard | null {
   if (!isEvm && check.checkId === 'trade_tax_anomaly') {
     return buildSolanaTradingRiskCard(check, hasCriticalSolanaTradingRisk);
+  }
+  if (check.checkId === 'liq_usd_depth') {
+    return buildLiquidityDepthCard(check, market, pairVerification);
   }
   const tpl = getCheckCopy(check.checkId, isEvm);
   if (!tpl) return null;
@@ -1041,6 +1189,7 @@ export function buildTradeDecision(params: {
   coverageRatio: number;
   liquidityDiscrepancyState: SecurityAnalysisReport['liquidityDiscrepancyState'];
   liquidityUsd: number | null;
+  pairVerification?: VerifiedPairInfo;
   marketCapUsd: number | null;
   lpLockedPct: number | null;
   top10ConcentrationPct: number | null;
@@ -1139,7 +1288,12 @@ export function buildTradeDecision(params: {
     } else if (liquidityDiscrepancyState === 'confirmed_contradiction') {
       primaryReason = 'Market and security sources reported conflicting liquidity data.';
     } else if (liquidityUsd === null) {
-      primaryReason = 'Active pool liquidity data is unavailable.';
+      primaryReason =
+        params.pairVerification?.status === 'verified' &&
+        params.pairVerification.usdConversionStatus === 'missing_conversion' &&
+        params.pairVerification.denomination
+          ? `Primary pool liquidity is reported in ${params.pairVerification.denomination}, but USD conversion is unavailable.`
+          : 'Active pool liquidity data is unavailable.';
     } else if (liquidityUsd <= 0) {
       primaryReason = 'Primary trading pool reports zero active liquidity.';
     } else if (marketCapUsd === null || marketCapUsd <= 0) {
@@ -1300,12 +1454,23 @@ export function buildPublicScanReport(
       ? params.securityOutcome.outcome.data
       : null;
 
+  const pairVerification = verifyMarketSnapshotPair(market, params.chain);
+  const isPairVerified = pairVerification.status === 'verified';
+  const hasVerifiedUsdLiquidity =
+    isPairVerified && pairVerification.usdConversionStatus === 'verified';
+
   const hasCriticalSolanaTradingRisk =
     !isEvm && analysis.criticalOverrides.some((ov) => ov.code === 'CRIT_PUNITIVE_TAX');
 
   const allCards: PublicFindingCard[] = [];
   for (const check of analysis.checks) {
-    const card = buildFindingCard(check, isEvm, hasCriticalSolanaTradingRisk);
+    const card = buildFindingCard(
+      check,
+      isEvm,
+      hasCriticalSolanaTradingRisk,
+      market,
+      pairVerification
+    );
     if (card) allCards.push(card);
   }
 
@@ -1410,18 +1575,24 @@ export function buildPublicScanReport(
     }
   }
 
-  // Liquidity
+  // Liquidity — pairVerification already resolved above for Pair-First gating
+
+  const effectiveLiquidityUsd = hasVerifiedUsdLiquidity ? market.liquidityUsd : null;
   const liquidityToMcapRatioPct =
-    market.liquidityUsd !== null &&
+    effectiveLiquidityUsd !== null &&
     market.marketCapUsd !== null &&
-    market.liquidityUsd >= 0 &&
+    effectiveLiquidityUsd >= 0 &&
     market.marketCapUsd > 0
-      ? roundPct((market.liquidityUsd / market.marketCapUsd) * 100)
+      ? roundPct((effectiveLiquidityUsd / market.marketCapUsd) * 100)
       : null;
 
-  const lpLockedPct = roundPct(solObs?.lpLockedPct ?? evmObs?.lpLockedPct ?? null);
+  const lpLockedPct = isPairVerified
+    ? roundPct(solObs?.lpLockedPct ?? evmObs?.lpLockedPct ?? null)
+    : null;
   const primaryPoolSharePct =
-    typeof params.primaryPoolSharePct === 'number' && Number.isFinite(params.primaryPoolSharePct)
+    isPairVerified &&
+    typeof params.primaryPoolSharePct === 'number' &&
+    Number.isFinite(params.primaryPoolSharePct)
       ? roundPct(Math.min(1, Math.max(0, params.primaryPoolSharePct)) * 100)
       : null;
 
@@ -1637,7 +1808,8 @@ export function buildPublicScanReport(
     score,
     coverageRatio: analysis.coverage.ratio,
     liquidityDiscrepancyState: analysis.liquidityDiscrepancyState,
-    liquidityUsd: market.liquidityUsd,
+    liquidityUsd: effectiveLiquidityUsd,
+    pairVerification,
     marketCapUsd: market.marketCapUsd,
     lpLockedPct,
     top10ConcentrationPct,
@@ -1687,12 +1859,12 @@ export function buildPublicScanReport(
       priceUsd: market.priceUsd,
       marketCapUsd: market.marketCapUsd,
       fdvUsd: market.fdvUsd,
-      liquidityUsd: market.liquidityUsd,
+      liquidityUsd: effectiveLiquidityUsd,
       volume24hUsd: market.volume24hUsd,
       priceChange24hPct: market.priceChange24hPct,
       primaryPairAddress: market.pairAddress,
       primaryPairUrl: safePairUrl,
-      quoteSymbol: market.quoteSymbol,
+      quoteSymbol: pairVerification.denomination ?? market.quoteSymbol,
       dexName,
       imageUrl: safeImageUrl,
       websites: safeWebsites,
@@ -1714,6 +1886,7 @@ export function buildPublicScanReport(
       unavailableAreas,
       disclaimer: SCANNER_RESEARCH_DISCLAIMER,
     },
+    rugCheck: buildPublicRugCheckAssessment(params.securityOutcome),
     holders: {
       totalHolders: solObs?.totalHolders ?? evmObs?.holderCount ?? null,
       top10ConcentrationPct,
@@ -1733,8 +1906,18 @@ export function buildPublicScanReport(
       dexName,
       primaryPairAddress: market.pairAddress,
       primaryPairUrl: safePairUrl,
-      quoteSymbol: market.quoteSymbol,
-      liquidityUsd: market.liquidityUsd,
+      quoteSymbol: pairVerification.denomination ?? market.quoteSymbol,
+      pairLabel: pairVerification.pairLabel,
+      quoteDenomination: pairVerification.denomination,
+      denominationKind: pairVerification.denominationKind,
+      pairStatus: pairVerification.status,
+      pairFailureReason: pairVerification.failureReason,
+      scannedTokenReserve: pairVerification.scannedTokenReserve ?? null,
+      rawQuoteReserve: pairVerification.counterpartyReserve,
+      usdValuationSource: pairVerification.usdValuationSource ?? null,
+      usdConversionStatus: pairVerification.usdConversionStatus,
+      liquidityReportedIn: pairVerification.liquidityReportedIn,
+      liquidityUsd: effectiveLiquidityUsd,
       marketCapUsd: market.marketCapUsd,
       liquidityToMcapRatioPct,
       lpLockedPct,

@@ -87,6 +87,8 @@ export const dexScreenerPairSchema = z
     liquidity: z
       .object({
         usd: z.union([z.string(), z.number()]).nullable().optional(),
+        base: z.union([z.string(), z.number()]).nullable().optional(),
+        quote: z.union([z.string(), z.number()]).nullable().optional(),
       })
       .passthrough()
       .nullable()
@@ -233,6 +235,8 @@ export const rugCheckReportSchema = z
     markets: z.array(rugCheckMarketSchema).nullable().optional(),
     insiderNetworks: z.array(z.unknown()).nullable().optional(),
     risks: z.unknown().optional(),
+    score: z.unknown().optional(),
+    score_normalised: z.unknown().optional(),
     tokenProgram: z.string().nullable().optional(),
     knownAccounts: z.record(z.string(), z.unknown()).nullable().optional(),
     lockers: z.record(z.string(), z.unknown()).nullable().optional(),

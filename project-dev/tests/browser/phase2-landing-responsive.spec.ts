@@ -69,7 +69,7 @@ test.describe('Phase 2 — Preserved Landing Page & Clean Public Ledger', () => 
           'A research platform for on-chain communities'
         );
         await expect(page.locator('#hero-section')).toContainText('JOIN THE SOFT LAUNCH');
-        await expect(page.locator('#hero-section')).toContainText('CA SECURITY SCANNER');
+        await expect(page.locator('#hero-section')).toContainText('CA ANALYST');
         await expect(page.locator('#hero-section').getByTestId('trench-scanner-card')).toBeVisible();
         await expect(page.locator('#hero-section')).not.toContainText('MEMBER ACCESS');
         await expect(page.locator('#hero-section')).not.toContainText('NON-CUSTODIAL EXECUTION');

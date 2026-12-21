@@ -1,5 +1,6 @@
 import { classifySolanaHolders } from '@/lib/scanner/holders';
 import {
+  normalizeRugCheckAssessmentScore,
   normalizeRugCheckTransferFeeEvidence,
   normalizeToken2022TransferFeeConfig,
   SOLANA_TOKEN_2022_PROGRAM,
@@ -592,6 +593,7 @@ export async function fetchRugCheckReport(
     : null;
 
   const riskEvidence = normalizeRugCheckRisks(raw as Record<string, unknown>);
+  const scoreNormalization = normalizeRugCheckAssessmentScore(raw as Record<string, unknown>);
 
   // Public-safe projection strips internal provider `score` field.
   const risks: ScannerRiskItem[] = riskEvidence.items.map((r) => ({
@@ -643,6 +645,7 @@ export async function fetchRugCheckReport(
       launchpadName,
       launchpadPlatform,
       risks,
+      ...scoreNormalization,
       // Additive Stage 3.2.8 / 3.2.11 evidence fields
       lpScopeState,
       primaryPoolLpLockedPct,

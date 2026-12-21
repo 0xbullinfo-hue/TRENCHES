@@ -168,7 +168,7 @@ test.describe('Stage 5B & Entitlement Landing — Public Scanner & Navigation Ve
         const hero = page.locator('#hero-section');
         const scannerCard = hero.getByTestId('trench-scanner-card');
         await expect(scannerCard).toBeVisible({ timeout: 15_000 });
-        await expect(scannerCard).toContainText('CA SECURITY SCANNER');
+        await expect(scannerCard).toContainText('CA ANALYST');
         await expect(scannerCard.getByTestId('scanner-submit-btn')).toBeVisible();
         const cardBox = await scannerCard.boundingBox();
         expect(cardBox && cardBox.width >= 260 && cardBox.height >= 120).toBe(true);
@@ -602,10 +602,10 @@ test.describe('Stage 5B & Entitlement Landing — Public Scanner & Navigation Ve
       //    explicitly clicking BASE afterwards still surfaces validation error.
       await page.goto(`${BASE_URL}/scanner?ca=${EVM_CA}&chain=BASE`, { waitUntil: 'domcontentloaded' });
       await expect(page.getByTestId('scanner-report')).toBeVisible({ timeout: 10_000 });
-      await expect(page.getByTestId('scanner-chain-BASE')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByTestId('scanner-chain-BASE')).toHaveAttribute('aria-pressed', 'true');
 
       await page.locator('input[name="ca"]').fill(SOL_MINT);
-      await expect(page.getByTestId('scanner-chain-AUTO')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByTestId('scanner-chain-AUTO')).toHaveAttribute('aria-pressed', 'true');
       await page.getByTestId('scanner-submit-btn').click();
       await page.waitForURL(new RegExp(`/scanner\\?ca=${SOL_MINT}$`));
       await expect(page.getByTestId('scanner-report')).toBeVisible({ timeout: 10_000 });
@@ -621,7 +621,7 @@ test.describe('Stage 5B & Entitlement Landing — Public Scanner & Navigation Ve
       });
       await expect(page.getByTestId('scanner-error')).toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId('scanner-error')).toContainText('Unsupported Blockchain Network');
-      await expect(page.getByTestId('scanner-chain-AUTO')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByTestId('scanner-chain-AUTO')).toHaveAttribute('aria-pressed', 'true');
 
       await page.getByTestId('scanner-submit-btn').click();
       await page.waitForURL(new RegExp(`/scanner\\?ca=${EVM_CA}$`));

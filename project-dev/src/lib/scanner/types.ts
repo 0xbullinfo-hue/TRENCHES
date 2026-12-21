@@ -97,6 +97,42 @@ export type ParsedScannerInput =
       sourceUrl: string;
     };
 
+export type PairQuoteDenominationKind = 'native' | 'stablecoin' | 'other_known' | 'unknown';
+export type PairMatchSide = 'baseToken' | 'quoteToken';
+export type PairVerificationStatus = 'verified' | 'unresolved';
+export type PairVerificationFailureReason =
+  | 'missing_pair_metadata'
+  | 'wrong_chain'
+  | 'token_contract_mismatch'
+  | 'identical_pair_assets'
+  | 'ambiguous_multiple_pairs'
+  | 'duplicate_pair_conflict'
+  | 'unknown_quote_asset'
+  | 'missing_liquidity_valuation'
+  | 'missing_usd_conversion'
+  | null;
+
+export interface VerifiedPairInfo {
+  status: PairVerificationStatus;
+  failureReason: PairVerificationFailureReason;
+  chain: ScannerChain;
+  pairAddress: string | null;
+  pairLabel: string | null;
+  matchedSide: PairMatchSide | null;
+  scannedTokenSymbol: string | null;
+  counterpartyAddress: string | null;
+  counterpartySymbol: string | null;
+  denomination: string | null;
+  denominationKind: PairQuoteDenominationKind;
+  scannedTokenReserve?: number | null;
+  counterpartyReserve: number | null;
+  rawBaseReserve: number | null;
+  usdEquivalent: number | null;
+  usdValuationSource?: 'dexscreener' | 'snapshot' | null;
+  usdConversionStatus: 'verified' | 'missing_conversion' | 'unavailable';
+  liquidityReportedIn: 'usd_equivalent' | 'native_reserve_only' | 'unavailable';
+}
+
 export interface DexScreenerMarketSnapshot {
   chain: ScannerChain;
   dexScreenerSlug: ScannerDexSlug;
@@ -119,6 +155,7 @@ export interface DexScreenerMarketSnapshot {
   imageUrl: string | null;
   websites: string[];
   socials: Array<{ type: string; url: string }>;
+  pairVerification?: VerifiedPairInfo;
 }
 
 /** Optional descriptive market intelligence only — never used for future security scoring. */
@@ -314,6 +351,18 @@ export interface Token2022TransferFeeEvidence {
   limitation: string | null;
 }
 
+export type RugCheckRating = 'GOOD' | 'FAIR' | 'RUG';
+export type RugCheckScoreStatus = 'AVAILABLE' | 'UNAVAILABLE' | 'INVALID';
+export type RugCheckScoreSource = 'rugcheck';
+
+export interface RugCheckScoreNormalization {
+  rugCheckScore: number | null;
+  rugCheckScoreNormalised: number | null;
+  rugCheckRating: RugCheckRating | null;
+  rugCheckStatus: RugCheckScoreStatus;
+  rugCheckSource: RugCheckScoreSource | null;
+}
+
 export interface SolanaRugCheckObservations {
   mint: string;
   mintAuthorityPresent: boolean | null;
@@ -332,6 +381,11 @@ export interface SolanaRugCheckObservations {
   launchpadName?: string | null;
   launchpadPlatform?: string | null;
   risks: ScannerRiskItem[];
+  rugCheckScore?: number | null;
+  rugCheckScoreNormalised?: number | null;
+  rugCheckRating?: RugCheckRating | null;
+  rugCheckStatus?: RugCheckScoreStatus;
+  rugCheckSource?: RugCheckScoreSource | null;
   // Additive Stage 3.2.8 evidence fields
   lpScopeState?: LpScopeState;
   primaryPoolLpLockedPct?: number | null;

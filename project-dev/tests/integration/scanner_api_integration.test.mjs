@@ -110,10 +110,10 @@ test('Stage 2 API Integration [1]: Valid Solana, Ethereum, BNB & Base scans aggr
   assert.ok(solBody.assessment && typeof solBody.assessment.classification === 'string');
 
   // 2. Ethereum, BNB Chain (BSC), Base explicit scans invoke GoPlus on chainId 1, 56, 8453
-  for (const [chainParam, dexSlug, expectedChain, expectedChainId] of [
-    ['ethereum', 'ethereum', 'ETHEREUM', '1'],
-    ['bnb', 'bsc', 'BSC', '56'],
-    ['base', 'base', 'BASE', '8453'],
+  for (const [chainParam, dexSlug, expectedChain, expectedChainId, canonicalQuoteAddr, canonicalQuoteSym] of [
+    ['ethereum', 'ethereum', 'ETHEREUM', '1', '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2', 'WETH'],
+    ['bnb', 'bsc', 'BSC', '56', '0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c', 'WBNB'],
+    ['base', 'base', 'BASE', '8453', '0x4200000000000000000000000000000000000006', 'WETH'],
   ]) {
     let goPlusUrl = '';
     const evmSvc = createScannerService({
@@ -132,7 +132,7 @@ test('Stage 2 API Integration [1]: Valid Solana, Ethereum, BNB & Base scans aggr
                 dexId: 'uniswap',
                 pairAddress: EVM_PAIR,
                 baseToken: { address: EVM_LOWER, name: 'TestTok', symbol: 'TEST' },
-                quoteToken: { address: '0x0000000000000000000000000000000000000001', symbol: 'WETH' },
+                quoteToken: { address: canonicalQuoteAddr, symbol: canonicalQuoteSym },
                 priceUsd: '1.0',
                 liquidity: { usd: 250000 },
               },

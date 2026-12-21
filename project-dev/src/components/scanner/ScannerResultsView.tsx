@@ -4,25 +4,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   AlertTriangle,
-  Check,
-  CheckCircle2,
-  Copy,
-  ExternalLink,
-  HelpCircle,
   Info,
   RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
   ShieldX,
-  XCircle,
 } from 'lucide-react';
 import type {
-  PublicDecisionSignal,
-  PublicDecisionSignalTone,
   PublicScanReportOkResponse,
   PublicScanReportResponse,
   PublicTradeDecision,
-  TradeDecisionVerdict,
 } from '@/lib/scanner/public-report-types';
 import {
   SCANNER_CHAIN_SPECS,
@@ -31,7 +20,11 @@ import {
   type ScannerChain,
 } from '@/lib/scanner/types';
 import { validateScannerInput } from '@/lib/scanner/input';
+import { formatUsd } from '@/lib/scanner/metric-presentation';
 import { TrenchScannerCard } from './TrenchScannerCard';
+import { ScanReportHeader, type CopyFeedbackState } from './ScanReportHeader';
+import { ScanDecisionSignals } from './ScanDecisionSignals';
+import { ScanMetricGrids } from './ScanMetricGrids';
 
 type ViewState =
   | { kind: 'idle' }
@@ -39,102 +32,6 @@ type ViewState =
   | { kind: 'ok'; data: PublicScanReportOkResponse }
   | { kind: 'ambiguous'; data: ScanAmbiguousResponse }
   | { kind: 'error'; data: ScanErrorResponse; httpStatus: number | null };
-
-function formatUsd(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return 'UNAVAILABLE';
-  if (value === 0) return '$0.00';
-  if (value < 0.01) return `$${value.toPrecision(4)}`;
-  if (value >= 1_000_000_000) return `$${(value / 1_000_000_000).toFixed(2)}B`;
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(2)}K`;
-  return `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-function formatPct(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return 'UNAVAILABLE';
-  return `${value.toFixed(2)}%`;
-}
-
-function formatCount(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return 'UNAVAILABLE';
-  return Math.round(value).toLocaleString('en-US');
-}
-
-function formatAge(seconds: number | null): string {
-  if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return 'UNAVAILABLE';
-  if (seconds < 3600) {
-    const mins = Math.max(1, Math.floor(seconds / 60));
-    return `${mins} min${mins === 1 ? '' : 's'}`;
-  }
-  if (seconds < 86_400) {
-    const hrs = Math.floor(seconds / 3600);
-    return `${hrs} hr${hrs === 1 ? '' : 's'}`;
-  }
-  const days = Math.floor(seconds / 86_400);
-  if (days < 30) return `${days} day${days === 1 ? '' : 's'}`;
-  const months = Math.floor(days / 30);
-  if (months < 12) return `${months} mo${months === 1 ? '' : 's'}`;
-  const years = (days / 365).toFixed(1);
-  return `${years} yrs`;
-}
-
-function formatScanTimestamp(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return 'UNAVAILABLE';
-  return date.toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-}
-
-function verdictStyles(verdict: TradeDecisionVerdict): {
-  badge: string;
-  border: string;
-  accentText: string;
-} {
-  switch (verdict) {
-    case 'TRADEABLE':
-      return {
-        badge: 'bg-mint-900/40 border-accent text-status-success',
-        border: 'border-mint-700/70',
-        accentText: 'text-status-success',
-      };
-    case 'PROCEED WITH CAUTION':
-      return {
-        badge: 'bg-graphite-850 border-status-warning/60 text-status-warning',
-        border: 'border-status-warning/60',
-        accentText: 'text-status-warning',
-      };
-    case 'AVOID THIS TOKEN':
-      return {
-        badge: 'bg-graphite-850 border-status-error text-status-error',
-        border: 'border-status-error/70',
-        accentText: 'text-status-error',
-      };
-    default:
-      return {
-        badge: 'bg-graphite-850 border-strong text-text-secondary',
-        border: 'border-strong',
-        accentText: 'text-text-secondary',
-      };
-  }
-}
-
-function VerdictIcon({ verdict }: { verdict: TradeDecisionVerdict }) {
-  switch (verdict) {
-    case 'TRADEABLE':
-      return <ShieldCheck className="w-5 h-5 shrink-0" aria-hidden="true" />;
-    case 'PROCEED WITH CAUTION':
-      return <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />;
-    case 'AVOID THIS TOKEN':
-      return <ShieldAlert className="w-5 h-5 shrink-0" aria-hidden="true" />;
-    default:
-      return <HelpCircle className="w-5 h-5 shrink-0" aria-hidden="true" />;
-  }
-}
 
 function resolveTradeDecisionFallback(report: PublicScanReportOkResponse): PublicTradeDecision {
   if (report.decision) return report.decision;
@@ -222,89 +119,6 @@ function resolveTradeDecisionFallback(report: PublicScanReportOkResponse): Publi
   };
 }
 
-function signalBadgeClasses(tone: PublicDecisionSignalTone): string {
-  switch (tone) {
-    case 'RISK':
-      return 'bg-graphite-850 border-status-error/70 text-status-error';
-    case 'WARNING':
-      return 'bg-graphite-850 border-status-warning/60 text-status-warning';
-    case 'PASS':
-      return 'bg-mint-900/40 border-mint-700 text-status-success';
-    default:
-      return 'bg-graphite-850 border-default text-text-secondary';
-  }
-}
-
-function SignalIcon({ tone }: { tone: PublicDecisionSignalTone }) {
-  switch (tone) {
-    case 'RISK':
-      return <XCircle className="w-3.5 h-3.5 shrink-0 text-status-error" aria-hidden="true" />;
-    case 'WARNING':
-      return <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-status-warning" aria-hidden="true" />;
-    case 'PASS':
-      return <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-status-success" aria-hidden="true" />;
-    default:
-      return <Info className="w-3.5 h-3.5 shrink-0 text-text-secondary" aria-hidden="true" />;
-  }
-}
-
-function resolveDecisionSignals(decision: PublicTradeDecision): PublicDecisionSignal[] {
-  if (decision.signals && decision.signals.length > 0) {
-    return decision.signals;
-  }
-  const items: PublicDecisionSignal[] = [];
-  if (decision.primaryReason) {
-    items.push({
-      tone:
-        decision.verdict === 'AVOID THIS TOKEN'
-          ? 'RISK'
-          : decision.verdict === 'TRADEABLE'
-            ? 'PASS'
-            : 'WARNING',
-      label: decision.primaryReason,
-    });
-  }
-  if (decision.riskSummary) {
-    items.push({
-      tone: decision.verdict === 'TRADEABLE' ? 'PASS' : 'INFO',
-      label: decision.riskSummary,
-    });
-  }
-  return items;
-}
-
-function MetricTile({
-  label,
-  value,
-  sub,
-  testId,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  testId?: string;
-}) {
-  const isUnavailable = value === 'UNAVAILABLE';
-  return (
-    <div className="p-3.5 rounded-input bg-graphite-850 border border-default min-w-0">
-      <div className="font-sans text-[11px] font-semibold uppercase tracking-wider text-text-tertiary">
-        {label}
-      </div>
-      <div
-        data-testid={testId}
-        className={`font-mono text-sm sm:text-base font-bold mt-1 break-words ${
-          isUnavailable ? 'text-text-secondary' : 'text-text-primary'
-        }`}
-      >
-        {value}
-      </div>
-      {sub && (
-        <div className="font-sans text-[11px] text-text-tertiary mt-0.5 leading-snug">{sub}</div>
-      )}
-    </div>
-  );
-}
-
 function errorHeading(code: ScanErrorResponse['status']): string {
   switch (code) {
     case 'invalid_input':
@@ -337,9 +151,18 @@ export const ScannerResultsView: React.FC = () => {
       : '';
 
   const [state, setState] = useState<ViewState>({ kind: 'idle' });
-  const [copiedCa, setCopiedCa] = useState(false);
+  const [copyState, setCopyState] = useState<CopyFeedbackState>('idle');
   const [nonce, setNonce] = useState(0);
   const latestRequestIdRef = useRef(0);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -349,6 +172,7 @@ export const ScannerResultsView: React.FC = () => {
       queueMicrotask(() => {
         if (!cancelled && requestId === latestRequestIdRef.current) {
           setState({ kind: 'idle' });
+          setCopyState('idle');
         }
       });
       return () => {
@@ -382,6 +206,7 @@ export const ScannerResultsView: React.FC = () => {
 
       const requestKey = `${rawChainParam}::${rawCa}::${nonce}::${requestId}`;
       setState({ kind: 'loading', requestKey });
+      setCopyState('idle');
 
       const query = new URLSearchParams();
       query.set('ca', rawCa);
@@ -432,7 +257,6 @@ export const ScannerResultsView: React.FC = () => {
 
         setState({ kind: 'ok', data: json });
       } catch (err) {
-        // Ignore cleanup/supersession cancellations from React StrictMode or newer scans.
         if (cancelled || requestId !== latestRequestIdRef.current) return;
         const isAbort =
           (err as { name?: string })?.name === 'AbortError' || controller.signal.aborted;
@@ -471,6 +295,15 @@ export const ScannerResultsView: React.FC = () => {
     }
   };
 
+  const handleClearInput = () => {
+    latestRequestIdRef.current += 1;
+    setCopyState('idle');
+    setState({ kind: 'idle' });
+    if (rawCa || rawChainParam) {
+      router.replace('/scanner');
+    }
+  };
+
   const handlePickCandidate = (address: string, chain: ScannerChain) => {
     const params = new URLSearchParams();
     params.set('ca', address);
@@ -479,13 +312,23 @@ export const ScannerResultsView: React.FC = () => {
   };
 
   const handleCopyCa = async (address: string) => {
-    try {
-      await navigator.clipboard?.writeText(address);
-      setCopiedCa(true);
-      setTimeout(() => setCopiedCa(false), 1800);
-    } catch {
-      setCopiedCa(false);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
     }
+    try {
+      if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+        setCopyState('error');
+      } else {
+        await navigator.clipboard.writeText(address);
+        setCopyState('copied');
+      }
+    } catch {
+      setCopyState('error');
+    }
+    copyTimerRef.current = setTimeout(() => {
+      setCopyState('idle');
+    }, 2000);
   };
 
   const retryScan = () => setNonce((n) => n + 1);
@@ -493,16 +336,23 @@ export const ScannerResultsView: React.FC = () => {
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6">
       {/* Page Title */}
-      <div className="space-y-1.5">
-        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-mint-400">
-          TRENCHLABS RESEARCH
-        </span>
-        <h1 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary">
-          CA SECURITY SCANNER
-        </h1>
-        <p className="font-sans text-sm text-text-secondary max-w-2xl">
-          Read-only contract, liquidity, holder, and trading-risk analysis across Solana, Ethereum, BNB Chain, and Base. No wallet or membership required.
-        </p>
+      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+        <div className="space-y-1.5">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-mint-400">
+            TRENCHLABS RESEARCH
+          </span>
+          <h1 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary">
+            CA ANALYST
+          </h1>
+          <p className="font-sans text-sm text-text-secondary max-w-2xl leading-relaxed">
+            Read-only contract, liquidity, holder, and trading-risk analysis across Solana, Ethereum, BNB Chain, and Base. No wallet or membership required.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.07em] text-text-tertiary lg:pt-1 shrink-0">
+          <span className="inline-block w-1.5 h-1.5 rounded-full bg-mint-400 shrink-0" aria-hidden="true" />
+          <span>Public Research</span>
+        </div>
       </div>
 
       {/* Scanner Input Card */}
@@ -512,6 +362,7 @@ export const ScannerResultsView: React.FC = () => {
         initialChain={validInitialChain}
         loading={state.kind === 'loading'}
         onScanSubmit={handleCardSubmit}
+        onClearInput={handleClearInput}
       />
 
       {/* IDLE */}
@@ -621,7 +472,8 @@ export const ScannerResultsView: React.FC = () => {
                       {cand.baseSymbol ?? 'Token'} / {cand.quoteSymbol ?? 'Quote'}
                     </div>
                     <div className="font-sans text-xs text-text-tertiary">
-                      Liquidity: <span className="font-mono text-text-primary">{formatUsd(cand.liquidityUsd)}</span>
+                      Liquidity:{' '}
+                      <span className="font-mono text-text-primary">{formatUsd(cand.liquidityUsd)}</span>
                     </div>
                   </div>
                   <button
@@ -681,319 +533,32 @@ export const ScannerResultsView: React.FC = () => {
       {/* REPORT */}
       {state.kind === 'ok' && (() => {
         const report = state.data;
-        const { overview, assessment, holders, liquidity } = report;
         const decision = resolveTradeDecisionFallback(report);
-        const decisionSignals = resolveDecisionSignals(decision);
-        const style = verdictStyles(decision.verdict);
-
-        const devHoldingsValue =
-          holders.creatorState === 'verified_known'
-            ? formatPct(holders.creatorConcentrationPct)
-            : holders.creatorState === 'below_top_holders'
-              ? holders.creatorUpperBoundPct !== null
-                ? `< ${formatPct(holders.creatorUpperBoundPct)}`
-                : 'Below top holders'
-              : 'UNAVAILABLE';
-
-        const devHoldingsSub =
-          holders.creatorState === 'unavailable'
-            ? undefined
-            : holders.creatorAttribution === 'creator_or_owner_partial'
-              ? 'Creator/owner only (partial)'
-              : holders.creatorAttribution === 'creator_wallet_only'
-                ? 'Creator wallet only (partial)'
-                : holders.creatorAttribution === 'below_top_holders_estimate'
-                  ? 'Creator wallet estimate'
-                  : 'Single-wallet attribution';
-
-        const bundleHoldingsValue =
-          holders.bundlerHoldingPct !== null
-            ? formatPct(holders.bundlerHoldingPct)
-            : holders.bundlerHolderCount !== null && holders.bundlerHolderCount > 0
-              ? `${holders.bundlerHolderCount} wallet${holders.bundlerHolderCount === 1 ? '' : 's'}`
-              : 'UNAVAILABLE';
-
-        const bundleHoldingsSub =
-          holders.bundlerHoldingPct !== null
-            ? holders.bundlerHolderCount !== null
-              ? `${holders.bundlerHolderCount} bundled wallet${holders.bundlerHolderCount === 1 ? '' : 's'}`
-              : undefined
-            : holders.bundlerHolderCount !== null && holders.bundlerHolderCount > 0
-              ? 'Holdings % unavailable'
-              : undefined;
-
-        const dexPaidValue =
-          liquidity.dexPaidStatus.status === 'paid'
-            ? liquidity.dexPaidStatus.approvedOrderCount !== null
-              ? `Paid (${liquidity.dexPaidStatus.approvedOrderCount})`
-              : 'Paid'
-            : liquidity.dexPaidStatus.status === 'not_detected'
-              ? 'Not Detected'
-              : 'UNAVAILABLE';
-
-        const bondedCurveValue = liquidity.bondingCurve?.label ?? 'UNAVAILABLE';
-        const bondedCurveSub =
-          liquidity.bondingCurve?.launchpad && liquidity.bondingCurve?.detail
-            ? `${liquidity.bondingCurve.launchpad} — ${liquidity.bondingCurve.detail}`
-            : liquidity.bondingCurve?.detail ?? undefined;
-
-        const lpScopeSub =
-          liquidity.lpLockedPct === null
-            ? undefined
-            : liquidity.lpScope === 'fallback_pool'
-              ? 'Largest pool estimate'
-              : liquidity.lpScope === 'primary_pool_matched'
-                ? 'Primary pool'
-                : undefined;
 
         return (
           <div
             data-testid="scanner-report"
-            className={`rounded-card bg-surface border ${style.border} divide-y divide-default`}
+            className="rounded-card bg-surface border border-default divide-y divide-default overflow-hidden"
           >
-            {/* SECTION A — TRADE DECISION */}
-            <section
-              aria-label="Trade Decision"
-              data-testid="scanner-trade-decision"
-              className="p-5 sm:p-6 space-y-4"
-            >
-              {/* Top Row: Verdict + Token Identity (Left) | Confidence/Data/Scanned + Actions (Top Right) */}
-              <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-                <div className="space-y-2.5 min-w-0">
-                  <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-text-tertiary">
-                    TRADE DECISION
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div
-                      data-testid="scanner-trade-verdict"
-                      className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-badge border font-mono text-sm sm:text-base font-extrabold uppercase tracking-wide ${style.badge}`}
-                    >
-                      <VerdictIcon verdict={decision.verdict} />
-                      <span>{decision.verdict}</span>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-0.5">
-                    {overview.symbol && (
-                      <span
-                        data-testid="scanner-token-ticker"
-                        className="font-mono text-base sm:text-lg font-extrabold text-mint-400 tracking-tight"
-                      >
-                        ${overview.symbol}
-                      </span>
-                    )}
-                    <span className="font-sans text-base sm:text-lg font-semibold text-text-primary break-words">
-                      {overview.name ?? 'Unknown Token'}
-                    </span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-badge bg-graphite-850 border border-default font-mono text-[11px] font-semibold uppercase text-text-secondary">
-                      {overview.chainLabel}
-                    </span>
-                    <span
-                      className="font-mono text-xs text-text-secondary"
-                      title={overview.contractAddress}
-                    >
-                      <span className="sm:hidden">
-                        {overview.contractAddress.length > 18
-                          ? `${overview.contractAddress.slice(0, 8)}…${overview.contractAddress.slice(-6)}`
-                          : overview.contractAddress}
-                      </span>
-                      <span className="hidden sm:inline break-all">
-                        {overview.contractAddress}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyCa(overview.contractAddress)}
-                      className="inline-flex items-center gap-1 h-7 px-2 rounded-input bg-graphite-850 border border-default hover:bg-elevated font-mono text-[10px] font-semibold uppercase text-text-primary cursor-pointer tl-focus-ring"
-                    >
-                      {copiedCa ? (
-                        <>
-                          <Check className="w-3 h-3 text-status-success" aria-hidden="true" />
-                          <span>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" aria-hidden="true" />
-                          <span>Copy CA</span>
-                        </>
-                      )}
-                    </button>
-                    <span aria-live="polite" className="sr-only">
-                      {copiedCa ? 'Contract address copied to clipboard.' : ''}
-                    </span>
-                  </div>
-                </div>
+            <ScanReportHeader
+              report={report}
+              decision={decision}
+              copyState={copyState}
+              onCopyCa={handleCopyCa}
+              onRetry={retryScan}
+            />
 
-                {/* Top Right: Confidence / Data / Scanned + Quick Actions */}
-                <div className="flex flex-col md:items-end gap-2.5 shrink-0">
-                  <div
-                    data-testid="scanner-decision-meta"
-                    className="flex flex-wrap md:justify-end items-center gap-1.5 text-[11px] font-mono"
-                  >
-                    <span className="px-2 py-0.5 rounded-badge bg-graphite-850 border border-default text-text-primary">
-                      Confidence: {decision.confidence}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-badge bg-graphite-850 border border-default text-text-primary">
-                      Data:{' '}
-                      {decision.completeness === 'complete' && decision.verdict !== 'INSUFFICIENT DATA'
-                        ? 'Complete'
-                        : 'Partial'}
-                    </span>
-                    <span
-                      data-testid="scanner-scan-timestamp"
-                      className="px-2 py-0.5 rounded-badge bg-graphite-850 border border-default text-text-secondary"
-                    >
-                      Scanned: {formatScanTimestamp(report.scannedAt)}
-                    </span>
-                  </div>
+            <ScanDecisionSignals
+              report={report}
+              explanation={decision.explanation}
+            />
 
-                  <div className="flex flex-wrap md:justify-end items-center gap-2">
-                    {overview.primaryPairUrl && (
-                      <a
-                        href={overview.primaryPairUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-input bg-transparent border border-default hover:border-strong text-text-secondary hover:text-text-primary font-mono text-[11px] font-semibold uppercase tracking-wide tl-focus-ring"
-                      >
-                        <span>DexScreener</span>
-                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={retryScan}
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-input bg-graphite-850 border border-default hover:bg-elevated hover:border-strong text-[11px] font-mono font-semibold uppercase text-text-primary cursor-pointer tl-focus-ring"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Re-Scan</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
+            <ScanMetricGrids report={report} />
 
-              {/* Concise Direct Signals — matched to Token Metrics grid layout */}
-              <div className="pt-4 border-t border-default/70 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-mint-400">
-                    DECISION SIGNALS
-                  </h3>
-                  <p
-                    data-testid="scanner-decision-explanation"
-                    className="font-sans text-xs sm:text-sm font-medium text-text-secondary"
-                  >
-                    {decision.explanation}
-                  </p>
-                </div>
-
-                <div
-                  data-testid="scanner-decision-signals"
-                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
-                >
-                  {decisionSignals.map((sig, idx) => (
-                    <div
-                      key={`${sig.tone}-${idx}`}
-                      className="p-3.5 rounded-input bg-graphite-850 border border-default min-w-0 space-y-2"
-                    >
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-badge border font-mono text-[10px] font-bold uppercase tracking-wide ${signalBadgeClasses(
-                          sig.tone
-                        )}`}
-                      >
-                        <SignalIcon tone={sig.tone} />
-                        <span>{sig.tone}</span>
-                      </span>
-                      <p className="font-sans text-xs sm:text-sm text-text-primary leading-snug break-words">
-                        {sig.label}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
-
-            {/* SECTION B — TOKEN METRICS (Strictly the 13 approved metrics) */}
-            <section
-              aria-label="Token Metrics"
-              data-testid="scanner-token-metrics"
-              className="p-5 sm:p-6 space-y-6"
-            >
-              <h2 className="font-sans text-sm sm:text-base font-extrabold uppercase tracking-tight text-text-primary">
-                Token Metrics
-              </h2>
-
-              {/* MARKET */}
-              <div className="space-y-3">
-                <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-mint-400">
-                  MARKET
-                </h3>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <MetricTile label="Market Cap" value={formatUsd(overview.marketCapUsd)} />
-                  <MetricTile
-                    label="Volume"
-                    value={formatUsd(overview.volume24hUsd)}
-                    sub="24h trading volume"
-                  />
-                  <MetricTile label="Liquidity" value={formatUsd(liquidity.liquidityUsd)} />
-                  <MetricTile
-                    label="Liquidity / MCap"
-                    value={formatPct(liquidity.liquidityToMcapRatioPct)}
-                  />
-                </div>
-              </div>
-
-              {/* TOKEN DISTRIBUTION */}
-              <div className="space-y-3">
-                <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-mint-400">
-                  TOKEN DISTRIBUTION
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                  <MetricTile label="Total Holders" value={formatCount(holders.totalHolders)} />
-                  <MetricTile label="Largest Holder" value={formatPct(holders.largestHolderPct)} />
-                  <MetricTile
-                    label="Top 10 Concentration"
-                    value={formatPct(holders.top10ConcentrationPct)}
-                  />
-                  <MetricTile label="Dev Holdings" value={devHoldingsValue} sub={devHoldingsSub} />
-                  <MetricTile
-                    label="Bundle Wallet Holdings"
-                    value={bundleHoldingsValue}
-                    sub={bundleHoldingsSub}
-                  />
-                </div>
-              </div>
-
-              {/* LAUNCH & LIQUIDITY STATUS */}
-              <div className="space-y-3">
-                <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-mint-400">
-                  LAUNCH &amp; LIQUIDITY STATUS
-                </h3>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <MetricTile
-                    label="Launch / Pair Age"
-                    value={formatAge(overview.pairAgeSeconds)}
-                  />
-                  <MetricTile
-                    label="Bonded Curve Status"
-                    value={bondedCurveValue}
-                    sub={bondedCurveSub}
-                  />
-                  <MetricTile
-                    label="Paid DexScreener Status"
-                    value={dexPaidValue}
-                    testId="scanner-dex-paid-status"
-                  />
-                  <MetricTile
-                    label="LP Locked / Burned"
-                    value={formatPct(liquidity.lpLockedPct)}
-                    sub={lpScopeSub}
-                  />
-                </div>
-              </div>
-            </section>
-
-            {/* Readable Research Notice Footer */}
+            {/* Research Notice Footer */}
             <div className="px-5 sm:px-6 py-4 flex items-start gap-2.5 text-xs sm:text-sm text-text-secondary leading-relaxed">
               <Info className="w-4 h-4 shrink-0 text-mint-400 mt-0.5" aria-hidden="true" />
-              <p data-testid="scanner-disclaimer">{assessment.disclaimer}</p>
+              <p data-testid="scanner-disclaimer">{report.assessment.disclaimer}</p>
             </div>
           </div>
         );

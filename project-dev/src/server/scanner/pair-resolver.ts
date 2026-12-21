@@ -7,7 +7,9 @@ import {
   type ProviderOutcome,
   type ScannerChain,
 } from '@/lib/scanner/types';
+import { resolveCounterpartyDenomination } from '@/lib/scanner/pair-verification';
 import {
+  addressesEqualForChain,
   fetchDexScreenerPairByAddress,
   fetchDexScreenerTokenPairs,
   filterSupportedBaseTokenPairs,
@@ -85,6 +87,18 @@ export async function resolveChainAndMarketPair(
     if (pairOutcome.status === 'no_match') return { status: 'no_match' };
     if (pairOutcome.status !== 'ok') return mapFailure(pairOutcome);
 
+    const expectedSlug = SCANNER_CHAIN_SPECS[parsed.chain].dexScreenerSlug;
+    const actualSlug = pairOutcome.data.chainId.trim().toLowerCase();
+    if (actualSlug !== expectedSlug) {
+      return { status: 'no_match' };
+    }
+
+    const actualPairAddr = normalizeAddressForChain(parsed.chain, pairOutcome.data.pairAddress);
+    const expectedPairAddr = normalizeAddressForChain(parsed.chain, parsed.pairAddress);
+    if (actualPairAddr !== expectedPairAddr) {
+      return { status: 'no_match' };
+    }
+
     const baseCheck = validateAndNormalizeSubmissionCa(
       parsed.chain,
       pairOutcome.data.baseToken.address
@@ -92,8 +106,34 @@ export async function resolveChainAndMarketPair(
     if (!baseCheck.ok) {
       return { status: 'no_match' };
     }
-    const tokenAddress = normalizeAddressForChain(parsed.chain, baseCheck.normalizedCa);
-    const snapshot = toDexScreenerMarketSnapshot(pairOutcome.data, parsed.chain, nowMs);
+    const quoteAddrRaw = pairOutcome.data.quoteToken?.address ?? '';
+    const quoteCheck = quoteAddrRaw
+      ? validateAndNormalizeSubmissionCa(parsed.chain, quoteAddrRaw)
+      : ({ ok: false } as const);
+    const baseDenom = resolveCounterpartyDenomination({
+      chain: parsed.chain,
+      counterpartyAddress: baseCheck.normalizedCa,
+      counterpartySymbol: pairOutcome.data.baseToken.symbol,
+    });
+    const quoteDenom = quoteCheck.ok
+      ? resolveCounterpartyDenomination({
+          chain: parsed.chain,
+          counterpartyAddress: quoteCheck.normalizedCa,
+          counterpartySymbol: pairOutcome.data.quoteToken?.symbol,
+        })
+      : { kind: 'unknown' as const };
+    const useQuoteSideTarget =
+      quoteCheck.ok &&
+      baseDenom.kind !== 'unknown' &&
+      quoteDenom.kind === 'unknown';
+    const tokenAddress = normalizeAddressForChain(
+      parsed.chain,
+      useQuoteSideTarget ? quoteCheck.normalizedCa : baseCheck.normalizedCa
+    );
+    const snapshot = toDexScreenerMarketSnapshot(pairOutcome.data, parsed.chain, nowMs, {
+      expectedContractAddress: tokenAddress,
+      expectedPairAddress: parsed.pairAddress,
+    });
     return {
       status: 'resolved',
       chain: parsed.chain,
@@ -183,17 +223,34 @@ export async function resolveChainAndMarketPair(
 
   const [resolvedChain, entries] = Array.from(byChain.entries())[0];
   const best = pickBestPairOnChain(entries);
-  const canonicalAddress = normalizeAddressForChain(resolvedChain, best.rawPair.baseToken.address);
-  const snapshot = toDexScreenerMarketSnapshot(best.rawPair, resolvedChain, nowMs);
+  const matchedRawAddress = addressesEqualForChain(
+    resolvedChain,
+    best.rawPair.baseToken.address,
+    lookupAddress
+  )
+    ? best.rawPair.baseToken.address
+    : (best.rawPair.quoteToken?.address ?? best.rawPair.baseToken.address);
+  const canonicalAddress = normalizeAddressForChain(resolvedChain, matchedRawAddress);
+  const multipleUnvaluedPools =
+    entries.length > 1 && entries.filter((e) => e.liquidityUsd !== null && e.liquidityUsd > 0).length === 0;
+  const snapshot = toDexScreenerMarketSnapshot(best.rawPair, resolvedChain, nowMs, {
+    expectedContractAddress: canonicalAddress,
+    hasDuplicateConflict: duplicatePairConflict,
+    isAmbiguousPairSelection: multipleUnvaluedPools,
+  });
 
-  const positiveLiqs = entries
-    .map((e) => e.liquidityUsd)
-    .filter((v): v is number => v !== null && Number.isFinite(v) && v > 0);
+  const positiveLiqs =
+    snapshot.pairVerification?.status === 'verified'
+      ? entries
+          .map((e) => e.liquidityUsd)
+          .filter((v): v is number => v !== null && Number.isFinite(v) && v > 0)
+      : [];
   const sameChainAggregateLiquidityUsd =
     positiveLiqs.length > 0
       ? Number(positiveLiqs.reduce((acc, v) => acc + v, 0).toFixed(4))
       : null;
   const primaryPoolSharePct =
+    snapshot.pairVerification?.status === 'verified' &&
     snapshot.liquidityUsd !== null &&
     sameChainAggregateLiquidityUsd !== null &&
     sameChainAggregateLiquidityUsd > 0

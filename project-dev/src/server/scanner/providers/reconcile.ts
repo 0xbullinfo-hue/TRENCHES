@@ -380,6 +380,11 @@ export function reconcileSolanaProviderObservations(
     risks: a.risks.length > 0 ? a.risks : b.risks,
     riskEvidence:
       a.riskEvidence && a.riskEvidence.state !== 'missing' ? a.riskEvidence : b.riskEvidence,
+    rugCheckScore: a.rugCheckScore ?? b.rugCheckScore ?? null,
+    rugCheckScoreNormalised: a.rugCheckScoreNormalised ?? b.rugCheckScoreNormalised ?? null,
+    rugCheckRating: a.rugCheckRating ?? b.rugCheckRating ?? null,
+    rugCheckStatus: a.rugCheckStatus ?? b.rugCheckStatus ?? 'UNAVAILABLE',
+    rugCheckSource: a.rugCheckSource ?? b.rugCheckSource ?? null,
     reportSource: primaryStale ? b.reportSource : a.reportSource,
   };
 

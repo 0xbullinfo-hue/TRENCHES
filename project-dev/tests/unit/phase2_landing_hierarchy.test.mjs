@@ -116,7 +116,7 @@ test('Phase 2 [2/4]: HeroTerminal preserves original hero image, headline, CTAs 
     // Public CA Scanner occupies the former feature-strip position inside HeroTerminal
     const scannerCard = mounted.container.querySelector('[data-testid="trench-scanner-card"]');
     assert.ok(scannerCard, 'HeroTerminal must render TrenchScannerCard');
-    assert.ok(text.includes('CA SECURITY SCANNER'), 'Scanner heading must be discoverable on landing page');
+    assert.ok(text.includes('CA ANALYST'), 'Scanner heading must be discoverable on landing page');
     assert.ok(text.includes('SCAN CONTRACT'), 'Scanner submit action must be discoverable on landing page');
     assert.ok(
       mounted.container.querySelector('[data-testid="scanner-submit-btn"]'),

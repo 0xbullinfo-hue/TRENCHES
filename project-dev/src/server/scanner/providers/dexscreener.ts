@@ -1,5 +1,10 @@
 import { validateAndNormalizeSubmissionCa } from '@/lib/chains';
 import {
+  verifyDexScreenerPair,
+  isValidPairAddressForChain,
+  resolveCounterpartyDenomination,
+} from '@/lib/scanner/pair-verification';
+import {
   dexScreenerOrdersResponseSchema,
   dexScreenerPairsResponseSchema,
   parseFiniteNumber,
@@ -42,9 +47,27 @@ export function normalizeAddressForChain(chain: ScannerChain, addr: string): str
 export function toDexScreenerMarketSnapshot(
   pair: RawDexScreenerPair,
   chain: ScannerChain,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  opts: {
+    expectedContractAddress?: string;
+    expectedPairAddress?: string;
+    hasDuplicateConflict?: boolean;
+    isAmbiguousPairSelection?: boolean;
+  } = {}
 ): DexScreenerMarketSnapshot {
   const spec = SCANNER_CHAIN_SPECS[chain];
+  const pairVerification = verifyDexScreenerPair({
+    rawPair: pair,
+    expectedChain: chain,
+    expectedContractAddress: opts.expectedContractAddress,
+    expectedPairAddress: opts.expectedPairAddress,
+    hasDuplicateConflict: opts.hasDuplicateConflict,
+    isAmbiguousPairSelection: opts.isAmbiguousPairSelection,
+  });
+
+  const isQuoteSideMatch = pairVerification.matchedSide === 'quoteToken';
+  const scannedToken = isQuoteSideMatch ? pair.quoteToken : pair.baseToken;
+  const counterpartyToken = isQuoteSideMatch ? pair.baseToken : pair.quoteToken;
 
   let pairCreatedAt: string | null = null;
   let pairAgeSeconds: number | null = null;
@@ -78,39 +101,50 @@ export function toDexScreenerMarketSnapshot(
     }
   }
 
+  const verifiedUsdLiquidity =
+    pairVerification.status === 'verified' && pairVerification.usdConversionStatus === 'verified'
+      ? pairVerification.usdEquivalent
+      : null;
+
   return {
     chain,
     dexScreenerSlug: spec.dexScreenerSlug,
-    tokenAddress: normalizeAddressForChain(chain, pair.baseToken.address),
+    tokenAddress: normalizeAddressForChain(chain, scannedToken.address),
     pairAddress: normalizeAddressForChain(chain, pair.pairAddress),
     pairUrl: safeHttpsUrl(pair.url, 'dexscreener.com'),
     dexId: typeof pair.dexId === 'string' && pair.dexId.trim() ? pair.dexId.trim() : null,
     name:
-      typeof pair.baseToken.name === 'string' && pair.baseToken.name.trim()
-        ? pair.baseToken.name.trim()
+      typeof scannedToken.name === 'string' && scannedToken.name.trim()
+        ? scannedToken.name.trim()
         : null,
     symbol:
-      typeof pair.baseToken.symbol === 'string' && pair.baseToken.symbol.trim()
-        ? pair.baseToken.symbol.trim()
+      typeof scannedToken.symbol === 'string' && scannedToken.symbol.trim()
+        ? scannedToken.symbol.trim()
         : null,
-    quoteAddress: pair.quoteToken?.address
-      ? normalizeAddressForChain(chain, pair.quoteToken.address)
+    quoteAddress: counterpartyToken?.address
+      ? normalizeAddressForChain(chain, counterpartyToken.address)
       : null,
     quoteSymbol:
-      typeof pair.quoteToken?.symbol === 'string' && pair.quoteToken.symbol.trim()
-        ? pair.quoteToken.symbol.trim()
-        : null,
-    priceUsd: parsePositiveNumber(pair.priceUsd),
-    liquidityUsd: pair.liquidity ? parseNonNegativeNumber(pair.liquidity.usd) : null,
-    marketCapUsd: parsePositiveNumber(pair.marketCap),
-    fdvUsd: parsePositiveNumber(pair.fdv),
+      pairVerification.denomination ??
+      (typeof counterpartyToken?.symbol === 'string' && counterpartyToken.symbol.trim()
+        ? counterpartyToken.symbol.trim()
+        : null),
+    priceUsd: isQuoteSideMatch ? null : parsePositiveNumber(pair.priceUsd),
+    liquidityUsd: verifiedUsdLiquidity,
+    marketCapUsd: isQuoteSideMatch ? null : parsePositiveNumber(pair.marketCap),
+    fdvUsd: isQuoteSideMatch ? null : parsePositiveNumber(pair.fdv),
     volume24hUsd: pair.volume ? parseNonNegativeNumber(pair.volume.h24) : null,
-    priceChange24hPct: pair.priceChange ? parseFiniteNumber(pair.priceChange.h24) : null,
+    priceChange24hPct: isQuoteSideMatch
+      ? null
+      : pair.priceChange
+        ? parseFiniteNumber(pair.priceChange.h24)
+        : null,
     pairCreatedAt,
     pairAgeSeconds,
     imageUrl: pair.info ? safeHttpsUrl(pair.info.imageUrl) : null,
     websites,
     socials,
+    pairVerification,
   };
 }
 
@@ -148,19 +182,28 @@ export function filterSupportedBaseTokenPairs(
     if (expectedChain && mappedChain !== expectedChain) {
       continue;
     }
-    if (!addressesEqualForChain(mappedChain, pair.baseToken.address, tokenAddress)) {
+    const matchesBase = addressesEqualForChain(mappedChain, pair.baseToken.address, tokenAddress);
+    const matchesQuoteWithCanonicalBase =
+      !matchesBase &&
+      pair.quoteToken?.address &&
+      addressesEqualForChain(mappedChain, pair.quoteToken.address, tokenAddress) &&
+      resolveCounterpartyDenomination({
+        chain: mappedChain,
+        counterpartyAddress: pair.baseToken.address,
+        counterpartySymbol: pair.baseToken.symbol,
+      }).kind !== 'unknown';
+
+    if (!matchesBase && !matchesQuoteWithCanonicalBase) {
       continue;
     }
-    const baseValid = validateAndNormalizeSubmissionCa(mappedChain, pair.baseToken.address);
-    if (!baseValid.ok) {
+
+    const matchedAddress = matchesBase ? pair.baseToken.address : pair.quoteToken!.address;
+    const targetValid = validateAndNormalizeSubmissionCa(mappedChain, matchedAddress);
+    if (!targetValid.ok) {
       continue;
     }
     const cleanPairAddr = pair.pairAddress.trim();
-    if (
-      !cleanPairAddr ||
-      (mappedChain === 'SOLANA' && /^0x[a-fA-F0-9]+$/.test(cleanPairAddr)) ||
-      (mappedChain !== 'SOLANA' && !/^0x[a-fA-F0-9]{40}$/.test(cleanPairAddr))
-    ) {
+    if (!cleanPairAddr || !isValidPairAddressForChain(mappedChain, cleanPairAddr)) {
       continue;
     }
 

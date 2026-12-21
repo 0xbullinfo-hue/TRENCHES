@@ -892,7 +892,8 @@ export function createScannerService(overrides: ScanServiceDeps = {}) {
       reconciliationMeta?.hasMaterialConflict === true ||
       reconciliationMeta?.hasStaleSource === true ||
       reconciliationMeta?.hasMalformedSource === true ||
-      resolution.hasDuplicatePoolConflict === true;
+      resolution.hasDuplicatePoolConflict === true ||
+      resolution.market.pairVerification?.status === 'unresolved';
 
     // Only persist to shared cache when the primary security provider succeeded without conflicts;
     // fallback, conflicted, or transient outage results stay partial and uncached so fresh verification recovers on retry.

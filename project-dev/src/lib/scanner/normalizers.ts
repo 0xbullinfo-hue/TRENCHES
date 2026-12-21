@@ -2,6 +2,8 @@ import type {
   EvmOwnerAddressType,
   NormalizedTax,
   OwnershipState,
+  RugCheckRating,
+  RugCheckScoreNormalization,
   RugCheckTransferFeeEvidence,
   SolanaTransferFeeState,
   Token2022TransferFeeEvidence,
@@ -1124,4 +1126,91 @@ export function evaluateSolanaInsiderFactor(input: {
   }
 
   return { state: 'PASS', factor: 1.0 };
+}
+
+/**
+ * Verified RugCheck token-report thresholds (`rugcheck.xyz` frontend bundles `888.*.js` / `token_show.*.js` / `gauges.*.js`):
+ * - `score` is a non-negative unbounded integer penalty sum where lower = lower risk.
+ * - `score < 1000` -> RugCheck official `GOOD`
+ * - `1000 <= score < 5000` -> RugCheck official `WARNING` (mapped to display rating `FAIR`)
+ * - `score >= 5000` -> RugCheck official `DANGER` (mapped to display rating `RUG`)
+ */
+export const RUGCHECK_RAW_GOOD_MAX_EXCLUSIVE = 1_000;
+export const RUGCHECK_RAW_FAIR_MAX_EXCLUSIVE = 5_000;
+export const RUGCHECK_RAW_MAX_SAFE_SCORE = 10_000_000;
+export const RUGCHECK_NORMALISED_MIN = 0;
+export const RUGCHECK_NORMALISED_MAX = 100;
+
+export function classifyRugCheckRawScore(rawScore: number): RugCheckRating {
+  if (rawScore < RUGCHECK_RAW_GOOD_MAX_EXCLUSIVE) return 'GOOD';
+  if (rawScore < RUGCHECK_RAW_FAIR_MAX_EXCLUSIVE) return 'FAIR';
+  return 'RUG';
+}
+
+/**
+ * Validates and normalizes RugCheck's raw `score` (and optional 0-100 `score_normalised`)
+ * without fabricating scores or collapsing invalid inputs into 0.
+ */
+export function normalizeRugCheckAssessmentScore(
+  raw: Record<string, unknown>
+): RugCheckScoreNormalization {
+  if (!Object.prototype.hasOwnProperty.call(raw, 'score') || raw.score === undefined || raw.score === null) {
+    return {
+      rugCheckScore: null,
+      rugCheckScoreNormalised: null,
+      rugCheckRating: null,
+      rugCheckStatus: 'UNAVAILABLE',
+      rugCheckSource: null,
+    };
+  }
+
+  const rawScoreVal = raw.score;
+  const parsedRaw =
+    typeof rawScoreVal === 'number' || typeof rawScoreVal === 'string'
+      ? parseStrictFiniteNumber(rawScoreVal)
+      : null;
+
+  if (
+    parsedRaw === null ||
+    !Number.isInteger(parsedRaw) ||
+    parsedRaw < 0 ||
+    parsedRaw > RUGCHECK_RAW_MAX_SAFE_SCORE
+  ) {
+    return {
+      rugCheckScore: null,
+      rugCheckScoreNormalised: null,
+      rugCheckRating: null,
+      rugCheckStatus: 'INVALID',
+      rugCheckSource: null,
+    };
+  }
+
+  let rugCheckScoreNormalised: number | null = null;
+  if (
+    Object.prototype.hasOwnProperty.call(raw, 'score_normalised') &&
+    raw.score_normalised !== undefined &&
+    raw.score_normalised !== null
+  ) {
+    const rawNorm = raw.score_normalised;
+    const parsedNorm =
+      typeof rawNorm === 'number' || typeof rawNorm === 'string'
+        ? parseStrictFiniteNumber(rawNorm)
+        : null;
+    if (
+      parsedNorm !== null &&
+      Number.isInteger(parsedNorm) &&
+      parsedNorm >= RUGCHECK_NORMALISED_MIN &&
+      parsedNorm <= RUGCHECK_NORMALISED_MAX
+    ) {
+      rugCheckScoreNormalised = parsedNorm;
+    }
+  }
+
+  return {
+    rugCheckScore: parsedRaw,
+    rugCheckScoreNormalised,
+    rugCheckRating: classifyRugCheckRawScore(parsedRaw),
+    rugCheckStatus: 'AVAILABLE',
+    rugCheckSource: 'rugcheck',
+  };
 }
