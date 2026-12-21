@@ -97,10 +97,16 @@ export const INK_BUTTON_RECIPES = {
     primary: 'bg-mint-400 text-text-inverse font-semibold border-none hover:bg-mint-500 active:bg-mint-600 disabled:bg-mint-800 disabled:text-graphite-500', // primary button
     secondary:
       'bg-transparent text-mint-400 font-medium border border-accent hover:bg-mint-900/40 hover:border-mint-500 active:bg-mint-900/60 disabled:text-graphite-500 disabled:border-graphite-600',
+    tertiary:
+      'bg-transparent text-text-secondary font-medium border border-transparent hover:bg-elevated hover:text-text-primary active:bg-elevated disabled:text-text-disabled',
     ghost:
       'bg-transparent text-text-secondary border-none hover:bg-elevated hover:text-text-primary active:bg-elevated disabled:text-text-disabled',
     danger:
       'bg-transparent text-status-error border border-status-error/30 hover:bg-status-error/10 active:bg-status-error/20 disabled:text-graphite-500 disabled:border-graphite-600',
+    destructive:
+      'bg-transparent text-status-error border border-status-error/30 hover:bg-status-error/10 active:bg-status-error/20 disabled:text-graphite-500 disabled:border-graphite-600',
+    locked:
+      'bg-elevated text-text-disabled font-semibold border border-default cursor-not-allowed opacity-80',
   },
 } as const;
 

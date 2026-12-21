@@ -47,8 +47,19 @@ export const Modal: React.FC<ModalProps> = ({
       return () => {
         clearTimeout(timer);
         document.body.style.overflow = prevOverflow;
-        if (previouslyFocusedElement.current && typeof previouslyFocusedElement.current.focus === 'function') {
-          previouslyFocusedElement.current.focus();
+        const target = previouslyFocusedElement.current;
+        if (target && target.isConnected !== false && typeof target.focus === 'function') {
+          target.focus();
+        } else if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+          const fallback = document.querySelector<HTMLElement>(
+            '[data-testid="header-wallet-control"], #main-content, main, header a, header button'
+          );
+          if (fallback && typeof fallback.focus === 'function') {
+            if ((fallback.tagName === 'MAIN' || fallback.id === 'main-content') && !fallback.hasAttribute('tabindex')) {
+              fallback.setAttribute('tabindex', '-1');
+            }
+            fallback.focus();
+          }
         }
       };
     }
@@ -91,20 +102,13 @@ export const Modal: React.FC<ModalProps> = ({
           onClose();
         }
       }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
-          if (e.target === e.currentTarget) {
-            onClose();
-          }
-        }
-      }}
     >
       <div
         ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-label={ariaLabel}
+        aria-label={!titleId ? ariaLabel || 'Dialog' : ariaLabel}
         tabIndex={-1}
         className={cn(
           'relative w-full max-w-lg rounded-card border border-default bg-surface p-6 focus:outline-none focus:ring-2 focus:ring-focus',

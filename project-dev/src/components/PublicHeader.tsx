@@ -7,6 +7,7 @@ import { useGenesisBalance } from '@/context/GenesisContext';
 import { HexCubeLogo } from '@/components/HexCubeLogo';
 import { Button } from '@/components/ui/Button';
 import { SOCIAL_LINKS, WALLET_LOCK } from '@/lib/config';
+import { trackPublicEvent } from '@/lib/analytics/public-events';
 import { ArrowUpRight, LogOut, Menu, Send, Wallet, X } from 'lucide-react';
 
 const LANDING_SECTIONS = [
@@ -22,6 +23,7 @@ export const PublicHeader: React.FC = () => {
     pathname ?? (typeof window !== 'undefined' ? window.location.pathname : '/');
   const isHome = effectivePath === '/';
   const isPerformanceActive = effectivePath === '/ledger';
+  const isScannerActive = effectivePath === '/scanner';
   const { connected, shortAddress, connectWallet, disconnectDemoOrWallet } = useGenesisBalance();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLocalhost, setIsLocalhost] = useState(false);
@@ -380,7 +382,7 @@ export const PublicHeader: React.FC = () => {
 
   const getDesktopNavClass = (sectionId: string) => {
     const isActive = isHome && activeSection === sectionId;
-    return `inline-flex items-center justify-center h-10 px-1.5 xl:px-3 rounded-input uppercase font-sans text-[11px] xl:text-sm font-extrabold whitespace-nowrap transition-colors tl-focus-ring ${isActive
+    return `inline-flex items-center justify-center h-10 px-1.5 xl:px-2.5 rounded-input uppercase font-sans text-[11px] xl:text-xs font-extrabold whitespace-nowrap transition-colors tl-focus-ring ${isActive
         ? 'text-mint-400 font-black bg-elevated border border-accent shadow-none'
         : 'text-text-secondary hover:text-text-primary hover:bg-elevated border border-transparent'
       }`;
@@ -402,18 +404,18 @@ export const PublicHeader: React.FC = () => {
   const communityUrl = process.env.NEXT_PUBLIC_COMMUNITY_TG_URL?.trim() || SOCIAL_LINKS.telegram;
 
   return (
-    <header ref={headerRef} className="sticky top-0 z-40 w-full bg-canvas border-b border-default">
-      <div className="max-w-[1360px] mx-auto px-3 sm:px-6 xl:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-3 xl:gap-4">
+    <header ref={headerRef} className="sticky top-0 z-40 w-full bg-canvas border-b border-default pt-[env(safe-area-inset-top,0px)]">
+      <div className="max-w-[1360px] mx-auto px-3 sm:px-5 xl:px-8 h-16 sm:h-20 flex items-center justify-between gap-1.5 sm:gap-2.5 xl:gap-3">
         {/* Left: Hex Cube Icon + Bold TrenchLabsHQ Wordmark */}
         <Link
           ref={headerBrandRef}
           href="/"
           onClick={() => closeMobileMenu(false)}
           aria-label="TrenchLabsHQ Home"
-          className="flex items-center gap-1.5 sm:gap-3 shrink-0 group rounded-input tl-focus-ring"
+          className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 group rounded-input tl-focus-ring"
         >
-          <HexCubeLogo className="w-7 h-7 sm:w-9 sm:h-9 shrink-0" />
-          <span className="font-sans font-extrabold tracking-tight text-sm xs:text-base sm:text-xl xl:text-2xl text-text-primary whitespace-nowrap">
+          <HexCubeLogo className="w-7 h-7 sm:w-8 sm:h-8 xl:w-9 xl:h-9 shrink-0" />
+          <span className="font-sans font-extrabold tracking-tight text-sm xs:text-base sm:text-lg xl:text-2xl text-text-primary whitespace-nowrap">
             Trench<span className="text-mint-400">Labs</span>HQ
           </span>
         </Link>
@@ -421,7 +423,7 @@ export const PublicHeader: React.FC = () => {
         {/* Center: Clean Navigation Menu Tabs (Desktop) */}
         <nav
           aria-label="Public Navigation"
-          className="hidden lg:flex items-center gap-0.5 xl:gap-2 font-sans text-[11px] xl:text-sm font-extrabold uppercase tracking-normal xl:tracking-wide"
+          className="hidden lg:flex items-center gap-0.5 xl:gap-1 font-sans text-[11px] xl:text-xs font-extrabold uppercase tracking-normal"
         >
           <Link
             href="/#hero-section"
@@ -458,12 +460,22 @@ export const PublicHeader: React.FC = () => {
           <Link
             href="/ledger"
             aria-current={isPerformanceActive ? 'page' : undefined}
-            className={`inline-flex items-center justify-center h-10 px-1.5 xl:px-3 rounded-input uppercase font-sans text-[11px] xl:text-sm font-extrabold whitespace-nowrap transition-colors tl-focus-ring ${isPerformanceActive
+            className={`inline-flex items-center justify-center h-10 px-1.5 xl:px-2.5 rounded-input uppercase font-sans text-[11px] xl:text-xs font-extrabold whitespace-nowrap transition-colors tl-focus-ring ${isPerformanceActive
                 ? 'text-mint-400 font-black bg-elevated border border-accent shadow-none'
                 : 'text-text-secondary hover:text-text-primary hover:bg-elevated border border-transparent'
               }`}
           >
             PERFORMANCE
+          </Link>
+          <Link
+            href="/scanner"
+            aria-current={isScannerActive ? 'page' : undefined}
+            className={`inline-flex items-center justify-center h-10 px-1.5 xl:px-2.5 rounded-input uppercase font-sans text-[11px] xl:text-xs font-extrabold whitespace-nowrap transition-colors tl-focus-ring ${isScannerActive
+                ? 'text-mint-400 font-black bg-elevated border border-accent shadow-none'
+                : 'text-text-secondary hover:text-text-primary hover:bg-elevated border border-transparent'
+              }`}
+          >
+            SCANNER
           </Link>
         </nav>
 
@@ -477,17 +489,19 @@ export const PublicHeader: React.FC = () => {
             href={communityUrl}
             target="_blank"
             rel="noreferrer"
-            className="hidden sm:inline-flex items-center gap-1.5 h-10 px-2.5 xl:px-4 rounded-input bg-transparent text-mint-400 border border-accent hover:bg-mint-900/40 hover:border-mint-500 active:bg-mint-900/60 font-sans text-xs xl:text-sm font-black uppercase tracking-wide transition-colors cursor-pointer shrink-0 tl-focus-ring whitespace-nowrap"
+            onClick={() => trackPublicEvent('community_click', { placement: 'header' })}
+            className="hidden sm:inline-flex items-center gap-1.5 h-10 px-2 xl:px-3 rounded-input bg-transparent text-mint-400 border border-accent hover:bg-mint-900/40 hover:border-mint-500 active:bg-mint-900/60 font-sans text-xs font-black uppercase tracking-wide transition-colors cursor-pointer shrink-0 tl-focus-ring whitespace-nowrap"
           >
             <Send className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
             <span>JOIN COMMUNITY</span>
             <ArrowUpRight className="w-3.5 h-3.5 stroke-[2.5] shrink-0" aria-hidden="true" />
           </a>
 
-          {/* Wallet State (Controlled Soft-Launch: disabled with LIVE SOON or active when connected) */}
+          {/* Wallet State: Link verified users to Dashboard, or offer direct Connect / Check Access CTA */}
           {connected ? (
             <Link
               href="/dashboard"
+              prefetch={false}
               className="h-10 px-2 sm:px-3 xl:px-4 rounded-input bg-surface border border-mint-700 hover:border-mint-500 text-text-primary font-sans text-xs xl:text-sm font-bold uppercase tracking-wide inline-flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer shrink-0 tl-focus-ring whitespace-nowrap"
             >
               <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] text-mint-400 shrink-0" aria-hidden="true" />
@@ -499,26 +513,23 @@ export const PublicHeader: React.FC = () => {
               variant="secondary"
               size="md"
               onClick={connectWallet}
-              className="h-10 px-2.5 sm:px-4 xl:px-6 text-xs xl:text-sm font-black uppercase tracking-wide gap-1.5 sm:gap-2 shrink-0 border border-mint-700 text-mint-400 bg-transparent hover:bg-mint-900/40 hover:border-mint-500"
+              className="h-10 px-2.5 sm:px-4 xl:px-5 text-xs xl:text-sm font-black uppercase tracking-wide gap-1.5 sm:gap-2 shrink-0 border border-mint-700 text-mint-400 bg-transparent hover:bg-mint-900/40 hover:border-mint-500"
               title="Connect Solana Wallet"
             >
               <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] shrink-0" aria-hidden="true" />
-              <span>CONNECT</span>
+              <span>CONNECT WALLET</span>
             </Button>
           ) : (
-            <Button
-              variant="secondary"
-              size="md"
-              disabled
-              aria-disabled="true"
-              aria-label="Connect wallet — live soon"
-              title="Wallet connection coming soon"
-              className="h-10 px-2 sm:px-3 xl:px-4 bg-surface border border-default text-text-disabled font-sans text-[11px] xl:text-xs font-black uppercase tracking-wide inline-flex items-center gap-1 sm:gap-1.5 cursor-not-allowed select-none shrink-0 whitespace-nowrap"
+            <Link
+              href="/dashboard"
+              prefetch={false}
+              title="Connect your Solana wallet in Dashboard to verify $H42 access"
+              className="h-10 px-2.5 sm:px-3.5 xl:px-4 rounded-input bg-transparent border border-mint-700 hover:bg-mint-900/40 hover:border-mint-500 text-mint-400 font-sans text-[11px] xl:text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 tl-focus-ring whitespace-nowrap"
             >
-              <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] text-text-disabled shrink-0" aria-hidden="true" />
-              <span className="hidden xl:inline">CONNECT WALLET · LIVE SOON</span>
-              <span className="xl:hidden">LIVE SOON</span>
-            </Button>
+              <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline">CHECK ACCESS</span>
+              <span className="xl:hidden">ACCESS</span>
+            </Link>
           )}
 
           {connected && (
@@ -526,7 +537,7 @@ export const PublicHeader: React.FC = () => {
               variant="ghost"
               size="sm"
               onClick={handleDisconnect}
-              className="h-10 w-10 min-h-[44px] min-w-[44px] p-0 border border-default text-text-secondary hover:text-status-error shrink-0"
+              className="hidden sm:inline-flex h-10 w-10 min-h-[44px] min-w-[44px] p-0 border border-default text-text-secondary hover:text-status-error shrink-0"
               title="Disconnect Wallet"
               aria-label="Disconnect Wallet"
             >
@@ -575,7 +586,7 @@ export const PublicHeader: React.FC = () => {
           aria-label="Mobile Navigation"
           className="lg:hidden absolute top-full left-0 right-0 z-40 border-t border-b border-default bg-surface max-h-[calc(100dvh-4rem)] sm:max-h-[calc(100dvh-5rem)] overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-150"
         >
-          <nav aria-label="Mobile Navigation" className="px-4 py-4 space-y-2">
+          <nav aria-label="Mobile Navigation" className="px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] space-y-2">
             <Link
               ref={firstMobileLinkRef}
               href="/#hero-section"
@@ -620,12 +631,26 @@ export const PublicHeader: React.FC = () => {
             >
               PERFORMANCE
             </Link>
-            <div className="pt-2">
+            <Link
+              href="/scanner"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-current={isScannerActive ? 'page' : undefined}
+              className={`flex items-center h-12 min-h-[44px] px-4 rounded-input font-sans font-bold text-sm hover:bg-elevated hover:text-text-primary transition-colors uppercase tracking-wider tl-focus-ring ${isScannerActive
+                  ? 'text-mint-400 font-black bg-elevated border border-accent'
+                  : 'text-text-secondary border border-transparent'
+                }`}
+            >
+              SCANNER
+            </Link>
+            <div className="pt-2 space-y-2">
               <a
                 href={communityUrl}
                 target="_blank"
                 rel="noreferrer"
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  trackPublicEvent('community_click', { placement: 'mobile_nav' });
+                }}
                 className="flex items-center justify-between h-12 min-h-[44px] px-4 rounded-input bg-transparent border border-accent text-mint-400 hover:bg-mint-900/40 hover:border-mint-500 font-sans font-black text-sm uppercase tracking-wider transition-colors tl-focus-ring"
               >
                 <span className="flex items-center gap-2">
@@ -634,6 +659,21 @@ export const PublicHeader: React.FC = () => {
                 </span>
                 <ArrowUpRight className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
               </a>
+              {connected && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    closeMobileMenu(false);
+                    void handleDisconnect(e);
+                  }}
+                  className="sm:hidden w-full flex items-center justify-between h-12 min-h-[44px] px-4 rounded-input bg-transparent border border-status-error/30 text-status-error hover:bg-status-error/10 font-sans font-bold text-sm uppercase tracking-wider transition-colors tl-focus-ring cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <LogOut className="w-4 h-4" aria-hidden="true" />
+                    <span>DISCONNECT WALLET</span>
+                  </span>
+                </button>
+              )}
             </div>
           </nav>
         </div>

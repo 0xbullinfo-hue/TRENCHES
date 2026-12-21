@@ -2,7 +2,14 @@ import React, { forwardRef } from 'react';
 import { cn } from './cn';
 import { INK_BUTTON_RECIPES } from '@/lib/theme/inkTokens';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'tertiary'
+  | 'ghost'
+  | 'danger'
+  | 'destructive'
+  | 'locked';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'hero';
 export type ButtonSurfaceTheme = 'legacy' | 'ink';
 
@@ -50,7 +57,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         type={type}
-        disabled={disabled || loading}
+        disabled={disabled || loading || variant === 'locked'}
+        aria-disabled={disabled || loading || variant === 'locked' ? true : undefined}
         aria-busy={loading ? true : undefined}
         className={getButtonClass({ variant, size, theme, className })}
         {...props}

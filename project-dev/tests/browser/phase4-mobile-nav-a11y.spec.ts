@@ -266,9 +266,9 @@ test.describe('Phase 4 — Mobile Navigation & WCAG 2.2 AA Accessibility', () =>
         }));
         expect(wrappedBackToFirst).toEqual({ inDrawer: true, text: 'HOME' });
 
-        // Tab traverses every item inside mobile nav drawer (to PERFORMANCE and JOIN COMMUNITY)
+        // Tab traverses every item inside mobile nav drawer (to PERFORMANCE, SCANNER and JOIN COMMUNITY)
         const visitedLabels: string[] = [];
-        for (let i = 0; i < 7; i++) {
+        for (let i = 0; i < 8; i++) {
           const info = await page.evaluate(() => {
             const el = document.activeElement as HTMLElement | null;
             return {
@@ -286,6 +286,7 @@ test.describe('Phase 4 — Mobile Navigation & WCAG 2.2 AA Accessibility', () =>
           'INCUBATOR',
           'MEMBERSHIP',
           'PERFORMANCE',
+          'SCANNER',
           'JOIN COMMUNITY',
         ]);
 

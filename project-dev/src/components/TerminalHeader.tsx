@@ -80,7 +80,7 @@ export const TerminalHeader: React.FC = () => {
       : null;
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-canvas border-b border-default">
+    <header className="sticky top-0 z-40 w-full bg-canvas border-b border-default pt-[env(safe-area-inset-top,0px)]">
       <div className="max-w-terminal mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
         {/* Left: Hex Cube Icon + Bold TrenchLabsHQ Wordmark */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -169,12 +169,12 @@ export const TerminalHeader: React.FC = () => {
                 <span
                   className={`w-2 h-2 rounded-full ${!authSession.cryptoVerified
                     ? 'bg-status-warning'
-                    : tier.id === 'LOCKED'
+                    : !authSession.isAdmin && tier.id === 'LOCKED'
                       ? 'bg-graphite-500'
                       : 'bg-status-success'
                     }`}
                 />
-                <span className="font-semibold">{shortAddress}</span>
+                <span className="font-semibold max-w-[92px] sm:max-w-none truncate">{shortAddress}</span>
                 <span className="hidden sm:inline-block px-2 py-0.5 rounded-badge text-[10px] font-mono font-semibold uppercase tracking-[0.05em] border border-mint-700 bg-mint-900/40 text-mint-300">
                   {!authSession.cryptoVerified
                     ? 'UNVERIFIED'
@@ -193,7 +193,7 @@ export const TerminalHeader: React.FC = () => {
                 variant="ghost"
                 size="sm"
                 onClick={handleDisconnect}
-                className="w-10 h-10 p-0 border border-default text-text-secondary hover:text-status-error hover:border-status-error/30"
+                className="hidden sm:inline-flex w-10 h-10 p-0 border border-default text-text-secondary hover:text-status-error hover:border-status-error/30"
                 title="Disconnect Wallet"
                 aria-label="Disconnect Wallet"
               >
