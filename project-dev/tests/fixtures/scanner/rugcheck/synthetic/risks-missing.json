@@ -1,0 +1,18 @@
+{
+    "metadata":  {
+                     "provider":  "RugCheck",
+                     "apiVersion":  "v1",
+                     "endpoint":  "/v1/tokens/{id}/report",
+                     "chain":  "SOLANA",
+                     "evidenceType":  "SYNTHETIC_REGRESSION_CASE",
+                     "case":  "risks_property_omitted",
+                     "payloadSha256":  "92B6B349AF5425333860EFF400460EAFB83FCC28889AC694F29C03089D9CBCB6",
+                     "redactionsApplied":  false
+                 },
+    "payload":  {
+                    "mintAuthority":  null,
+                    "mint":  "So11111111111111111111111111111111111111112",
+                    "tokenProgram":  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                    "freezeAuthority":  null
+                }
+}

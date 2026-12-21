@@ -1,0 +1,17 @@
+{
+  "metadata": {
+    "provider":  "RugCheck",
+    "apiVersion":  "v1",
+    "endpoint":  "/v1/tokens/{id}/report/summary",
+    "chain":  "SOLANA",
+    "tokenType":  "SPL",
+    "mint":  "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+    "evidenceType":  "LIVE_PROVIDER_RESPONSE",
+    "redactionsApplied":  false,
+    "capturedAt":  "2026-12-20T12:17:38.2697138Z",
+    "httpStatus":  200,
+    "rawBytesLength":  278,
+    "payloadSha256":  "0EE60CF3557788AD702A81B407721B97745B9B28B21176FE93B1E63919CB36BB"
+},
+  "payload": {"tokenProgram":"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA","tokenType":"","risks":[{"name":"Mutable metadata","level":"warn","value":"","description":"Token metadata can be changed by the owner","score":100}],"score":101,"score_normalised":7,"lpLockedPct":37.556207133151545}
+}

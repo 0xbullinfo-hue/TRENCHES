@@ -31,6 +31,10 @@ export const serverEnvSchema = z.object({
   ADMIN_WALLET: optionalNonEmpty,
   CRON_SECRET: optionalNonEmpty,
   DEXSCREENER_ENABLED: optionalBooleanFlag,
+  RUGCHECK_API_KEY: optionalNonEmpty,
+  GOPLUS_API_KEY: optionalNonEmpty,
+  BIRDEYE_ENABLED: optionalBooleanFlag,
+  BIRDEYE_API_KEY: optionalNonEmpty,
   CSP_ENFORCE: optionalBooleanFlag,
 });
 
