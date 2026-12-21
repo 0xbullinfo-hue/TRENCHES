@@ -207,7 +207,7 @@ test.describe('Phase 4 — Stake Workspace & Verification Routing E2E', () => {
           await route.fulfill({
             status: 400,
             contentType: 'application/json',
-            body: JSON.stringify({ ok: false, message: 'On-chain stake lock below 90 days.' }),
+            body: JSON.stringify({ ok: false, message: 'On-chain stake lock below 60 days.' }),
           });
           return;
         }
@@ -265,7 +265,7 @@ test.describe('Phase 4 — Stake Workspace & Verification Routing E2E', () => {
       await page.locator('#tx-sig').fill('5Ver7CJ4d1k6JvJm9JuG8F7z6kXn1sYQp2w3e4r5t6y7u8i9o0p');
       await page.getByTestId('lock-tokens-btn').click();
 
-      await expect(page.getByTestId('stake-tx-error')).toContainText('On-chain stake lock below 90 days.');
+      await expect(page.getByTestId('stake-tx-error')).toContainText('On-chain stake lock below 60 days.');
       await expect(page.locator('#usd-amount')).toHaveValue('350');
       await expect(page.getByTestId('lock-tokens-btn')).toBeEnabled();
 

@@ -72,8 +72,9 @@ test('OnboardingChecklist renders 4 steps for connected wallet and can be dismis
   assert.ok(checklist, 'Finds onboarding checklist');
   assert.ok(container.textContent.includes('Getting Started in TrenchLabs HQ'));
   assert.ok(container.textContent.includes('Connect Solana Wallet'));
-  assert.ok(container.textContent.includes('Hold ~$20 in $H42'));
-  assert.ok(container.textContent.includes('Stake for Pro ($250)'));
+  assert.ok(container.textContent.includes('Hold ~$25 in $H42'));
+  assert.ok(container.textContent.includes('Hold ~$25 in $H42 / Stake for Pro ($100, 60d)'));
+  assert.ok(container.textContent.includes('Stake on StakePoint'));
   assert.ok(container.textContent.includes('Explore Curated Alpha'));
 
   // Test explore callback

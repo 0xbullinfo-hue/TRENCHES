@@ -139,7 +139,7 @@ test('Amendment 04 §8.3 & §12.4 [1/4]: Verified Stake renders single LOCK TOKE
     assert.ok(text.includes('UNLOCK PRO ACCESS'));
     assert.ok(text.includes('CURRENT STATUS'));
     assert.ok(text.includes('MEMBER'));
-    assert.ok(text.includes('250 USD EQUIVALENT STAKED · 90-DAY LOCK'));
+    assert.ok(text.includes('100 USD EQUIVALENT STAKED · 60-DAY LOCK'));
     assert.ok(text.includes('AMOUNT TO STAKE'));
     assert.ok(text.includes('PRO BENEFITS'));
     assert.ok(text.includes('Alpha Calls access'));
@@ -147,7 +147,7 @@ test('Amendment 04 §8.3 & §12.4 [1/4]: Verified Stake renders single LOCK TOKE
     assert.ok(text.includes('PRO Alpha submissions'));
     assert.ok(text.includes('Real-time Telegram signals'));
     assert.ok(text.includes('Automated TP/SL alerts'));
-    assert.ok(text.includes('Unstake · subject to 90-day cooldown'));
+    assert.ok(text.includes('Unstake · subject to 60-day cooldown'));
 
     const lockBtns = view.container.querySelectorAll('[data-testid="lock-tokens-btn"]');
     assert.equal(lockBtns.length, 1, 'Verified Stake must expose exactly one LOCK TOKENS action');

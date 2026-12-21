@@ -12,10 +12,15 @@ import {
   formatLedgerDate,
 } from '@/lib/ledger/format';
 import { isEligiblePublicLedgerEntry, normalizeLedgerChain } from '@/lib/ledger/eligibility';
+import {
+  normalizeLedgerFilterChain,
+  normalizeLedgerSortOrder,
+  trackPublicEvent,
+} from '@/lib/analytics/public-events';
 import { ILLUSTRATIVE_PIPELINE_EXAMPLES } from '@/lib/ledger/illustrative-preview';
 import { PipelinePreviewRows } from './PipelinePreviewRows';
 import { LedgerResponsiveTable } from './LedgerResponsiveTable';
-import { ArrowUpRight, FolderOpen, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, FolderOpen, RefreshCw, Search } from 'lucide-react';
 
 interface LedgerGridProps {
   initialEntries?: LedgerCardData[];
@@ -50,6 +55,9 @@ export function LedgerGrid({
   const [currentSort, setCurrentSort] = useState<'newest' | 'multi'>(
     ((searchParams?.get('sort') as 'newest' | 'multi') || initialSort)
   );
+  const [searchQuery, setSearchQuery] = useState('');
+  const [outcomeFilter, setOutcomeFilter] = useState<'all' | 'profit' | 'loss'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'resolved' | 'illustrative'>('all');
 
   const safeInitialEntries = (initialEntries || []).filter((e) =>
     isEligiblePublicLedgerEntry(e)
@@ -154,8 +162,13 @@ export function LedgerGrid({
   }, [fetchLedger, currentChain, currentSort, entries.length]);
 
   const handleFilterChain = (chain: string) => {
+    const prevChain = normalizeLedgerFilterChain(currentChain);
+    const nextChain = normalizeLedgerFilterChain(chain);
     setCurrentChain(chain);
     fetchLedger(chain, currentSort, 0, false);
+    if (!isDashboardEmbed && nextChain && nextChain !== prevChain) {
+      trackPublicEvent('ledger_filter_change', { chain: nextChain });
+    }
     if (typeof window !== 'undefined' && !isDashboardEmbed) {
       const url = new URL(window.location.href);
       if (chain === 'all') url.searchParams.delete('chain');
@@ -165,8 +178,12 @@ export function LedgerGrid({
   };
 
   const handleFilterSort = (sort: 'newest' | 'multi') => {
+    const nextSortOrder = normalizeLedgerSortOrder(sort);
     setCurrentSort(sort);
     fetchLedger(currentChain, sort, 0, false);
+    if (!isDashboardEmbed && nextSortOrder && sort !== currentSort) {
+      trackPublicEvent('ledger_sort_change', { sort_order: nextSortOrder });
+    }
     if (typeof window !== 'undefined' && !isDashboardEmbed) {
       const url = new URL(window.location.href);
       if (sort === 'newest') url.searchParams.delete('sort');
@@ -184,12 +201,39 @@ export function LedgerGrid({
   const selectedChainLabel =
     currentChain === 'all' ? 'All Chains' : formatChainLabel(currentChain);
   const normalizedChainFilter = normalizeLedgerChain(currentChain) || 'all';
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+
+  const matchesSearch = (ticker?: string | null, ca?: string | null) => {
+    if (!normalizedSearch) return true;
+    const t = (ticker || '').toLowerCase();
+    const c = (ca || '').toLowerCase();
+    return t.includes(normalizedSearch) || c.includes(normalizedSearch);
+  };
+
+  const matchesOutcome = (entry: LedgerCardData) => {
+    if (outcomeFilter === 'all') return true;
+    const upperOutcome = (entry.outcome || '').toUpperCase();
+    const mult = Number.parseFloat(String(entry.multiplier ?? ''));
+    const isProfit =
+      upperOutcome === 'PROFIT' || (Number.isFinite(mult) && mult >= 1 && upperOutcome !== 'LOSS');
+    return outcomeFilter === 'profit' ? isProfit : !isProfit;
+  };
+
+  const filteredEntries =
+    statusFilter === 'illustrative'
+      ? []
+      : entries.filter(
+          (entry) =>
+            matchesSearch(entry.ticker, entry.contract_address) && matchesOutcome(entry)
+        );
+
   const matchingPipelineCards =
-    !isDashboardEmbed && entries.length === 0
+    !isDashboardEmbed && statusFilter !== 'resolved' && entries.length === 0
       ? ILLUSTRATIVE_PIPELINE_EXAMPLES.filter(
           (item) =>
-            normalizedChainFilter === 'all' ||
-            normalizeLedgerChain(item.chain) === normalizedChainFilter
+            (normalizedChainFilter === 'all' ||
+              normalizeLedgerChain(item.chain) === normalizedChainFilter) &&
+            matchesSearch(item.ticker, item.contractAddress)
         ).sort((a, b) =>
           currentSort === 'multi'
             ? parseFloat(b.profitMultiple) - parseFloat(a.profitMultiple)
@@ -197,15 +241,23 @@ export function LedgerGrid({
         )
       : [];
 
+  const hasActiveFilter =
+    normalizedChainFilter !== 'all' ||
+    Boolean(normalizedSearch) ||
+    outcomeFilter !== 'all' ||
+    statusFilter !== 'all';
+
   const hasPipelineRows = matchingPipelineCards.length > 0;
   const resultCountLabel =
-    entries.length > 0
-      ? `Showing ${entries.length} of ${total} resolved`
-      : hasPipelineRows
-        ? `0 resolved · ${matchingPipelineCards.length} illustrative shown`
-        : currentChain !== 'all'
-          ? '0 records match this filter'
-          : '0 resolved';
+    filteredEntries.length > 0
+      ? `Showing ${filteredEntries.length} of ${total} resolved`
+      : entries.length > 0
+        ? '0 records match this filter'
+        : hasPipelineRows
+          ? `0 resolved · ${matchingPipelineCards.length} illustrative shown`
+          : hasActiveFilter
+            ? '0 records match this filter'
+            : '0 resolved';
 
   const chainButtonClass = (active: boolean) =>
     `font-sans text-xs font-bold uppercase tracking-wider ${
@@ -217,7 +269,8 @@ export function LedgerGrid({
   return (
     <div className="space-y-6">
       {/* Filters Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-default">
+      <div className="flex flex-col gap-3 pb-4 border-b border-default">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Chain Filter Pills (Canonical 4-chain set) + Clear Filter */}
         <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Filter by chain" className="flex flex-wrap items-center gap-2">
@@ -243,13 +296,18 @@ export function LedgerGrid({
               </Button>
             ))}
           </div>
-          {normalizedChainFilter !== 'all' && (
+          {hasActiveFilter && (
             <Button
               type="button"
               variant="secondary"
               size="sm"
               data-testid="ledger-clear-chain-filter"
-              onClick={() => handleFilterChain('all')}
+              onClick={() => {
+                setSearchQuery('');
+                setOutcomeFilter('all');
+                setStatusFilter('all');
+                handleFilterChain('all');
+              }}
               className="font-sans text-xs font-bold uppercase tracking-wider text-mint-400 border-mint-700/60 hover:border-mint-500"
             >
               CLEAR FILTER
@@ -298,6 +356,56 @@ export function LedgerGrid({
             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
           </Link>
         )}
+        </div>
+
+        {/* Search + Status + Outcome Filters */}
+        {!isDashboardEmbed && (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <div className="relative flex-1 min-w-0">
+              <Search
+                className="w-3.5 h-3.5 text-text-tertiary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                data-testid="ledger-search-input"
+                aria-label="Search ledger by ticker or contract address"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search ticker or contract address..."
+                className="w-full h-9 pl-9 pr-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary placeholder:text-text-tertiary tl-focus-ring"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <select
+                data-testid="ledger-status-filter"
+                aria-label="Filter by ledger record status"
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as 'all' | 'resolved' | 'illustrative')
+                }
+                className="h-9 px-2.5 rounded-input bg-input border border-default text-text-primary font-sans text-xs font-semibold focus:border-accent tl-focus-ring cursor-pointer"
+              >
+                <option value="all">Status: All</option>
+                <option value="resolved">Resolved Only</option>
+                <option value="illustrative">Illustrative Examples</option>
+              </select>
+              <select
+                data-testid="ledger-outcome-filter"
+                aria-label="Filter by call outcome"
+                value={outcomeFilter}
+                onChange={(e) =>
+                  setOutcomeFilter(e.target.value as 'all' | 'profit' | 'loss')
+                }
+                className="h-9 px-2.5 rounded-input bg-input border border-default text-text-primary font-sans text-xs font-semibold focus:border-accent tl-focus-ring cursor-pointer"
+              >
+                <option value="all">Outcome: All</option>
+                <option value="profit">Profit</option>
+                <option value="loss">Loss / SL</option>
+              </select>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Error state with retry */}
@@ -322,15 +430,15 @@ export function LedgerGrid({
       {/* Structured records: table on desktop, stacked cards on mobile (same DOM) */}
       {loading ? (
         <LedgerCardSkeleton />
-      ) : entries.length > 0 ? (
+      ) : filteredEntries.length > 0 ? (
         <LedgerResponsiveTable
           footer={
             <div className="p-3 text-center border-t border-default text-2xs font-mono text-text-secondary">
-              Recorded by the TrenchLabs team · {total} resolved result{total === 1 ? '' : 's'} shown · Peak or exit valuations are recorded market caps, not guaranteed realized P&amp;L.
+              Recorded by the TrenchLabs team · {filteredEntries.length} of {total} resolved result{total === 1 ? '' : 's'} shown · Peak or exit valuations are recorded market caps, not guaranteed realized P&amp;L.
             </div>
           }
         >
-          {entries.map((entry) => (
+          {filteredEntries.map((entry) => (
             <LedgerTableRow key={entry.id} entry={entry} />
           ))}
         </LedgerResponsiveTable>
@@ -383,18 +491,18 @@ export function LedgerGrid({
           <FolderOpen className="w-8 h-8 text-text-secondary mx-auto stroke-[1.5]" aria-hidden="true" />
           <div className="space-y-1.5 max-w-xl mx-auto">
             <h2 className="font-sans text-base sm:text-lg font-bold text-text-primary">
-              {currentChain !== 'all'
-                ? `No records match the ${selectedChainLabel} filter`
+              {hasActiveFilter
+                ? `No records match the ${currentChain !== 'all' ? selectedChainLabel : 'active'} filter`
                 : 'No Resolved Calls Recorded Yet'}
             </h2>
             <p className="font-sans text-sm text-text-secondary leading-relaxed">
-              {currentChain !== 'all'
+              {hasActiveFilter
                 ? resolvedTotal > 0
-                  ? `No records match the selected filter. Other chains have ${resolvedTotal} resolved call${resolvedTotal === 1 ? '' : 's'}.`
+                  ? `No records match the selected filter. Other filters have ${resolvedTotal} resolved call${resolvedTotal === 1 ? '' : 's'}.`
                   : 'No records match the selected filter, and no resolved calls have been published yet.'
                 : 'No resolved calls have been published yet. Closed calls appear here once they are published and resolved.'}
             </p>
-            {activeCallsCount > 0 && currentChain === 'all' && (
+            {activeCallsCount > 0 && !hasActiveFilter && (
               <p className="font-mono text-xs text-status-warning tnum pt-1">
                 {activeCallsCount} active call{activeCallsCount === 1 ? '' : 's'} currently in progress — excluded from public ledger results until resolved.
               </p>

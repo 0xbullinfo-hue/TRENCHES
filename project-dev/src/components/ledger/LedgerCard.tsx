@@ -7,6 +7,7 @@ import { ExternalLink } from 'lucide-react';
 import {
   calculatePnL,
   formatChainLabel,
+  formatLedgerDate,
   formatMarketCap,
   formatMultiplier,
   formatTicker,
@@ -14,6 +15,7 @@ import {
 } from '@/lib/ledger/format';
 import type { PublicLedgerRecord } from '@/lib/ledger/eligibility';
 import { getLedgerRecordStatus, PEAK_DISCLOSURE } from '@/lib/ledger/record-status';
+import { normalizeLedgerRecordChain, trackPublicEvent } from '@/lib/analytics/public-events';
 import { CaCopyLine } from './CaCopyLine';
 import { LedgerContext } from './LedgerContext';
 import { LedgerStatusBadge } from './LedgerStatusBadge';
@@ -40,6 +42,13 @@ export function LedgerTableRow({ entry }: { entry: LedgerCardData }) {
   const status = getLedgerRecordStatus(entry);
   const ca = entry.contract_address?.trim() || '';
   const notes = entry.notes?.trim() || '';
+  const closedDateLabel = entry.closed_at ? formatLedgerDate(entry.closed_at) : null;
+  const verificationLabel =
+    entry.verification_status === 'ONCHAIN_VERIFIED'
+      ? 'ON-CHAIN VERIFIED'
+      : entry.verification_status === 'EVIDENCE_SUPPLIED' || Boolean(proofUrl)
+      ? 'PROOF SUPPLIED'
+      : 'TEAM REPORTED';
 
   return (
     <tr
@@ -49,7 +58,7 @@ export function LedgerTableRow({ entry }: { entry: LedgerCardData }) {
       data-status={status ?? 'UNCONFIRMED'}
       className={LEDGER_ROW_CLASS}
     >
-      {/* Column 1 — Ticker, chain, status, contract address, context */}
+      {/* Column 1 — Ticker, chain, status, verification provenance, contract address, context */}
       <td role="cell" className={LEDGER_CELL.identity}>
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -62,8 +71,23 @@ export function LedgerTableRow({ entry }: { entry: LedgerCardData }) {
               </span>
             )}
             <LedgerStatusBadge status={status} />
+            <span
+              data-testid={`ledger-verification-${entry.id}`}
+              className={`font-mono text-[10px] font-semibold px-2 py-0.5 rounded-badge border uppercase tracking-[0.05em] ${
+                entry.verification_status === 'ONCHAIN_VERIFIED'
+                  ? 'bg-mint-900/40 text-mint-300 border-mint-700'
+                  : 'bg-graphite-750 text-text-secondary border-graphite-600'
+              }`}
+            >
+              {verificationLabel}
+            </span>
           </div>
-          {ca && <CaCopyLine address={ca} label={tickerFormatted} />}
+          {ca && <CaCopyLine address={ca} label={tickerFormatted} chain={entry.chain} />}
+          {closedDateLabel && (
+            <div className="font-mono text-[11px] text-text-tertiary tabular-nums">
+              Closed {closedDateLabel}
+            </div>
+          )}
           {notes && <LedgerContext text={notes} />}
         </div>
       </td>
@@ -159,9 +183,16 @@ export function LedgerTableRow({ entry }: { entry: LedgerCardData }) {
                 ? `View source evidence for ${tickerFormatted}`
                 : `View ${tickerFormatted} on DexScreener`
             }
+            onClick={() => {
+              if (!proofUrl || dexUrl.includes('dexscreener.com')) {
+                trackPublicEvent('ledger_external_click', {
+                  chain: normalizeLedgerRecordChain(entry.chain),
+                });
+              }
+            }}
             className="inline-flex items-center gap-1 min-h-[40px] md:min-h-0 px-2.5 py-1 rounded-input bg-surface hover:bg-elevated border border-default hover:border-strong text-xs font-sans font-bold text-text-primary hover:text-mint-400 transition-colors cursor-pointer group tl-focus-ring"
           >
-            <span>View</span>
+            <span>{proofUrl ? 'Proof' : 'Chart'}</span>
             <ExternalLink
               className="w-3 h-3 text-text-secondary group-hover:text-mint-400 transition-colors"
               aria-hidden="true"

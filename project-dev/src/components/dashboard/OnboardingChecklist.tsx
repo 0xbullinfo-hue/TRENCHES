@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
 import { GenesisContext } from '@/context/GenesisContext';
 import { useOptionalAccountDrawer } from '@/context/AccountDrawerContext';
-import { BUY_LINKS } from '@/lib/config';
+import { BUY_LINKS, BUY_LOCK } from '@/lib/config';
 
 export interface OnboardingChecklistProps {
   className?: string;
@@ -230,27 +230,36 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
             )}
           </div>
           <div className="font-semibold text-text-primary font-sans text-xs">
-            Hold ~$20 in $H42 / Stake for Pro ($250)
+            Hold ~$25 in $H42 / Stake for Pro ($100, 60d)
           </div>
           <p className="font-sans text-xs text-text-secondary">
             {isPro
-              ? 'Pro tier unlocked (instant calls).'
+              ? 'Pro tier unlocked (all Alpha Calls, MAX Alpha & Submit Alpha).'
               : step3Done
-              ? 'Member active — stake $250 for PRO.'
-              : 'Hold ~$20 for Member or stake $250 for PRO.'}
+              ? 'Member active — stake $100 for 60 days for PRO.'
+              : 'Hold ~$25 for Member or stake $100 for 60 days for PRO.'}
           </p>
           {!isPro && (
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               {!step3Done && (
-                <a
-                  href={BUY_LINKS.pump}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-semibold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 text-xs rounded tl-focus-ring"
-                >
-                  <span>Get $H42</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+                BUY_LOCK ? (
+                  <span
+                    className="font-mono text-[11px] text-text-secondary"
+                    title="Available at $H42 token launch"
+                  >
+                    Get $H42 (Available at launch)
+                  </span>
+                ) : (
+                  <a
+                    href={BUY_LINKS.pump}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 text-xs rounded tl-focus-ring"
+                  >
+                    <span>Get $H42</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )
               )}
               {onOpenStake ? (
                 <button
@@ -258,7 +267,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
                   onClick={onOpenStake}
                   className="font-semibold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 text-xs rounded tl-focus-ring"
                 >
-                  <span>Stake for Pro ($250)</span>
+                  <span>Stake for Pro ($100 / 60d)</span>
                   <ArrowRight className="w-3 h-3" />
                 </button>
               ) : (

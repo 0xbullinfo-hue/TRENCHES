@@ -195,9 +195,9 @@ test.describe('Phase 8 — Admin Review Queue, Provenance & Accessibility', () =
       await page.goto(`${BASE_URL}/dashboard?tab=REVIEW_QUEUE`, { waitUntil: 'networkidle' });
       await connectInjectedPhantom(page);
 
-      // Free Admin has Review Queue without Alpha Feed; sidebar badge shows SUBMITTED count = 1
+      // Admin without PRO retains unrestricted Alpha Feed + Review Queue access; sidebar badge shows SUBMITTED count = 1
       await expect(page.getByTestId('review-queue-root')).toBeVisible();
-      await expect(page.getByTestId('tab-alpha-feed')).toHaveCount(0);
+      await expect(page.getByTestId('tab-alpha-feed')).toHaveCount(1);
       await expect(page.getByTestId('tab-review-queue')).toContainText('1');
 
       // Default tab is SUBMISSIONS

@@ -36,7 +36,7 @@ export const ILLUSTRATIVE_PIPELINE_EXAMPLES: readonly IllustrativePipelineExampl
     ticker: '$LITY',
     chain: 'BSC',
     logoUrl:
-      'https://cdn.dexscreener.com/cms/images/gZf7k7pcCQwCEpE7?width=800&height=800&quality=95&format=auto',
+      'https://cdn.dexscreener.com/cms/images/gZf7k7pcCQwCEpE7?width=128&height=128&quality=85&format=auto',
     contractAddress: '0xD7057e7C56B9C2d5f0a3E639D07610db31C949c8',
     pairAddress: '0x91727e4485542612e9ed4293d1021414dbf5e588',
     peakMultiple: '12.1x',
@@ -59,7 +59,7 @@ export const ILLUSTRATIVE_PIPELINE_EXAMPLES: readonly IllustrativePipelineExampl
     ticker: '$BC400',
     chain: 'BSC',
     logoUrl:
-      'https://cdn.dexscreener.com/cms/images/16c7530aeb312896c9f5c0f6079168064e8d2d53a52a1b9cd9135b66e50d0670?width=800&height=800&quality=95&format=auto',
+      'https://cdn.dexscreener.com/cms/images/16c7530aeb312896c9f5c0f6079168064e8d2d53a52a1b9cd9135b66e50d0670?width=128&height=128&quality=85&format=auto',
     contractAddress: '0x61Fc93c7C070B32B1b1479B86056d8Ec1D7125BD',
     pairAddress: '0xa02e8735cdc35aea44a770cb511513826e6c68c5',
     peakMultiple: '7.0x',
@@ -82,7 +82,7 @@ export const ILLUSTRATIVE_PIPELINE_EXAMPLES: readonly IllustrativePipelineExampl
     ticker: '$WATER',
     chain: 'BSC',
     logoUrl:
-      'https://cdn.dexscreener.com/cms/images/1lL2cKq6H5rbcLWC?width=800&height=800&quality=95&format=auto',
+      'https://cdn.dexscreener.com/cms/images/1lL2cKq6H5rbcLWC?width=128&height=128&quality=85&format=auto',
     contractAddress: '0x5056d8DFf13388813e4BA9B26375aef658E0044F',
     pairAddress: '0xe8d2a16a9526ca7706c4a13e8b119416791c99b0',
     peakMultiple: '15.0x',
@@ -105,7 +105,7 @@ export const ILLUSTRATIVE_PIPELINE_EXAMPLES: readonly IllustrativePipelineExampl
     ticker: '$AZUKI',
     chain: 'BSC',
     logoUrl:
-      'https://cdn.dexscreener.com/cms/images/WlCy7-OsXhVq_zw0?width=800&height=800&quality=95&format=auto',
+      'https://cdn.dexscreener.com/cms/images/WlCy7-OsXhVq_zw0?width=128&height=128&quality=85&format=auto',
     contractAddress: '0x5963dbDC6BB18f9F1AFc07C0Cb8EBF354dB24cbB',
     pairAddress: '0x2d6025e3d98fa8d0406267dc5a06694371c93c12',
     peakMultiple: '2.6x',

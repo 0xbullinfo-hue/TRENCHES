@@ -110,7 +110,9 @@ test('Phase 5 [2/5]: Contributor attribution uses admin-approved value only when
   try {
     const withApproved = makeSampleRecord({ contributorAttribution: 'Approved Analyst Desk' });
     const withoutApproved = makeSampleRecord({ id: 'alpha-phase5-2', contributorAttribution: null });
-    const items = await alphasForTier('LAB_MEMBER', Date.now(), [withApproved, withoutApproved], false, false);
+    // Use PRO viewer so both posts in a 2-post partial cohort are returned for attribution verification
+    const items = await alphasForTier('PRO', Date.now(), [withApproved, withoutApproved], false, false);
+    assert.equal(items.length, 2);
     assert.equal(items[0].caller, 'Approved Analyst Desk');
     assert.equal(items[1].caller, 'TrenchLabs Research');
   } finally {

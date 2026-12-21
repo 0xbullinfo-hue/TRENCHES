@@ -122,10 +122,10 @@ test.describe('Phase 3 — Stake Single CTA, Verification Boundary & Raids Guest
       const stakeForm = page.getByTestId('stake-verified-form');
       await expect(stakeForm).toBeVisible({ timeout: 15000 });
       await expect(stakeForm).toContainText('UNLOCK PRO ACCESS');
-      await expect(stakeForm).toContainText('250 USD EQUIVALENT STAKED · 90-DAY LOCK');
+      await expect(stakeForm).toContainText('100 USD EQUIVALENT STAKED · 60-DAY LOCK');
       await expect(stakeForm).toContainText('AMOUNT TO STAKE');
       await expect(stakeForm).toContainText('PRO BENEFITS');
-      await expect(stakeForm).toContainText('Unstake · subject to 90-day cooldown');
+      await expect(stakeForm).toContainText('Unstake · subject to 60-day cooldown');
 
       await expect(page.getByTestId('lock-tokens-btn')).toHaveCount(1);
       await expect(page.getByTestId('lock-tokens-btn')).toContainText('LOCK TOKENS');

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen } from 'lucide-react';
+import { trackPublicEvent } from '@/lib/analytics/public-events';
 import { LedgerMethodologyExplainer } from './LedgerMethodologyExplainer';
 
 export interface LedgerHeaderStatusProps {
@@ -75,7 +76,13 @@ export function LedgerHeaderStatus({
         <button
           ref={toggleRef}
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            const nextOpen = !open;
+            setOpen(nextOpen);
+            if (nextOpen) {
+              trackPublicEvent('ledger_methodology_open');
+            }
+          }}
           aria-expanded={open}
           aria-controls={panelId}
           data-testid="ledger-methodology-toggle"

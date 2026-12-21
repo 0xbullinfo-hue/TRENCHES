@@ -423,19 +423,16 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
         });
       });
       await page1.route('**/api/alphas*', async (route) => {
-        const url = route.request().url();
-        if (url.includes('scope=admin')) {
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ ok: true, items: [], adminItems: [sampleAlpha, sampleMax] }),
-          });
-          return;
-        }
         await route.fulfill({
-          status: 403,
+          status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ ok: false, error: 'ACCESS_DENIED_FREE_TIER' }),
+          body: JSON.stringify({
+            ok: true,
+            tier: 'FREE',
+            isAdmin: true,
+            items: [sampleAlpha, sampleMax],
+            adminItems: [sampleAlpha, sampleMax],
+          }),
         });
       });
 
@@ -443,11 +440,13 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
       await page1.goto(`${BASE_URL}/dashboard`, { waitUntil: 'domcontentloaded' });
       await connectInjectedPhantom(page1);
 
+      // Admin has unrestricted full platform access while retaining membershipTier: 'free' (no fake PRO)
       await expect(page1.getByTestId('tab-review-queue')).toBeVisible({ timeout: 15000 });
-      await expect(page1.getByTestId('tab-alpha-feed')).toHaveCount(0);
-      await expect(page1.getByTestId('tab-submit-alpha')).toHaveCount(0);
+      await expect(page1.getByTestId('tab-alpha-feed')).toBeVisible();
+      await expect(page1.getByTestId('tab-submit-alpha')).toBeVisible();
+      await expect(page1.getByTestId('overview-admin-pill')).toBeVisible();
       await expect(page1.getByTestId('overview-membership-status')).toContainText(
-        'ADMIN ACCESS · REVIEW QUEUE ONLY'
+        'ADMIN ACCESS · FULL PLATFORM ACCESS'
       );
 
       // Clicking Review Queue works for Free Admin
@@ -455,11 +454,13 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
       await expect(page1).toHaveURL(/tab=REVIEW_QUEUE/i);
       await expect(page1.getByTestId('review-queue-workspace')).toBeVisible();
 
-      // Direct URL to ALPHA_FEED & SUBMIT_ALPHA remain membership-gated even for Admin
-      await page1.goto(`${BASE_URL}/dashboard?tab=ALPHA_FEED&feed=ALPHA`, { waitUntil: 'domcontentloaded' });
-      await expect(page1.locator('body')).toContainText(/MEMBER TIER REQUIRED/i);
-      await page1.goto(`${BASE_URL}/dashboard?tab=SUBMIT_ALPHA`, { waitUntil: 'domcontentloaded' });
-      await expect(page1.locator('body')).toContainText(/PRO EXCLUSIVE/i);
+      // Admin can navigate to Alpha Feed and Submit Alpha directly without being falsely promoted to PRO
+      await page1.getByTestId('tab-alpha-feed').click();
+      await expect(page1).toHaveURL(/tab=ALPHA_FEED/i);
+      await expect(page1.getByTestId('alpha-feed-tabs')).toBeVisible({ timeout: 15000 });
+      await page1.getByTestId('tab-submit-alpha').click();
+      await expect(page1).toHaveURL(/tab=SUBMIT_ALPHA/i);
+      await expect(page1.getByTestId('submit-alpha-workspace')).toBeVisible({ timeout: 15000 });
     } finally {
       await ctx1.close();
     }

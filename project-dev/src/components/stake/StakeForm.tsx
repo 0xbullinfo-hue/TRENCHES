@@ -49,7 +49,7 @@ export function StakeForm({
   walletPublicKey,
   walletBalanceTokens,
   genesisPriceUsd,
-  initialAmountUsd = 250,
+  initialAmountUsd = 100,
   stakePointConfigured,
   stakePointPoolUrl,
   currentStatusLabel,
@@ -74,10 +74,10 @@ export function StakeForm({
   const walletBalanceUsd = tokenPrice ? walletBalanceTokens * tokenPrice : 0;
 
   // Validation
-  const isBelowMinimum = !Number.isFinite(numericAmount) || numericAmount < 250;
+  const isBelowMinimum = !Number.isFinite(numericAmount) || numericAmount < 100;
   const isAboveBalance = hasValidPrice && walletBalanceTokens > 0 && numericAmount > walletBalanceUsd;
 
-  const unlockDateFormatted = useMemo(() => getUnlockDate(90), []);
+  const unlockDateFormatted = useMemo(() => getUnlockDate(60), []);
 
   const stakepointUrl =
     stakePointPoolUrl?.trim() ||
@@ -127,17 +127,17 @@ export function StakeForm({
         return;
       }
       if (!trimmedSig && isBelowMinimum) {
-        setErrorMessage('Enter at least $250 equivalent in $H42 for a 90-day PRO lock.');
+        setErrorMessage('Enter at least $100 equivalent in $H42 for a 60-day PRO lock.');
         return;
       }
       if (!trimmedSig) {
         setErrorMessage(
-          'Complete your 90-day stake on StakePoint and paste your transaction signature below before locking.'
+          'Complete your 60-day stake on StakePoint and paste your transaction signature below before locking.'
         );
         return;
       }
     } else if (isBelowMinimum) {
-      setErrorMessage('Enter at least $250 equivalent in $H42 for a 90-day PRO lock.');
+      setErrorMessage('Enter at least $100 equivalent in $H42 for a 60-day PRO lock.');
       return;
     }
 
@@ -158,7 +158,7 @@ export function StakeForm({
         const txResult = await onSubmitStakeTransaction({
           amountUsd: numericAmount,
           amountRaw: rawTokens ?? '0',
-          lockDays: 90,
+          lockDays: 60,
         });
         activeTxSig =
           typeof txResult === 'string'
@@ -176,8 +176,6 @@ export function StakeForm({
         credentials: 'same-origin',
         body: JSON.stringify({
           tx_signature: activeTxSig,
-          ...(rawTokens ? { amount_raw: rawTokens } : {}),
-          lock_days: 90,
         }),
       });
 
@@ -243,7 +241,7 @@ export function StakeForm({
             </h2>
           </div>
           <span className="text-[10px] font-mono text-mint-300 font-semibold bg-mint-900/40 border border-mint-700 px-2 py-0.5 rounded-badge uppercase tracking-[0.05em] shrink-0">
-            90-Day Lock
+            60-Day Lock
           </span>
         </div>
 
@@ -257,7 +255,7 @@ export function StakeForm({
           <div className="p-3 rounded-input bg-graphite-850 space-y-1">
             <div className="text-[10px] font-bold uppercase text-text-secondary">PRO REQUIREMENT</div>
             <div className="font-bold text-mint-400 uppercase">
-              250 USD EQUIVALENT STAKED · 90-DAY LOCK
+              100 USD EQUIVALENT STAKED · 60-DAY LOCK
             </div>
           </div>
         </div>
@@ -314,12 +312,16 @@ export function StakeForm({
       {/* Lock Duration Summary + Restrained StakePoint Pool Link */}
       <div className="rounded-input bg-graphite-850 p-3.5 space-y-2 font-sans text-xs">
         <div className="flex justify-between items-center gap-2 text-text-secondary">
-          <span>Lock Period</span>
-          <span className="font-mono text-text-primary font-bold">90 Days</span>
+          <span>Required Lock Period</span>
+          <span className="font-mono text-text-primary font-bold">60 Days Minimum</span>
         </div>
         <div className="flex justify-between items-center gap-2 text-text-secondary">
           <span>Unlock Date</span>
-          <span className="font-mono text-text-primary font-bold">{unlockDateFormatted}</span>
+          <span className="font-mono text-text-primary font-bold">
+            {isStakePointConfigured
+              ? `Established on-chain (~${unlockDateFormatted})`
+              : 'Pending StakePoint pool creation'}
+          </span>
         </div>
         <div className="flex justify-between items-center gap-2 text-text-secondary">
           <span>Staking Provider</span>
@@ -338,6 +340,9 @@ export function StakeForm({
             <span className="font-mono text-text-tertiary font-semibold">StakePoint (Pending Config)</span>
           )}
         </div>
+        <p className="font-sans text-[11px] text-text-secondary pt-1 border-t border-default leading-snug">
+          PRO requires $100 USD at deposit time and stays active only while the locked stake remains eligible. Withdrawing, closing, or reducing below the threshold revokes PRO.
+        </p>
       </div>
 
       {!isStakePointConfigured && (
@@ -422,7 +427,7 @@ export function StakeForm({
       </div>
 
       <p className="font-mono text-[11px] text-text-tertiary text-center leading-relaxed pt-1">
-        Unstake · subject to 90-day cooldown • Powered by StakePoint
+        Unstake · subject to 60-day cooldown • Powered by StakePoint
       </p>
     </form>
   );

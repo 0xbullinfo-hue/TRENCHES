@@ -328,8 +328,8 @@ export function DashboardStakingCard({
   // Progress percentage for Pro
   const progressPct = useMemo(() => {
     if (!statusData?.stake?.staked_at || !statusData?.stake?.unlocks_at) return 0;
-    const daysLeft = statusData.stake.days_remaining ?? 90;
-    return Math.min(100, Math.max(0, Math.round(((90 - daysLeft) / 90) * 100)));
+    const daysLeft = statusData.stake.days_remaining ?? 60;
+    return Math.min(100, Math.max(0, Math.round(((60 - daysLeft) / 60) * 100)));
   }, [statusData]);
 
   // 1. Free Tier / Not Connected: Combined Staking & Requirement Card
@@ -343,7 +343,7 @@ export function DashboardStakingCard({
             </h3>
             <div className="flex items-center gap-2">
               <span className="text-2xs font-mono text-text-secondary uppercase">
-                $20 $H42
+                $25 $H42
               </span>
               {stakePointReady && (
                 <a
@@ -376,7 +376,7 @@ export function DashboardStakingCard({
                 MEMBER ACCESS
               </span>
               <p className="font-sans text-xs text-text-secondary leading-relaxed">
-                Hold at least $20 worth of $H42 in your connected wallet to unlock Member access.
+                Hold at least $25 worth of $H42 in your connected wallet to unlock Member access (first &amp; last of each 5-post Alpha cohort).
               </p>
             </div>
 
@@ -385,7 +385,7 @@ export function DashboardStakingCard({
                 PRO ACCESS
               </span>
               <p className="font-sans text-xs text-text-secondary leading-relaxed">
-                Stake at least $250 worth of $H42 through StakePoint to unlock Pro access. Qualifying stakes are verified independently of your liquid wallet balance.
+                Stake at least $100 worth of $H42 for 60 days through StakePoint to unlock Pro access. Qualifying stakes are verified independently of your liquid wallet balance.
               </p>
             </div>
           </div>
@@ -415,7 +415,7 @@ export function DashboardStakingCard({
 
           {/* Powered by StakePoint. */}
           <p className="font-sans text-2xs text-text-tertiary pt-2.5 border-t border-default">
-            Your $H42 is locked for 90 days and cannot be withdrawn until unlock. • Powered by StakePoint
+            Your $H42 is locked for 60 days and cannot be withdrawn until unlock. • Powered by StakePoint
           </p>
         </div>
       </div>
@@ -435,7 +435,7 @@ export function DashboardStakingCard({
 
   // 2. Pro Tier: Combined Active Status & Live Staking Card
   if (isPro && hasActiveStake) {
-    const daysLeft = statusData?.stake?.days_remaining ?? 90;
+    const daysLeft = statusData?.stake?.days_remaining ?? 60;
 
     const proCard = (
       <div className="rounded-card bg-surface border border-accent hover:border-mint-500 p-5 transition-colors flex flex-col justify-between h-full">
@@ -480,7 +480,7 @@ export function DashboardStakingCard({
 
             <p className="font-sans text-xs text-text-secondary leading-relaxed flex items-center gap-2 flex-wrap">
               <span>
-                {formatUsd(Number(statusData?.stake?.amount_usd || 250))} staked ({formatTokenDisplay(statusData?.stake?.amount_genesis || 0)} $H42)
+                {formatUsd(Number(statusData?.stake?.amount_usd || 100))} staked ({formatTokenDisplay(statusData?.stake?.amount_genesis || 0)} $H42)
               </span>
               <MarketDataBadge item={toGenesisProvenanceItem(statusData?.thresholds)} />
             </p>
@@ -525,7 +525,7 @@ export function DashboardStakingCard({
 
           {/* Powered by StakePoint. */}
           <p className="font-sans text-2xs text-text-tertiary pt-2.5 border-t border-default">
-            Your $H42 is locked for 90 days and cannot be withdrawn until unlock. • Powered by StakePoint
+            Your $H42 is locked for 60 days and cannot be withdrawn until unlock. • Powered by StakePoint
           </p>
         </div>
       </div>
@@ -548,8 +548,8 @@ export function DashboardStakingCard({
     ? `Stake $${gapToPro.toFixed(0)} more to unlock Pro`
     : 'Upgrade to Pro';
   const subtitle = isPartialStake
-    ? `You currently have ${formatUsd(currentStakedUsd)} staked. Buy and stake the remaining to reach $250.`
-    : 'Buy $250 worth of $H42 and Stake for 90 days to unlock real-time signals, push alerts, and full terminal access.';
+    ? `You currently have ${formatUsd(currentStakedUsd)} staked. Buy and stake the remaining to reach $100.`
+    : 'Buy $100 worth of $H42 and Stake for 60 days to unlock all Alpha Calls, MAX Alpha, Submit Alpha and full Telegram access.';
 
   const memberCard = (
     <div className="rounded-card bg-surface border border-accent hover:border-mint-500 p-5 transition-all duration-150 flex flex-col justify-between h-full">
@@ -560,7 +560,7 @@ export function DashboardStakingCard({
           </h3>
           <div className="flex items-center gap-2">
             <span className="text-2xs font-mono text-text-secondary uppercase">
-              90-DAY LOCK
+              60-DAY LOCK
             </span>
             {stakePointReady && (
               <a
@@ -632,7 +632,7 @@ export function DashboardStakingCard({
 
         {/* Powered by StakePoint. */}
         <p className="font-sans text-2xs text-text-tertiary pt-2.5 border-t border-default">
-          Your $H42 is locked for 90 days and cannot be withdrawn until unlock. • Powered by StakePoint
+          Your $H42 is locked for 60 days and cannot be withdrawn until unlock. • Powered by StakePoint
         </p>
       </div>
     </div>

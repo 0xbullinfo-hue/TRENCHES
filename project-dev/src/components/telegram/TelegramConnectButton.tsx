@@ -258,8 +258,6 @@ export function TelegramConnectButton({
   }
 
   // State 3: can_connect = true, connected = false (Secondary CTA in banner / Polling)
-  const tierLabel = status.target_tier === 'pro' ? 'Pro' : 'Member';
-
   return (
     <div className="space-y-1.5">
       <button
@@ -291,12 +289,23 @@ export function TelegramConnectButton({
 
       {!compact && !polling && !opening && (
         <p className="font-sans text-xs text-text-secondary">
-          Verify in Telegram to receive your {tierLabel} group invite.
+          {status.target_tier === 'pro'
+            ? 'Verify in Telegram to unlock the Pro community group, all Alpha & MAX Alpha alerts, and automated TP/SL notifications.'
+            : 'Verify in Telegram to unlock the Member group invite, 40% cohort Alpha alerts, and automated TP/SL notifications.'}
         </p>
       )}
 
       {retryHelper && (
-        <p className="font-sans text-xs text-mint-400 font-semibold">{retryHelper}</p>
+        <div className="flex flex-wrap items-center gap-2 text-xs font-sans">
+          <span className="text-mint-400 font-semibold">{retryHelper}</span>
+          <button
+            type="button"
+            onClick={() => void refetchStatus()}
+            className="text-mint-400 underline underline-offset-2 hover:text-mint-300 font-bold rounded tl-focus-ring"
+          >
+            Check status
+          </button>
+        </div>
       )}
 
       {errorMessage && (

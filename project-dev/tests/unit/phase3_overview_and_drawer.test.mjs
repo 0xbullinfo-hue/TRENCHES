@@ -494,9 +494,9 @@ test('Phase 3 [4/8]: Raids renders real reward + timing and unverified Overview 
     id: 'raid-timed-1',
     title: 'Weekend Blitz',
     rewardAmount: '12,000 $H42',
-    expiresAt: '2026-11-30T12:00:00.000Z',
+    expiresAt: '2027-01-30T12:00:00.000Z',
   });
-  assert.equal(formatRaidTiming(raidWithExpiry, now), '3d left · Ends 30 NOV');
+  assert.equal(formatRaidTiming(raidWithExpiry, now), '64d left · Ends 30 JAN');
 
   const unverifiedView = await mountUi(
     React.createElement(
@@ -522,7 +522,7 @@ test('Phase 3 [4/8]: Raids renders real reward + timing and unverified Overview 
     assert.equal(unverifiedView.container.textContent.includes('Upgrade on Stake'), false);
     const raidBlock = unverifiedView.container.querySelector('[data-testid="overview-block-raids-available"]');
     assert.ok(raidBlock.textContent.includes('12,000 $H42'));
-    assert.ok(raidBlock.textContent.includes('Ends 30 NOV'));
+    assert.ok(raidBlock.textContent.includes('Ends 30 JAN'));
     assert.equal(raidBlock.className.includes('raid-'), false, 'Raids Block must use neutral Ink D6 styling');
   } finally {
     await unverifiedView.unmount();

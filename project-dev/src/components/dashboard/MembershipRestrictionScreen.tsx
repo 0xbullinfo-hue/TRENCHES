@@ -55,7 +55,7 @@ function getRestrictionContent(
         'Save Alpha Calls and Max Alpha setups to your personal watchlist with custom per-token Telegram TP/SL alerts.',
       requiredTier: userTier === 'MEMBER' ? 'PRO' : 'MEMBER',
       restrictionMessage: 'Unlock Member or PRO access via $H42 balance or StakePoint to save calls into your personal Watchlist.',
-      recommendation: 'Hold ~$20 in $H42 for Member access or stake $250 on StakePoint for full PRO Watchlist coverage.',
+      recommendation: 'Hold ~$25 in $H42 for Member access or stake $100 for 60 days on StakePoint for full PRO access.',
       ctaLabel: 'UNLOCK WATCHLIST ACCESS',
       ctaHref: '/dashboard?tab=STAKE',
       badgeText: 'MEMBER+ ACCESS REQUIRED',
@@ -167,6 +167,35 @@ export const MembershipRestrictionScreen: React.FC<MembershipRestrictionScreenPr
         </div>
       </div>
 
+      {/* Locked Format Preview (structural anatomy only — never exposes gated call data) */}
+      <div
+        data-testid="locked-format-preview"
+        className="rounded-input bg-graphite-850 border border-default p-4 max-w-xl mx-auto text-left space-y-2"
+      >
+        <div className="flex items-center justify-between gap-2 text-[11px] font-mono font-bold uppercase tracking-wider text-text-secondary">
+          <span>WHAT {content.categoryName} UNLOCKS</span>
+          <span className="text-mint-400">FORMAT PREVIEW</span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]">
+          <div className="p-2 rounded-input bg-surface border border-default">
+            <div className="text-text-tertiary">ENTRY &amp; TARGETS</div>
+            <div className="text-text-primary font-semibold">MC + TP1–TP3</div>
+          </div>
+          <div className="p-2 rounded-input bg-surface border border-default">
+            <div className="text-text-tertiary">RISK CONTROL</div>
+            <div className="text-text-primary font-semibold">Rating + Stop-Loss</div>
+          </div>
+          <div className="p-2 rounded-input bg-surface border border-default">
+            <div className="text-text-tertiary">CONTRACT</div>
+            <div className="text-text-primary font-semibold">Chain + Copy CA</div>
+          </div>
+          <div className="p-2 rounded-input bg-surface border border-default">
+            <div className="text-text-tertiary">TELEMETRY</div>
+            <div className="text-text-primary font-semibold">Provider Freshness</div>
+          </div>
+        </div>
+      </div>
+
       {/* Tier Requirement Details */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto text-left font-sans text-xs">
         <div className="p-5 rounded-input bg-graphite-850">
@@ -175,7 +204,7 @@ export const MembershipRestrictionScreen: React.FC<MembershipRestrictionScreenPr
             <span>MEMBER ACCESS</span>
           </div>
           <p className="text-text-secondary text-[11px] mt-1 leading-relaxed">
-            Hold at least <strong className="text-text-primary">$20 worth of $H42</strong> in your connected wallet to unlock Member access.
+            Hold at least <strong className="text-text-primary">$25 worth of $H42</strong> in your connected wallet to unlock Member access (first &amp; last of each 5-post Alpha cohort).
           </p>
         </div>
 
@@ -185,7 +214,7 @@ export const MembershipRestrictionScreen: React.FC<MembershipRestrictionScreenPr
             <span>PRO ACCESS</span>
           </div>
           <p className="text-text-secondary text-[11px] mt-1 leading-relaxed">
-            Stake at least <strong className="text-text-primary">$250 worth of $H42</strong> through StakePoint to unlock Pro access. Qualifying stakes are verified independently of your liquid wallet balance.
+            Stake at least <strong className="text-text-primary">$100 worth of $H42 for 60 days</strong> through StakePoint to unlock Pro access. Qualifying stakes are verified independently of your liquid wallet balance.
           </p>
         </div>
       </div>
@@ -206,6 +235,12 @@ export const MembershipRestrictionScreen: React.FC<MembershipRestrictionScreenPr
             <ArrowRight className="w-4 h-4 stroke-[2.5]" />
           </Link>
         )}
+        <Link
+          href="/ledger"
+          className="w-full sm:w-auto h-10 px-5 rounded-input bg-transparent hover:bg-elevated border border-default hover:border-strong text-text-secondary hover:text-text-primary font-sans text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors tl-focus-ring"
+        >
+          <span>View Public Ledger</span>
+        </Link>
       </div>
     </div>
   );

@@ -226,6 +226,7 @@ test('Phase 2 [1/7]: Membership status strip renders all canonical strings inclu
       },
       hasExpiredProStake: false,
     }).membershipLabel,
+    'ADMIN ACCESS · FULL PLATFORM ACCESS',
     'ADMIN ACCESS · FULL PLATFORM ACCESS'
   );
 
@@ -242,6 +243,7 @@ test('Phase 2 [1/7]: Membership status strip renders all canonical strings inclu
       },
       hasExpiredProStake: false,
     }).membershipLabel,
+    'ADMIN + PRO ACTIVE · FULL PLATFORM ACCESS',
     'ADMIN + PRO ACTIVE · FULL PLATFORM ACCESS'
   );
 });
@@ -705,7 +707,7 @@ test('Phase 2 [8/8]: Unverified admin wallet does not reveal Admin sidebar tab u
       React.createElement(
         GenesisContext.Provider,
         { value: unverifiedAdminGenesis },
-        React.createElement(DashboardSidebar, { active: 'OVERVIEW', onSelect: () => {} })
+        React.createElement(DashboardSidebar, { active: 'OVERVIEW', onSelect: () => { } })
       )
     )
   );
@@ -743,7 +745,7 @@ test('Phase 2 [8/8]: Unverified admin wallet does not reveal Admin sidebar tab u
         React.createElement(
           GenesisContext.Provider,
           { value: verifiedAdminGenesis },
-          React.createElement(DashboardSidebar, { active: 'OVERVIEW', onSelect: () => {} })
+          React.createElement(DashboardSidebar, { active: 'OVERVIEW', onSelect: () => { } })
         )
       )
     );
@@ -754,11 +756,11 @@ test('Phase 2 [8/8]: Unverified admin wallet does not reveal Admin sidebar tab u
     );
     assert.ok(
       Boolean(view.container.querySelector('[data-testid="tab-alpha-feed"]')),
-      'Verified admin session must expose Alpha Feed sidebar item'
+      'Free Admin must receive full Alpha Feed access in sidebar'
     );
     assert.ok(
       Boolean(view.container.querySelector('[data-testid="tab-submit-alpha"]')),
-      'Verified admin session must expose Submit Alpha sidebar item'
+      'Free Admin must receive full Submit Alpha access in sidebar'
     );
   } finally {
     await view.unmount();

@@ -200,7 +200,7 @@ test.describe('Phase 12 — Overview Dashboard Restoration E2E', () => {
     }
   });
 
-  test('mobile (375x812): Free Admin Overview isolates D1 entitlements, hides PRO actions & passes axe-core', async ({
+  test('mobile (375x812): Free Admin Overview isolates D1 entitlements, preserves Admin access without fake PRO & passes axe-core', async ({
     browser,
   }) => {
     const adminKp = Keypair.generate();
@@ -226,6 +226,30 @@ test.describe('Phase 12 — Overview Dashboard Restoration E2E', () => {
         });
       });
 
+      await page.route('**/api/alphas*', async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true, tier: 'FREE', items: [], adminItems: [] }),
+        });
+      });
+
+      await page.route('**/api/campaigns*', async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true, campaigns: [] }),
+        });
+      });
+
+      await page.route('**/api/verification/status*', async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true, telegram: { connected: false } }),
+        });
+      });
+
       await injectPhantomWallet(page, adminKp, ADMIN_WALLET);
       await page.goto(`${BASE_URL}/dashboard?tab=OVERVIEW`, { waitUntil: 'networkidle' });
       await connectInjectedPhantom(page);
@@ -238,7 +262,9 @@ test.describe('Phase 12 — Overview Dashboard Restoration E2E', () => {
       await expect(page.getByTestId('overview-admin-pill')).toBeVisible({ timeout: 15000 });
       await expect(page.getByTestId('overview-quick-actions')).toHaveCount(0);
       await expect(page.getByTestId('overview-verification-pill')).toHaveText('VERIFIED');
-      await expect(page.getByTestId('overview-latest-alpha-unentitled')).toBeVisible();
+      await expect(page.getByTestId('overview-membership-status')).toContainText(
+        'ADMIN ACCESS · FULL PLATFORM ACCESS'
+      );
 
       await assertOverviewQa(page, 'Phase 12 Overview Mobile');
       await page.screenshot({

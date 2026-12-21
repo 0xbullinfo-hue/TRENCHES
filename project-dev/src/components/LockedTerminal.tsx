@@ -78,7 +78,7 @@ export const LockedTerminal: React.FC = () => {
             </h3>
             <p className="font-sans text-sm text-text-secondary max-w-lg mx-auto leading-relaxed">
               Connect Phantom, Solflare, Trust Wallet, or Backpack to verify your wallet holding.
-              Holding at least <strong className="text-mint-400 font-bold">~$20 $H42</strong> unlocks full
+              Holding at least <strong className="text-mint-400 font-bold">~$25 $H42</strong> unlocks Member access (first &amp; last of each 5-post Alpha cohort).
               access to live trade calls, contract addresses, and incubator allocations.
             </p>
           </div>
@@ -186,7 +186,7 @@ export const LockedTerminal: React.FC = () => {
           <ShieldAlert className="w-4 h-4" />
           <span>MEMBERSHIP REQUIREMENT NOT MET</span>
         </div>
-        <span>~$20 $H42 OR STAKING REQUIRED</span>
+        <span>~$25 $H42 OR STAKING REQUIRED</span>
       </div>
 
       <div className="p-6 space-y-6">
@@ -197,7 +197,7 @@ export const LockedTerminal: React.FC = () => {
 
           <div className="space-y-1">
             <h3 className="font-sans text-lg sm:text-xl font-extrabold uppercase tracking-tight text-text-primary">
-              HOLD ~$20 WORTH OF $H42 TO ENTER THE LAB
+              HOLD ~$25 WORTH OF $H42 TO ENTER THE LAB
             </h3>
             <p className="font-sans text-sm text-text-secondary leading-relaxed">
               Your wallet currently holds{' '}
@@ -226,12 +226,12 @@ export const LockedTerminal: React.FC = () => {
 
           <div className="px-4 py-3 flex items-center justify-between">
             <span className="text-text-secondary">Member Access</span>
-            <span className="font-mono text-mint-400 font-bold tnum">Hold ≥ $20 $H42 in Wallet</span>
+            <span className="font-mono text-mint-400 font-bold tnum">Hold ≥ $25 $H42 in Wallet</span>
           </div>
 
           <div className="px-4 py-3 flex items-center justify-between">
             <span className="text-text-secondary">Pro Access</span>
-            <span className="font-mono text-mint-400 font-bold tnum">Stake ≥ $250 on StakePoint (90d)</span>
+            <span className="font-mono text-mint-400 font-bold tnum">Stake ≥ $100 on StakePoint (60d)</span>
           </div>
 
           <div className="px-4 py-3 flex items-center justify-between gap-2">

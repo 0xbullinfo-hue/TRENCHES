@@ -68,7 +68,7 @@ const WORKSPACE_TITLES: Record<Workspace, { title: string; subtitle: string }> =
   ALPHA_FEED: { title: 'Alpha Feed', subtitle: 'Curated multi-chain Alpha Calls and Max Alpha research setups' },
   SUBMIT_ALPHA: { title: 'Submit Alpha', subtitle: 'PRO research submissions and editorial status tracker' },
   RAIDS: { title: 'Raids', subtitle: 'Community X reward campaigns and proof submissions' },
-  STAKE: { title: 'Stake $H42', subtitle: 'StakePoint 90-day staking, transaction verification and PRO access' },
+  STAKE: { title: 'Stake $H42', subtitle: 'StakePoint 60-day staking, transaction verification and PRO access' },
   REVIEW_QUEUE: { title: 'Review Queue', subtitle: 'Submission triage, content publishing, drafts and campaign management' },
 };
 
@@ -687,7 +687,7 @@ export const IncubatorHub: React.FC = () => {
         },
       },
       eligible_for_pro: false,
-      gap_to_pro_usd: 250,
+      gap_to_pro_usd: 100,
       stakepoint: {
         configured: false,
         program_configured: false,
@@ -1252,7 +1252,7 @@ export const IncubatorHub: React.FC = () => {
                     <div className="p-3.5 rounded-input bg-graphite-850 space-y-1">
                       <div className="text-[10px] font-bold uppercase text-text-secondary">PRO REQUIREMENT</div>
                       <div className="font-bold text-mint-400 uppercase">
-                        250 USD EQUIVALENT STAKED · 90-DAY LOCK
+                        100 USD EQUIVALENT STAKED · 60-DAY LOCK
                       </div>
                     </div>
                   </div>

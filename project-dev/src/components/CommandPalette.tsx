@@ -48,7 +48,7 @@ const STATIC_NAV_ITEMS: CommandPaletteItem[] = [
   {
     id: 'nav-stake',
     label: 'Stake $H42 (Pro Access)',
-    subtitle: 'Verify 90-day StakePoint position for instant alerts',
+    subtitle: 'Verify 60-day StakePoint position ($100+ $H42) for Pro access',
     category: 'Navigation',
     href: '/dashboard?tab=STAKE',
   },

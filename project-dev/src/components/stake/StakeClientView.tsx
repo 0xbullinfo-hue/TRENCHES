@@ -117,7 +117,7 @@ export function StakeClientView({
 
   const isActivePro = stakeData.current_tier === 'pro' && stakeData.stake.status === 'active';
   const showForm = !isActivePro || showAdditionalForm;
-  const initialPrefill = stakeData.gap_to_pro_usd > 0 ? stakeData.gap_to_pro_usd : 250;
+  const initialPrefill = stakeData.gap_to_pro_usd > 0 ? stakeData.gap_to_pro_usd : 100;
   const stakePointConfigured =
     poolInfo?.configured ??
     stakeData.stakepoint?.configured ??
@@ -163,7 +163,7 @@ export function StakeClientView({
               : 'font-sans text-sm text-text-secondary leading-relaxed max-w-md mx-auto'
           }
         >
-          Real-time signals, push alerts, and full terminal access. Stake for 90 days to qualify.
+          All Alpha Calls, MAX Alpha, Submit Alpha and full Telegram access. Stake $100 for 60 days to qualify.
         </p>
       </div>
 
@@ -243,7 +243,7 @@ export function StakeClientView({
               </a>
             )}
             <p className="font-mono text-[11px] text-text-tertiary">
-              Unstake · subject to 90-day cooldown • Powered by StakePoint
+              Unstake · subject to 60-day cooldown • Powered by StakePoint
             </p>
           </div>
         </div>

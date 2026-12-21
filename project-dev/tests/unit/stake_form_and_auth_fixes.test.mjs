@@ -122,8 +122,14 @@ test('StakeForm omits silent 0.0000164 fallback when price unavailable and scale
     });
 
     assert.equal(confirmBodies.length, 1);
-    // $250 / $0.01 = 25,000 tokens * 10^6 = 25,000,000,000 raw units
-    assert.equal(confirmBodies[0].amount_raw, '25000000000');
+    // SP-01: StakeForm sends ONLY tx_signature (never client amount_raw, lock_days, or pool_id)
+    assert.deepEqual(Object.keys(confirmBodies[0]), ['tx_signature']);
+    assert.equal(
+      confirmBodies[0].tx_signature,
+      '5Ver7CJ4d1k6JvJm9JuG8F7z6kXn1sYQp2w3e4r5t6y7u8i9o0p'
+    );
+    assert.equal(confirmBodies[0].amount_raw, undefined);
+    assert.equal(confirmBodies[0].lock_days, undefined);
   } finally {
     await priced.cleanup();
     globalThis.fetch = origFetch;
@@ -376,7 +382,8 @@ test('StakeForm $250 smoke check displays 15.2M $H42 and sends 6-decimal amount_
     });
 
     assert.equal(confirmBodies.length, 1);
-    assert.equal(confirmBodies[0].amount_raw, '15243902439024');
+    assert.deepEqual(Object.keys(confirmBodies[0]), ['tx_signature']);
+    assert.equal(confirmBodies[0].amount_raw, undefined);
   } finally {
     await view.cleanup();
     globalThis.fetch = origFetch;

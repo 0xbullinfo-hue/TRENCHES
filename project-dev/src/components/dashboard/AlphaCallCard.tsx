@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/Button';
 import { TokenArtwork } from './TokenArtwork';
 import { getPrimaryMarketUrl } from './AlphaInspectorModal';
 import { MarketDataBadge, formatChangePct } from './MarketDataBadge';
+import { SinceCallChip } from './SinceCallChip';
 import {
   Check,
+  Clock,
   Copy,
   ExternalLink,
   Lock,
@@ -16,9 +18,47 @@ import {
   Star,
   Target,
   Trash2,
-  TrendingDown,
-  TrendingUp,
 } from 'lucide-react';
+
+export function resolveCallDisplayStatus(coin: AlphaItem): {
+  label: 'RESEARCH' | 'COMPLETED ✓' | 'PROFIT ✓' | 'INVALIDATED ✕' | 'LOSS ✕' | 'CLOSED' | 'DELAYED' | 'ACTIVE';
+  tone: 'mint' | 'error' | 'warning' | 'neutral';
+} {
+  if (coin.callType === 'WATCHLIST') {
+    return { label: 'RESEARCH', tone: 'mint' };
+  }
+  if (coin.lifecycleState === 'INVALIDATED') {
+    return { label: 'INVALIDATED ✕', tone: 'error' };
+  }
+  if (coin.outcome === 'LOSS' || coin.lifecycleState === 'CLOSED_LOSS') {
+    return { label: 'LOSS ✕', tone: 'error' };
+  }
+  if (coin.lifecycleState === 'CLOSED_PROFIT') {
+    return { label: 'COMPLETED ✓', tone: 'mint' };
+  }
+  if (coin.outcome === 'PROFIT') {
+    return { label: 'PROFIT ✓', tone: 'mint' };
+  }
+  if (coin.status === 'CLOSED') {
+    return { label: 'CLOSED', tone: 'neutral' };
+  }
+  if (coin.statusLabel?.toUpperCase().includes('DELAY')) {
+    return { label: 'DELAYED', tone: 'warning' };
+  }
+  return { label: 'ACTIVE', tone: 'mint' };
+}
+
+function formatIsoShortTime(iso?: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 interface AlphaCallCardProps {
   coin: AlphaItem;
@@ -55,13 +95,31 @@ export const AlphaCallCard: React.FC<AlphaCallCardProps> = ({
   };
 
   const isWatchlist = coin.callType === 'WATCHLIST';
-  const isCompleted = !isWatchlist && coin.outcome === 'PROFIT';
-  const isLoss = !isWatchlist && coin.outcome === 'LOSS';
-  const isPending = !isWatchlist && !isCompleted && !isLoss;
+  const callStatus = resolveCallDisplayStatus(coin);
+  const publishedDisplay = formatIsoShortTime(coin.publishedAt) || coin.age || null;
+  const marketUpdatedDisplay = formatIsoShortTime(coin.lastPriceUpdated);
 
   // Distinguish Entry MC and Current MC visually
   const entryMcDisplay = coin.entryMarketCap || '—';
   const currentMcDisplay = coin.marketCap || '—';
+
+  const statusBadgeClass =
+    callStatus.tone === 'error'
+      ? 'border border-status-error/40 bg-status-error/10 text-status-error'
+      : callStatus.tone === 'warning'
+        ? 'border border-status-warning/40 bg-status-warning/10 text-status-warning'
+        : callStatus.tone === 'neutral'
+          ? 'border border-graphite-600 bg-graphite-750 text-text-secondary'
+          : 'border border-mint-700 bg-mint-900/40 text-mint-300';
+
+  const statusDotClass =
+    callStatus.tone === 'error'
+      ? 'bg-status-error'
+      : callStatus.tone === 'warning'
+        ? 'bg-status-warning'
+        : callStatus.tone === 'neutral'
+          ? 'bg-text-tertiary'
+          : 'bg-status-success';
 
   return (
     <article
@@ -79,31 +137,17 @@ export const AlphaCallCard: React.FC<AlphaCallCardProps> = ({
                   ? 'WATCHLIST · RESEARCH'
                   : coin.callType === 'MAX_ALPHA' || coin.isMaxAlpha
                     ? 'ALPHA CALL · PRO MAX'
-                    : 'ALPHA CALL'}
+                    : 'ALPHA CALL · MEMBER'}
               </span>
             </span>
 
-            {isWatchlist ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge font-mono text-[10px] font-semibold uppercase tracking-[0.05em] bg-mint-900/40 border border-mint-700 text-mint-300">
-                <span className="w-1.5 h-1.5 rounded-full bg-status-success" />
-                <span>RESEARCH</span>
-              </span>
-            ) : (
-              <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-badge font-mono text-[10px] font-semibold uppercase tracking-[0.05em] ${isCompleted
-                  ? 'border border-mint-700 bg-mint-900/40 text-mint-300'
-                  : isLoss
-                    ? 'border border-status-error/40 bg-status-error/10 text-status-error'
-                    : 'border border-mint-700 bg-mint-900/40 text-mint-300'
-                  }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${isCompleted ? 'bg-status-success' : isLoss ? 'bg-status-error' : 'bg-status-success'
-                    }`}
-                />
-                <span>{isCompleted ? 'PROFIT ✓' : isLoss ? 'LOSS ✕' : 'ACTIVE'}</span>
-              </span>
-            )}
+            <span
+              data-testid="alpha-call-status-badge"
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-badge font-mono text-[10px] font-semibold uppercase tracking-[0.05em] ${statusBadgeClass}`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${statusDotClass}`} aria-hidden="true" />
+              <span>{callStatus.label}</span>
+            </span>
 
             <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
               {coin.chain === 'ROBIN' ? 'ROBIN' : coin.chain}
@@ -193,13 +237,21 @@ export const AlphaCallCard: React.FC<AlphaCallCardProps> = ({
                 {coin.name}
               </button>
             </h3>
-            <div className="flex items-center justify-between gap-2 mt-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-0.5">
               <p className="font-mono text-xs text-mint-400 font-bold">
                 {coin.ticker} • {chainMeta.label}
               </p>
-              {coin.age && (
-                <span className="font-mono text-xs text-text-tertiary">{coin.age}</span>
-              )}
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-text-tertiary">
+                {publishedDisplay && (
+                  <span data-testid="alpha-call-published-time" className="inline-flex items-center gap-1">
+                    <Clock className="w-3 h-3" aria-hidden="true" />
+                    <span>Posted {publishedDisplay}</span>
+                  </span>
+                )}
+                {marketUpdatedDisplay && (
+                  <span data-testid="alpha-call-market-updated">· Data {marketUpdatedDisplay}</span>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -281,7 +333,7 @@ export const AlphaCallCard: React.FC<AlphaCallCardProps> = ({
                 </div>
               </div>
 
-              {/* Current Market Cap + 24h Change */}
+              {/* Current Market Cap + 24h Change + Multiple Since Call */}
               <div className="min-h-[68px] p-2.5 rounded-input bg-graphite-850 flex flex-col justify-between gap-1">
                 <div className="text-[11px] text-mint-400 uppercase font-bold tracking-wider flex items-center justify-between gap-1 whitespace-nowrap">
                   <span>CURRENT MC</span>
@@ -294,8 +346,11 @@ export const AlphaCallCard: React.FC<AlphaCallCardProps> = ({
                     </span>
                   )}
                 </div>
-                <div className="text-base font-black text-mint-400 truncate tnum">
-                  {currentMcDisplay}
+                <div className="flex items-center justify-between gap-1.5 min-w-0">
+                  <div className="text-base font-black text-mint-400 truncate tnum">
+                    {currentMcDisplay}
+                  </div>
+                  <SinceCallChip current={coin.marketCapUsd} entry={coin.entryMarketCapUsd} />
                 </div>
               </div>
             </div>
@@ -323,10 +378,10 @@ export const AlphaCallCard: React.FC<AlphaCallCardProps> = ({
                 </div>
               </div>
 
-              {/* Stop Loss (SL) */}
+              {/* Stop Loss / Invalidation (SL) */}
               <div className="min-h-[68px] p-2.5 rounded-input bg-graphite-850 flex flex-col justify-between gap-1">
                 <div className="text-[11px] text-text-secondary uppercase font-bold tracking-wider whitespace-nowrap">
-                  STOP LOSS (SL)
+                  INVALIDATION (SL)
                 </div>
                 <div className="text-xs font-extrabold text-status-warning truncate">
                   {coin.stopLoss || '-25% SL'}

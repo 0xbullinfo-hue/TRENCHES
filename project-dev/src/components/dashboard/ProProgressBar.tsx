@@ -54,7 +54,7 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({
 
   const [loading, setLoading] = useState<boolean>(true);
   const [gapToPro, setGapToPro] = useState<number | null>(null);
-  const [targetUsd, setTargetUsd] = useState<number>(250);
+  const [targetUsd, setTargetUsd] = useState<number>(100);
   const [unlocked, setUnlocked] = useState<boolean>(authoritativePro);
   const [oracleUnavailable, setOracleUnavailable] = useState<boolean>(false);
   const [provenance, setProvenance] = useState<GenesisThresholdProvenanceInput | null>(null);
@@ -91,7 +91,7 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({
 
         const data: StakeStatusResponse = await res.json();
         if (mounted) {
-          const proTarget = data.thresholds?.pro?.usd_target ?? 250;
+          const proTarget = data.thresholds?.pro?.usd_target ?? 100;
           setTargetUsd(proTarget);
           const isStaleOracle = Boolean(
             data.thresholds?.stale ||
@@ -224,7 +224,7 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({
       {!showUnlocked && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
           <p className="font-sans text-xs text-text-secondary">
-            Stake $250 of $H42 for 90 days on StakePoint to unlock instant Pro calls and full terminal access.
+            Stake $100 of $H42 for 60 days on StakePoint to unlock all Alpha Calls, MAX Alpha, Submit Alpha and full Telegram access.
           </p>
           <Link
             href="/dashboard/stake"

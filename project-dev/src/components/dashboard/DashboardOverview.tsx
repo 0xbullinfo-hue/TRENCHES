@@ -282,6 +282,26 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     ? drawer.actionableNotifications.filter((n) => !n.acknowledged).length
     : pendingSubmissionCount;
 
+  const overviewPrimaryCta:
+    | { label: string; kind: 'verify' | 'buy' | 'stake' | 'alpha' | 'max_alpha' | 'admin' }
+    | null = !effectiveAuthSession.walletConnected
+    ? null
+    : !effectiveAuthSession.cryptoVerified
+    ? onVerifyWallet
+      ? { label: 'Verify Wallet', kind: 'verify' }
+      : null
+    : isVerifiedAdmin && effectiveAuthSession.tier !== 'pro' && onSelectTab
+    ? { label: 'Open Admin Workspace', kind: 'admin' }
+    : isVerifiedPro && onSelectTab
+    ? { label: 'Open MAX Alpha', kind: 'max_alpha' }
+    : effectiveAuthSession.tier === 'member' && onSelectTab
+    ? { label: 'Explore Alpha Calls', kind: 'alpha' }
+    : !BUY_LOCK
+    ? { label: 'Get $H42', kind: 'buy' }
+    : onSelectTab
+    ? { label: 'Stake for PRO', kind: 'stake' }
+    : null;
+
   return (
     <div className="space-y-4">
       {/* Block 0: Overview-only wallet verification banner (Part 4.7 / 5.1) */}
@@ -308,13 +328,39 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               >
                 <KeyRound className="w-4 h-4" aria-hidden="true" />
               </div>
-              <div className="min-w-0 space-y-0.5">
+              <div className="min-w-0 space-y-1.5">
                 <div className="font-sans text-xs font-semibold uppercase tracking-wide text-text-primary">
-                  {verificationError ? 'Verification Incomplete' : 'Wallet Signature Required'}
+                  {verificationError
+                    ? 'Verification Incomplete'
+                    : isVerifying
+                      ? 'Verification In Progress'
+                      : 'Wallet Signature Required'}
                 </div>
                 <p className="font-sans text-xs text-text-secondary leading-snug">
-                  Sign a one-time verification message in {shortAddress} to load gated Alpha calls and confirm stakes.
+                  Sign a free, read-only verification message in {shortAddress} to check your $H42 balance and load gated research. Signing does not submit a transaction or transfer funds.
                 </p>
+                <div
+                  data-testid="overview-verification-steps"
+                  className="flex flex-wrap items-center gap-1.5 pt-0.5 font-mono text-[10px] text-text-secondary"
+                >
+                  <span className="px-1.5 py-0.5 rounded bg-mint-900/40 border border-mint-700 text-mint-300">
+                    1. Wallet Connected
+                  </span>
+                  <span aria-hidden="true">→</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded border ${
+                      isVerifying
+                        ? 'bg-status-info/10 border-status-info/40 text-status-info'
+                        : 'bg-graphite-850 border-default text-text-primary'
+                    }`}
+                  >
+                    2. {isVerifying ? 'Signing & Checking $H42...' : 'Sign Free Message'}
+                  </span>
+                  <span aria-hidden="true">→</span>
+                  <span className="px-1.5 py-0.5 rounded bg-graphite-850 border border-default">
+                    3. Verify $H42 &amp; Unlock Access
+                  </span>
+                </div>
                 {verificationError && (
                   <p
                     data-testid="overview-verification-error"
@@ -449,9 +495,54 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                 </Button>
               )}
 
+              {overviewPrimaryCta && !showVerifyBanner && (
+                overviewPrimaryCta.kind === 'buy' ? (
+                  <a
+                    href={BUY_LINKS.pump}
+                    target="_blank"
+                    rel="noreferrer"
+                    data-testid="overview-primary-action"
+                    className={getButtonClass({
+                      theme: 'ink',
+                      variant: 'primary',
+                      size: 'sm',
+                      className: 'uppercase tracking-wide',
+                    })}
+                  >
+                    <span>{overviewPrimaryCta.label}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </a>
+                ) : (
+                  <Button
+                    type="button"
+                    theme="ink"
+                    variant={showVerifyBanner ? 'secondary' : 'primary'}
+                    size="sm"
+                    data-testid="overview-primary-action"
+                    onClick={() => {
+                      if (overviewPrimaryCta.kind === 'verify') onVerifyWallet?.();
+                      else if (overviewPrimaryCta.kind === 'admin') onSelectTab?.('REVIEW_QUEUE');
+                      else if (overviewPrimaryCta.kind === 'max_alpha')
+                        onSelectTab?.('ALPHA_FEED', 'MAX_ALPHA');
+                      else if (overviewPrimaryCta.kind === 'alpha') {
+                        drawer?.markAlphaExplored(resolvedWallet);
+                        onSelectTab?.('ALPHA_FEED', 'ALPHA');
+                      } else if (overviewPrimaryCta.kind === 'stake') {
+                        onSelectTab?.('STAKE');
+                      }
+                    }}
+                    className="uppercase tracking-wide"
+                  >
+                    <span>{overviewPrimaryCta.label}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Button>
+                )
+              )}
+
               {effectiveAuthSession.walletConnected &&
                 effectiveAuthSession.cryptoVerified &&
-                effectiveAuthSession.tier !== 'pro' &&
+                effectiveAuthSession.tier === 'member' &&
+                overviewPrimaryCta?.kind !== 'stake' &&
                 onSelectTab && (
                   <Button
                     type="button"
@@ -462,7 +553,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                     onClick={() => onSelectTab('STAKE')}
                     className="font-mono uppercase tracking-wide"
                   >
-                    <span>View Stake</span>
+                    <span>Stake for PRO</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </Button>
                 )}
@@ -475,20 +566,22 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                   <span>Buy $H42</span>
                 </LaunchLockedButton>
               ) : (
-                <a
-                  href={BUY_LINKS.pump}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={getButtonClass({
-                    theme: 'ink',
-                    variant: 'secondary',
-                    size: 'sm',
-                    className: 'uppercase tracking-wide',
-                  })}
-                >
-                  <span>Buy $H42</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                </a>
+                overviewPrimaryCta?.kind !== 'buy' && (
+                  <a
+                    href={BUY_LINKS.pump}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={getButtonClass({
+                      theme: 'ink',
+                      variant: 'secondary',
+                      size: 'sm',
+                      className: 'uppercase tracking-wide',
+                    })}
+                  >
+                    <span>Buy $H42</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </a>
+                )
               )}
             </div>
           </div>

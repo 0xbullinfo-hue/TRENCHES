@@ -10,6 +10,7 @@ import {
   type IllustrativePipelineExample,
 } from '@/lib/ledger/illustrative-preview';
 import { getLedgerRecordStatus, PEAK_DISCLOSURE } from '@/lib/ledger/record-status';
+import { normalizeLedgerRecordChain, trackPublicEvent } from '@/lib/analytics/public-events';
 import { CaCopyLine } from './CaCopyLine';
 import { LedgerContext } from './LedgerContext';
 import { LedgerStatusBadge } from './LedgerStatusBadge';
@@ -50,6 +51,7 @@ export const PipelinePreviewRows: React.FC<PipelinePreviewRowsProps> = ({
                   width={24}
                   height={24}
                   unoptimized
+                  loading="eager"
                   className="w-6 h-6 rounded-input border border-default object-cover bg-graphite-850 shrink-0"
                 />
                 <span className="font-sans text-sm font-bold text-text-primary tracking-tight">
@@ -65,7 +67,7 @@ export const PipelinePreviewRows: React.FC<PipelinePreviewRowsProps> = ({
                 </span>
               </div>
 
-              <CaCopyLine address={token.contractAddress} label={token.name} />
+              <CaCopyLine address={token.contractAddress} label={token.name} chain={token.chain} />
 
               <p className="font-mono text-[11px] font-semibold text-mint-400">
                 {token.tpMilestones}
@@ -123,6 +125,11 @@ export const PipelinePreviewRows: React.FC<PipelinePreviewRowsProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`View ${token.ticker} on DexScreener`}
+              onClick={() =>
+                trackPublicEvent('ledger_external_click', {
+                  chain: normalizeLedgerRecordChain(token.chain),
+                })
+              }
               className="inline-flex items-center gap-1 min-h-[40px] md:min-h-0 px-2.5 py-1 rounded-input bg-surface hover:bg-elevated border border-default hover:border-strong text-xs font-sans font-bold text-text-primary hover:text-mint-400 transition-colors cursor-pointer group tl-focus-ring"
             >
               <span>View</span>

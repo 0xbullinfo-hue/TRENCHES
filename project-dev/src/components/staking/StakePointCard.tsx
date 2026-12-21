@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { GENESIS_MINT } from '@/lib/config';
+import { resolveStakePointConfig } from '@/lib/stakepoint/config';
 import { fetchGenesisPools } from '@/lib/stakepoint/fetchPools';
 import { StakePointPool } from '@/lib/stakepoint/types';
 import { StakePointCardError } from './StakePointCardError';
@@ -28,10 +29,14 @@ export function formatLockPeriodDisplay(lock: string | number | null): string | 
 
 interface StakePointCardViewProps {
   pools: StakePointPool[];
+  poolConfigured?: boolean;
 }
 
-export function StakePointCardView({ pools }: StakePointCardViewProps) {
-  // 1. Zero pools: Informative muted state per §4
+export function StakePointCardView({ pools, poolConfigured }: StakePointCardViewProps) {
+  const effectiveConfigured =
+    poolConfigured ?? resolveStakePointConfig().status === 'ACTIVE';
+
+  // 1. Zero pools: Informative muted state per §4 & Section 11 honesty rules
   if (!pools || pools.length === 0) {
     return (
       <div
@@ -39,19 +44,13 @@ export function StakePointCardView({ pools }: StakePointCardViewProps) {
         className="rounded-card bg-surface border border-default p-5 flex flex-col justify-between h-full"
       >
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="font-sans text-base font-extrabold text-text-primary uppercase tracking-tight">
               Staking — $H42
             </h3>
-            <a
-              href="https://stakepoint.app/pools"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-text-secondary hover:text-text-primary transition-colors rounded tl-focus-ring"
-              title="Open StakePoint"
-            >
-              <ArrowUpRight className="w-4 h-4" />
-            </a>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
+              {effectiveConfigured ? 'Pool Pending' : 'Pre-Launch'}
+            </span>
           </div>
 
           <div className="rounded-input bg-graphite-850 p-4 space-y-2">
@@ -59,7 +58,7 @@ export function StakePointCardView({ pools }: StakePointCardViewProps) {
               No staking pool is currently active for $H42.
             </p>
             <p className="font-sans text-xs text-text-secondary leading-relaxed">
-              Check back soon or follow us for updates.
+              PRO requires at least <strong className="text-text-primary">$100 USD equivalent of $H42</strong> staked in a verified StakePoint pool with a <strong className="text-text-primary">60-day minimum lock</strong>. Withdrawing, closing, or reducing the stake below threshold revokes PRO.
             </p>
           </div>
         </div>

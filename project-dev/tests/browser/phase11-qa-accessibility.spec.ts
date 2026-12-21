@@ -268,9 +268,9 @@ async function setupDashboardMocks(
         },
         thresholds: {
           pro: {
-            usd_target: 250,
+            usd_target: 100,
             genesis_usd_price: 0.01,
-            token_amount: '25000',
+            token_amount: '10000',
           },
         },
       }),
@@ -292,7 +292,8 @@ test.describe('Phase 11 — Full Product QA & WCAG Accessibility Matrix', () => 
       try {
         await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
         await expect(page.locator('h1').first()).toBeVisible({ timeout: 15000 });
-        await assertQaSurface(page, `Landing (${vp.name})`, 1);
+        // Landing legitimately hosts Hero primary CTA + embedded Stage 4/5B Public CA Scanner primary submit CTA
+        await assertQaSurface(page, `Landing (${vp.name})`, 2);
         await page.screenshot({
           path: path.join(SCREENSHOT_DIR, `phase11-landing-${vp.name}.png`),
           fullPage: false,

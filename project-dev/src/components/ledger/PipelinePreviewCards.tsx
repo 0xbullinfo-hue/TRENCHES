@@ -7,6 +7,7 @@ import {
   ILLUSTRATIVE_PIPELINE_EXAMPLES,
   type IllustrativePipelineExample,
 } from '@/lib/ledger/illustrative-preview';
+import { normalizeLedgerRecordChain, trackPublicEvent } from '@/lib/analytics/public-events';
 
 export interface PipelinePreviewCardsProps {
   testIdPrefix?: string;
@@ -25,13 +26,16 @@ export const PipelinePreviewCards: React.FC<PipelinePreviewCardsProps> = ({
   const [copiedCa, setCopiedCa] = useState<string | null>(null);
   const [copyFailedCa, setCopyFailedCa] = useState<string | null>(null);
 
-  const handleCopyCa = async (ca: string, e: React.MouseEvent) => {
+  const handleCopyCa = async (ca: string, chain: string, e: React.MouseEvent) => {
     e.stopPropagation();
     try {
       await navigator.clipboard.writeText(ca);
       setCopiedCa(ca);
       setCopyFailedCa(null);
       setTimeout(() => setCopiedCa(null), 2000);
+      trackPublicEvent('ledger_ca_copy', {
+        chain: normalizeLedgerRecordChain(chain),
+      });
     } catch {
       setCopyFailedCa(ca);
       setTimeout(() => setCopyFailedCa(null), 2500);
@@ -105,7 +109,7 @@ export const PipelinePreviewCards: React.FC<PipelinePreviewCardsProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={(e) => handleCopyCa(token.contractAddress, e)}
+                    onClick={(e) => handleCopyCa(token.contractAddress, token.chain, e)}
                     className="min-h-[32px] px-1.5 -mx-1.5 text-mint-400 hover:text-mint-300 font-sans text-[11px] font-bold uppercase inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors rounded tl-focus-ring"
                     title="Copy Contract Address"
                     aria-label={`Copy ${token.name} contract address`}
@@ -170,6 +174,11 @@ export const PipelinePreviewCards: React.FC<PipelinePreviewCardsProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`View ${token.name} (${token.ticker}) on DexScreener`}
+                onClick={() =>
+                  trackPublicEvent('ledger_external_click', {
+                    chain: normalizeLedgerRecordChain(token.chain),
+                  })
+                }
                 className="w-full h-10 px-4 rounded-input bg-transparent hover:bg-mint-900/40 border border-accent hover:border-mint-500 text-mint-400 font-sans text-xs font-medium uppercase inline-flex items-center justify-center gap-1.5 transition-colors tl-focus-ring"
               >
                 <span>VIEW ON DEXSCREENER</span>

@@ -109,8 +109,8 @@ function normalizeStatusData(
         ? 'pro'
         : 'member';
   }
-  // Never show Pro community to Member/Free users
-  if (entitlementTier === 'member' || entitlementTier === 'free') {
+  // Never show Pro community to non-Admin Member/Free users
+  if (!isAdmin && (entitlementTier === 'member' || entitlementTier === 'free')) {
     if (communityTier === 'pro') {
       communityTier = entitlementTier === 'member' ? 'member' : null;
     }
@@ -628,8 +628,12 @@ export function TelegramVerificationCard({
 
   // Derive overall header pill accurately without conflating states
   const isUnauthenticated = !connected || effectiveNeedsSig || authRequiredError;
-  const isUnknownEntitlement = Boolean(!isUnauthenticated && vm && vm.entitlementTier === 'unknown');
-  const isIneligibleFree = Boolean(!isUnauthenticated && vm && vm.entitlementTier === 'free');
+  const isUnknownEntitlement = Boolean(
+    !isUnauthenticated && vm && vm.entitlementTier === 'unknown' && !vm.isAdmin
+  );
+  const isIneligibleFree = Boolean(
+    !isUnauthenticated && vm && vm.entitlementTier === 'free' && !vm.isAdmin
+  );
   const isConfirmedJoined = Boolean(
     !isUnauthenticated && vm && vm.identityStatus === 'connected' && vm.communityStatus === 'joined'
   );
@@ -676,10 +680,17 @@ export function TelegramVerificationCard({
     : null;
   const identityDisplay = vm ? identityDisplayLabel(vm.identityStatus, Boolean(pendingDeepLink)) : null;
   const communityDisplay = vm
-    ? communityDisplayLabel(vm.communityStatus, vm.communityTier, vm.entitlementTier === 'unknown')
+    ? communityDisplayLabel(
+        vm.communityStatus,
+        vm.communityTier,
+        vm.entitlementTier === 'unknown' && !vm.isAdmin
+      )
     : null;
   const notifDisplay = vm
-    ? notificationDisplayLabel(vm.notificationStatus, vm.entitlementTier === 'unknown')
+    ? notificationDisplayLabel(
+        vm.notificationStatus,
+        vm.entitlementTier === 'unknown' && !vm.isAdmin
+      )
     : null;
 
   return (
@@ -715,7 +726,7 @@ export function TelegramVerificationCard({
                 ? 'Connect your Solana wallet to check entitlement, connect Telegram, and unlock community access.'
                 : isUnauthenticated
                 ? 'Sign with your wallet first to verify ownership and inspect your Telegram status.'
-                : 'Telegram community access requires holding ~$20 in $H42 (Member) or staking $250 for 90 days via StakePoint (Pro).'}
+                : 'Telegram community access requires holding ~$25 in $H42 (Member) or staking $100 for 60 days via StakePoint (Pro).'}
             </p>
           )}
         </div>
