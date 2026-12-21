@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import { Toaster } from 'sonner';
+import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar';
 import './globals.css';
 import { Providers } from './providers';
 
@@ -20,6 +21,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
+  viewportFit: 'cover',
   themeColor: 'rgb(14, 14, 16)',
 };
 
@@ -39,14 +41,25 @@ export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),
   title: 'TrenchLabsHQ: research-backed token calls on Solana',
   description:
-    'Token-gated Alpha Lab incubator powered by $H42 on Solana. Real-time multi-chain signals, verifiable ledger, and 90-day StakePoint staking.',
+    'Curated research incubator powered by $H42 on Solana. Free Public CA Scanner, verifiable performance ledger, and 60-day StakePoint staking for PRO access.',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    title: 'TrenchLabsHQ',
+    statusBarStyle: 'black-translucent',
+  },
+  other: {
+    'apple-mobile-web-app-capable': 'yes',
+  },
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
       { url: '/icon.png', type: 'image/png' },
     ],
+    apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
     shortcut: '/favicon.ico',
-    apple: '/icon.png',
   },
   openGraph: {
     title: 'TrenchLabsHQ: research-backed token calls on Solana',
@@ -91,6 +104,7 @@ export default function RootLayout({
       >
         <Providers>{children}</Providers>
         <Toaster theme="dark" position="bottom-right" richColors />
+        <ServiceWorkerRegistrar />
       </body>
     </html>
   );
