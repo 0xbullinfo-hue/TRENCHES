@@ -22,12 +22,14 @@ import {
 } from '@/server/kv';
 import { ADMIN_WALLET } from '@/lib/config';
 import { acquireFileLock } from '@/server/db';
+import { resolveDataPath } from '@/server/data-dir';
 import type { Campaign, CampaignSubmission, CampaignStatus, SubmissionStatus } from '@/lib/types';
 
 const isKvActive = () => Boolean(KV_CONFIGURED || isKvConfigured());
 
-const CAMPAIGNS_FILE_PATH = path.join(process.cwd(), 'data', 'campaigns.json');
-const SUBMISSIONS_FILE_PATH = path.join(process.cwd(), 'data', 'campaign_submissions.json');
+const getCampaignsFilePath = () => resolveDataPath('campaigns.json');
+const getSubmissionsFilePath = () => resolveDataPath('campaign_submissions.json');
+const getCampaignsFileLockPath = () => resolveDataPath('campaigns.lock');
 
 const KV_CAMPAIGNS_KEY = 'trench:campaigns:v1';
 const KV_SUBMISSIONS_KEY = 'trench:submissions:v1';
@@ -39,7 +41,7 @@ const FILE_PERSISTENCE_ALLOWED =
 let campaignsLockChain: Promise<unknown> = Promise.resolve();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export const CAMPAIGNS_FILE_LOCK_PATH = path.join(process.cwd(), 'data', 'campaigns.lock');
+export const CAMPAIGNS_FILE_LOCK_PATH = resolveDataPath('campaigns.lock');
 
 export interface CampaignsLockContext {
   token: string;
@@ -61,7 +63,7 @@ export function withCampaignsLock<T>(fn: (ctx?: CampaignsLockContext) => Promise
       if (!FILE_PERSISTENCE_ALLOWED) {
         throw new Error('Persistence not configured. Set ALLOW_FILE_PERSISTENCE=true or KV credentials.');
       }
-      const releaseFileLock = await acquireFileLock(CAMPAIGNS_FILE_LOCK_PATH);
+      const releaseFileLock = await acquireFileLock(getCampaignsFileLockPath());
       const ctx: CampaignsLockContext = {
         token: releaseFileLock.token,
         fencingGeneration: releaseFileLock.fencingGeneration,
@@ -150,12 +152,13 @@ export async function loadCampaigns(): Promise<Campaign[]> {
     return DEFAULT_CAMPAIGNS;
   }
 
-  if (!fs.existsSync(CAMPAIGNS_FILE_PATH)) {
+  const campaignsFilePath = getCampaignsFilePath();
+  if (!fs.existsSync(campaignsFilePath)) {
     return DEFAULT_CAMPAIGNS;
   }
 
   try {
-    const raw = fs.readFileSync(CAMPAIGNS_FILE_PATH, 'utf-8');
+    const raw = fs.readFileSync(campaignsFilePath, 'utf-8');
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) return parsed as Campaign[];
   } catch (err) {
@@ -199,13 +202,14 @@ export async function saveCampaigns(campaigns: Campaign[]): Promise<{ success: b
         error: 'Persistence not configured. Set ALLOW_FILE_PERSISTENCE=true or KV credentials.',
       };
     }
-    fs.mkdirSync(path.dirname(CAMPAIGNS_FILE_PATH), { recursive: true });
-    const tmp = `${CAMPAIGNS_FILE_PATH}.${process.pid}.${Date.now()}.tmp`;
+    const campaignsFilePath = getCampaignsFilePath();
+    fs.mkdirSync(path.dirname(campaignsFilePath), { recursive: true });
+    const tmp = `${campaignsFilePath}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(campaigns, null, 2), 'utf-8');
     try {
-      fs.renameSync(tmp, CAMPAIGNS_FILE_PATH);
+      fs.renameSync(tmp, campaignsFilePath);
     } catch {
-      fs.writeFileSync(CAMPAIGNS_FILE_PATH, JSON.stringify(campaigns, null, 2), 'utf-8');
+      fs.writeFileSync(campaignsFilePath, JSON.stringify(campaigns, null, 2), 'utf-8');
       try {
         fs.unlinkSync(tmp);
       } catch {
@@ -233,12 +237,13 @@ export async function loadSubmissions(): Promise<CampaignSubmission[]> {
     return [];
   }
 
-  if (!fs.existsSync(SUBMISSIONS_FILE_PATH)) {
+  const submissionsFilePath = getSubmissionsFilePath();
+  if (!fs.existsSync(submissionsFilePath)) {
     return [];
   }
 
   try {
-    const raw = fs.readFileSync(SUBMISSIONS_FILE_PATH, 'utf-8');
+    const raw = fs.readFileSync(submissionsFilePath, 'utf-8');
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) return parsed as CampaignSubmission[];
   } catch (err) {
@@ -279,13 +284,14 @@ export async function saveSubmissions(submissions: CampaignSubmission[]): Promis
         error: 'Persistence not configured. Set ALLOW_FILE_PERSISTENCE=true or KV credentials.',
       };
     }
-    fs.mkdirSync(path.dirname(SUBMISSIONS_FILE_PATH), { recursive: true });
-    const tmp = `${SUBMISSIONS_FILE_PATH}.${process.pid}.${Date.now()}.tmp`;
+    const submissionsFilePath = getSubmissionsFilePath();
+    fs.mkdirSync(path.dirname(submissionsFilePath), { recursive: true });
+    const tmp = `${submissionsFilePath}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(submissions, null, 2), 'utf-8');
     try {
-      fs.renameSync(tmp, SUBMISSIONS_FILE_PATH);
+      fs.renameSync(tmp, submissionsFilePath);
     } catch {
-      fs.writeFileSync(SUBMISSIONS_FILE_PATH, JSON.stringify(submissions, null, 2), 'utf-8');
+      fs.writeFileSync(submissionsFilePath, JSON.stringify(submissions, null, 2), 'utf-8');
       try {
         fs.unlinkSync(tmp);
       } catch {
@@ -477,8 +483,8 @@ export interface SubmissionReservationRecord {
   submissionPayload: CampaignSubmission;
 }
 
-const SUBMISSIONS_BY_CHALLENGE_DIR = path.join(process.cwd(), 'data', 'submissions_by_challenge');
-const SUBMISSION_RESERVATIONS_DIR = path.join(process.cwd(), 'data', 'submission_reservations');
+const getSubmissionsByChallengeDir = () => resolveDataPath('submissions_by_challenge');
+const getSubmissionReservationsDir = () => resolveDataPath('submission_reservations');
 
 const KV_SUBMISSION_CHALLENGE_PREFIX = 'trench:sub:challenge:';
 const KV_SUBMISSION_RESERVATION_PREFIX = 'trench:sub:reservation:';
@@ -519,7 +525,7 @@ export async function getSubmissionReservation(
     return null;
   }
 
-  const resPath = path.join(SUBMISSION_RESERVATIONS_DIR, `${challengeId}.json`);
+  const resPath = path.join(getSubmissionReservationsDir(), `${challengeId}.json`);
   if (fs.existsSync(resPath)) {
     try {
       const raw = fs.readFileSync(resPath, 'utf8');
@@ -530,7 +536,7 @@ export async function getSubmissionReservation(
     } catch {}
   }
 
-  const singlePath = path.join(SUBMISSIONS_BY_CHALLENGE_DIR, `${challengeId}.json`);
+  const singlePath = path.join(getSubmissionsByChallengeDir(), `${challengeId}.json`);
   if (fs.existsSync(singlePath)) {
     try {
       const raw = fs.readFileSync(singlePath, 'utf8');
@@ -579,10 +585,12 @@ export async function saveSubmissionReservation(
   }
 
   try {
-    fs.mkdirSync(SUBMISSION_RESERVATIONS_DIR, { recursive: true });
-    fs.mkdirSync(SUBMISSIONS_BY_CHALLENGE_DIR, { recursive: true });
-    const resPath = path.join(SUBMISSION_RESERVATIONS_DIR, `${challengeId}.json`);
-    const legacyPath = path.join(SUBMISSIONS_BY_CHALLENGE_DIR, `${challengeId}.json`);
+    const reservationsDir = getSubmissionReservationsDir();
+    const byChallengeDir = getSubmissionsByChallengeDir();
+    fs.mkdirSync(reservationsDir, { recursive: true });
+    fs.mkdirSync(byChallengeDir, { recursive: true });
+    const resPath = path.join(reservationsDir, `${challengeId}.json`);
+    const legacyPath = path.join(byChallengeDir, `${challengeId}.json`);
     const payload = JSON.stringify(reservation, null, 2);
 
     const tmp = `${resPath}.${process.pid}.${Date.now()}.tmp`;
@@ -743,7 +751,7 @@ export async function getSubmissionByChallengeId(
   return durableInSubmissions || null;
 }
 
-const PENDING_RECONCILE_DIR = path.join(process.cwd(), 'data', 'pending_counter_reconciliations');
+const getPendingReconcileDir = () => resolveDataPath('pending_counter_reconciliations');
 const KV_PENDING_RECONCILE_PREFIX = 'trench:camp:pending_reconcile:';
 const KV_PENDING_RECONCILE_SET = 'trench:camp:pending_reconcile_set';
 
@@ -767,8 +775,9 @@ export async function markCampaignCounterPendingReconciliation(
     return;
   }
   try {
-    fs.mkdirSync(PENDING_RECONCILE_DIR, { recursive: true });
-    const filePath = path.join(PENDING_RECONCILE_DIR, `${key}.json`);
+    const pendingDir = getPendingReconcileDir();
+    fs.mkdirSync(pendingDir, { recursive: true });
+    const filePath = path.join(pendingDir, `${key}.json`);
     fs.writeFileSync(filePath, JSON.stringify({ campaignId, submissionId, createdAt: Date.now() }), 'utf8');
   } catch (err) {
     console.error('[TrenchLabs Campaigns] Failed to mark file pending counter reconciliation:', err);
@@ -793,7 +802,7 @@ export async function clearCampaignCounterPendingReconciliation(
     return;
   }
   try {
-    const filePath = path.join(PENDING_RECONCILE_DIR, `${key}.json`);
+    const filePath = path.join(getPendingReconcileDir(), `${key}.json`);
     if (fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
     }
@@ -862,13 +871,14 @@ export async function getPendingCounterReconciliations(
     }
   }
 
-  if (!fs.existsSync(PENDING_RECONCILE_DIR)) return [];
+  const pendingDir = getPendingReconcileDir();
+  if (!fs.existsSync(pendingDir)) return [];
   try {
-    const files = fs.readdirSync(PENDING_RECONCILE_DIR);
+    const files = fs.readdirSync(pendingDir);
     for (const f of files.slice(0, safeBatch)) {
       if (f.endsWith('.json')) {
         try {
-          const raw = fs.readFileSync(path.join(PENDING_RECONCILE_DIR, f), 'utf8');
+          const raw = fs.readFileSync(path.join(pendingDir, f), 'utf8');
           const parsed = JSON.parse(raw);
           if (
             typeof parsed?.campaignId === 'string' &&
@@ -958,13 +968,14 @@ export async function getPendingSubmissionReservations(
     }
   }
 
-  if (!fs.existsSync(SUBMISSION_RESERVATIONS_DIR)) return [];
+  const reservationsDir = getSubmissionReservationsDir();
+  if (!fs.existsSync(reservationsDir)) return [];
   try {
-    const files = fs.readdirSync(SUBMISSION_RESERVATIONS_DIR);
+    const files = fs.readdirSync(reservationsDir);
     for (const f of files) {
       if (f.endsWith('.json')) {
         try {
-          const raw = fs.readFileSync(path.join(SUBMISSION_RESERVATIONS_DIR, f), 'utf8');
+          const raw = fs.readFileSync(path.join(reservationsDir, f), 'utf8');
           const parsed = JSON.parse(raw);
           if (parsed?.state && parsed?.challengeId && parsed.state !== 'COMPLETED') {
             results.push(parsed as SubmissionReservationRecord);
@@ -1406,15 +1417,17 @@ export async function submitCampaignCompletion(payload: {
         }
       } else {
         try {
-          fs.mkdirSync(SUBMISSION_RESERVATIONS_DIR, { recursive: true });
-          fs.mkdirSync(SUBMISSIONS_BY_CHALLENGE_DIR, { recursive: true });
-          const resPath = path.join(SUBMISSION_RESERVATIONS_DIR, `${payload.challengeId}.json`);
+          const reservationsDir = getSubmissionReservationsDir();
+          const byChallengeDir = getSubmissionsByChallengeDir();
+          fs.mkdirSync(reservationsDir, { recursive: true });
+          fs.mkdirSync(byChallengeDir, { recursive: true });
+          const resPath = path.join(reservationsDir, `${payload.challengeId}.json`);
           const singleFd = fs.openSync(resPath, 'wx');
           fs.writeSync(singleFd, JSON.stringify(reservationRecord, null, 2), 0, 'utf8');
           fs.fsyncSync(singleFd);
           fs.closeSync(singleFd);
 
-          const legPath = path.join(SUBMISSIONS_BY_CHALLENGE_DIR, `${payload.challengeId}.json`);
+          const legPath = path.join(byChallengeDir, `${payload.challengeId}.json`);
           try {
             fs.writeFileSync(legPath, JSON.stringify(reservationRecord, null, 2), 'utf8');
           } catch {}

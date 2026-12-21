@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import { useIsolatedDataDir } from '../helpers/isolated-data-dir.mjs';
+
+useIsolatedDataDir('trench-campaigns-rewards-');
+process.env.ALLOW_FILE_PERSISTENCE = 'true';
+delete process.env.UPSTASH_REDIS_REST_URL;
+delete process.env.UPSTASH_REDIS_REST_TOKEN;
+
+const {
   isValidSolanaAddress,
   normalizeXHandle,
   isValidXUrl,
@@ -11,7 +18,7 @@ import {
   markSubmissionStatus,
   getSubmissionsForCampaign,
   getCampaignsWithUserStatus,
-} from '../../src/server/campaigns-data.ts';
+} = await import('../../src/server/campaigns-data.ts');
 
 test('Campaigns & Rewards: Address and URL validators', () => {
   // Valid Solana addresses

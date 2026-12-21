@@ -74,10 +74,10 @@ test('release makes a claimed session usable again; unknown and expired sessions
   assert.equal((await claimVerificationSession(id, 7)).status, 'expired');
 });
 
-test('multi-tier thresholds exist for member ($20) and pro ($250)', async () => {
+test('multi-tier thresholds exist for member ($25) and pro ($100)', async () => {
   const thresholds = await getTierThresholds();
-  assert.equal(thresholds.member.usd_target, 20);
-  assert.equal(thresholds.pro.usd_target, 250);
+  assert.equal(thresholds.member.usd_target, 25);
+  assert.equal(thresholds.pro.usd_target, 100);
 });
 
 test('D1: admin wallet resolves actual holding/stake tier rather than auto-PRO', async () => {

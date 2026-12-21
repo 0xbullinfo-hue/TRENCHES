@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { isAdminWallet } from '@/lib/config';
-import type { AlphaRecord } from '@/server/alphas-data';
+import { loadCallsRegistry, type AlphaRecord } from '@/server/alphas-data';
+import { isAlphaCallSelectedForMember } from '@/server/member-alpha-selection';
 import { resolveTier } from '@/server/db';
 import {
   KV_CONFIGURED,
@@ -157,6 +158,7 @@ export interface OutboxProcessResult {
 export interface NotificationOutboxDeps {
   isRedisConfigured: () => boolean;
   loadSubscribers: () => Promise<Record<string, string>>;
+  loadRegistry?: () => Promise<AlphaRecord[]>;
   resolveTier: (wallet: string) => Promise<'free' | 'member' | 'pro' | 'unknown'>;
   unlinkWallet: (wallet: string) => Promise<void>;
   sendTelegramMessage: (
@@ -267,6 +269,7 @@ function resolveDeps(overrides: Partial<NotificationOutboxDeps> = {}): Notificat
   return {
     isRedisConfigured: () => KV_CONFIGURED || isKvConfigured(),
     loadSubscribers: getActiveNotificationSubscribers,
+    loadRegistry: loadCallsRegistry,
     resolveTier,
     unlinkWallet,
     sendTelegramMessage: defaultSendTelegramMessage,
@@ -503,6 +506,19 @@ export async function processNotificationOutbox(
       subRecords.sort((a, b) => a.subscriberId.localeCompare(b.subscriberId));
 
       const proOnly = isProOnlyCall(event.call);
+      let memberEligible = false;
+      if (!proOnly) {
+        let registry: AlphaRecord[] = [];
+        try {
+          registry = deps.loadRegistry ? await deps.loadRegistry() : [];
+        } catch {
+          registry = [];
+        }
+        const mergedRegistry = registry.some((item) => item.id === event.call.id)
+          ? registry
+          : [...registry, event.call];
+        memberEligible = isAlphaCallSelectedForMember(event.call.id, mergedRegistry);
+      }
       const eventRef = event.eventRef || buildNotificationEventRef(event.eventId);
       const messageText =
         event.triggerType === 'TP'
@@ -564,18 +580,19 @@ export async function processNotificationOutbox(
 
           const claimed = JSON.parse(claimedRaw) as OutboxSubscriberDelivery;
 
-          // Verify tier eligibility before sending (protects Pro-only calls and handles previously 'unknown' tiers)
+          // Verify tier eligibility before sending (protects Pro-only calls, Member 40% cohort rule, and handles previously 'unknown' tiers)
+          const isAdmin = isAdminWallet(claimed.subscriberId);
           let tier: 'free' | 'member' | 'pro' | 'unknown';
           try {
-            tier = isAdminWallet(claimed.subscriberId)
+            tier = isAdmin
               ? 'pro'
               : await deps.resolveTier(claimed.subscriberId);
           } catch {
             tier = 'unknown';
           }
 
-          if (tier === 'free' || (proOnly && tier === 'member')) {
-            // Confirmed ineligible tier: remove from required subscriber deliveries without sending
+          if (!isAdmin && (tier === 'free' || (tier === 'member' && (proOnly || !memberEligible)))) {
+            // Confirmed ineligible tier or excluded cohort call: remove from required subscriber deliveries without sending
             await kvHDel(subsKey, claimed.subscriberId);
             continue;
           }

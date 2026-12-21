@@ -26,6 +26,7 @@ import {
   recoverSubmissionReservation,
   SubmissionReservationRecord,
 } from '@/server/campaigns-data';
+import { resolveDataPath } from '@/server/data-dir';
 import type { CampaignSubmission, Campaign } from '@/lib/types';
 
 export type SideEffectType = 'REWARD' | 'NOTIFICATION';
@@ -50,7 +51,7 @@ export interface CampaignSideEffectEvent {
   dispatchGeneration?: number | null;
 }
 
-const SIDE_EFFECTS_DIR = path.join(process.cwd(), 'data', 'campaign_side_effects');
+const getSideEffectsDir = () => resolveDataPath('campaign_side_effects');
 const KV_SIDE_EFFECT_PREFIX = 'trench:camp:sideeffect:';
 
 const isKvActive = () => Boolean(KV_CONFIGURED || isKvConfigured());
@@ -104,7 +105,7 @@ export async function getSideEffectEvent(idempotencyKey: string): Promise<Campai
     return null;
   }
 
-  const filePath = path.join(SIDE_EFFECTS_DIR, `${encodeURIComponent(idempotencyKey)}.json`);
+  const filePath = path.join(getSideEffectsDir(), `${encodeURIComponent(idempotencyKey)}.json`);
   if (!fs.existsSync(filePath)) return null;
 
   try {
@@ -150,8 +151,9 @@ async function saveSideEffectEvent(event: CampaignSideEffectEvent): Promise<void
     return;
   }
 
-  fs.mkdirSync(SIDE_EFFECTS_DIR, { recursive: true });
-  const filePath = path.join(SIDE_EFFECTS_DIR, `${encodeURIComponent(event.idempotencyKey)}.json`);
+  const sideEffectsDir = getSideEffectsDir();
+  fs.mkdirSync(sideEffectsDir, { recursive: true });
+  const filePath = path.join(sideEffectsDir, `${encodeURIComponent(event.idempotencyKey)}.json`);
   const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(event, null, 2), 'utf-8');
   try {
@@ -565,13 +567,14 @@ export async function getEligibleNotificationEvents(
     }
   }
 
-  if (!fs.existsSync(SIDE_EFFECTS_DIR)) return [];
+  const sideEffectsDir = getSideEffectsDir();
+  if (!fs.existsSync(sideEffectsDir)) return [];
   try {
-    const files = fs.readdirSync(SIDE_EFFECTS_DIR);
+    const files = fs.readdirSync(sideEffectsDir);
     for (const f of files) {
       if (f.endsWith('.json')) {
         try {
-          const raw = fs.readFileSync(path.join(SIDE_EFFECTS_DIR, f), 'utf8');
+          const raw = fs.readFileSync(path.join(sideEffectsDir, f), 'utf8');
           const ev = JSON.parse(raw) as CampaignSideEffectEvent;
           if (ev && ev.type === 'NOTIFICATION') {
             results.push(ev);
