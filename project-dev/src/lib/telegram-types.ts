@@ -1,11 +1,14 @@
 export type MembershipTier = 'free' | 'member' | 'pro' | 'unknown';
 
+export type StakeEntitlementStatus = 'ELIGIBLE' | 'INELIGIBLE' | 'UNKNOWN';
+
 export type UserTier = MembershipTier;
 
 export type EntitlementResult = {
   tier: MembershipTier;
   membershipTier: MembershipTier;
   baseTier: MembershipTier;
+  stakeStatus?: StakeEntitlementStatus;
   isAdmin: boolean;
   wallet: string;
   verifiedAt: string | null;
@@ -137,6 +140,11 @@ export type TelegramMemberRecord = {
   revoked_at: string | null;
   revoked_reason: string | null;
   entitlement_unknown_since: string | null;
+  verification_state?: StakeEntitlementStatus;
+  last_authoritative_verified_at?: string | null;
+  consecutive_unknown_failures?: number;
+  uncertainty_alerted_at?: string | null;
+  uncertainty_suspended_at?: string | null;
   last_error: string | null;
   last_synced_at: string;
   created_at: string;

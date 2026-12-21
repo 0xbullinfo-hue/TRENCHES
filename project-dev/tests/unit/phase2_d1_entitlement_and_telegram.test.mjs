@@ -7,6 +7,10 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { NextRequest } from 'next/server';
 import { Keypair } from '@solana/web3.js';
+import { createLiveStakeRpcMock } from '../helpers/stakepoint-fixtures.mjs';
+
+const stakeMock = createLiveStakeRpcMock();
+stakeMock.applyEnv();
 
 const _require = createRequire(import.meta.url);
 const safeAfter = (fn) => {
@@ -78,6 +82,8 @@ globalThis.fetch = async (input, init = {}) => {
   }
   if (url.includes('phase2-rpc.local') || url.includes('mainnet-beta.solana.com')) {
     const body = JSON.parse(String(init.body || '{}'));
+    const stakeResp = stakeMock.handleRpc(body);
+    if (stakeResp) return stakeResp;
     const owner = body?.params?.[0];
     const raw = mockState.balancesRaw.get(owner) ?? '0';
     const uiAmount = Number(raw) / Math.pow(10, TOKEN_DECIMALS);
@@ -187,7 +193,7 @@ test('Phase 2 D1 [1/6]: Admin with NO membership entitlement retains Admin opera
   assert.ok(Array.isArray(adminScopeJson.adminItems));
   assert.ok(Array.isArray(adminScopeJson.items));
 
-  // Telegram verification/session & community status enforce real membership tier
+  // Admin Telegram verification/session & community access are unrestricted while preserving real membershipTier='free'
   const verStatusRes = await verificationStatusRoute.GET(
     new NextRequest('http://localhost/api/verification/status', {
       headers: { Cookie: cookieFor(ADMIN_WALLET) },
@@ -197,10 +203,10 @@ test('Phase 2 D1 [1/6]: Admin with NO membership entitlement retains Admin opera
   assert.equal(verStatus.tier, 'free');
   assert.equal(verStatus.membershipTier, 'free');
   assert.equal(verStatus.isAdmin, true);
-  assert.equal(verStatus.actions.canJoinCommunity, false);
+  assert.equal(verStatus.actions.canJoinCommunity, true);
   assert.equal(verStatus.actions.canConnect, true);
-  assert.equal(verStatus.can_connect, false);
-  assert.equal(verStatus.target_tier, null);
+  assert.equal(verStatus.can_connect, true);
+  assert.equal(verStatus.target_tier, 'pro');
 
   for (const targetTier of ['member', 'pro']) {
     const sessRes = await verificationSessionRoute.POST(
@@ -210,7 +216,7 @@ test('Phase 2 D1 [1/6]: Admin with NO membership entitlement retains Admin opera
         body: JSON.stringify({ target_tier: targetTier }),
       })
     );
-    assert.equal(sessRes.status, 403, `Free Admin must be denied ${targetTier} Telegram community session`);
+    assert.equal(sessRes.status, 200, `Free Admin must be allowed ${targetTier} Telegram community session`);
   }
 
   // Operational Telegram linking for Admin wallet remains permitted without overwriting membershipTier
@@ -242,7 +248,7 @@ test('Phase 2 D1 [1/6]: Admin with NO membership entitlement retains Admin opera
   assert.equal(linkedRow?.entitlement_tier, 'free');
 });
 
-test('Phase 2 D1 [2/6]: Admin with Member entitlement sees Member Alpha + Member Telegram access, denied Max Alpha & Pro group', async () => {
+test('Phase 2 D1 [2/6]: Admin with Member entitlement keeps real LAB_MEMBER tier with unrestricted Admin Telegram access', async () => {
   const realNow = Date.now;
   const offset = 120_000;
   Date.now = () => realNow() + offset;
@@ -273,7 +279,7 @@ test('Phase 2 D1 [2/6]: Admin with Member entitlement sees Member Alpha + Member
     assert.equal(feedJson.tier, 'LAB_MEMBER');
     assert.ok(Array.isArray(feedJson.items));
 
-    // Telegram Member verification allowed, PRO denied
+    // Telegram Member and PRO community verification are both allowed for Admin while membershipTier remains 'member'
     const memSessRes = await verificationSessionRoute.POST(
       new NextRequest('http://localhost/api/verification/session', {
         method: 'POST',
@@ -292,7 +298,7 @@ test('Phase 2 D1 [2/6]: Admin with Member entitlement sees Member Alpha + Member
         body: JSON.stringify({ target_tier: 'pro' }),
       })
     );
-    assert.equal(proSessRes.status, 403);
+    assert.equal(proSessRes.status, 200);
 
     // Bot /status reports MEMBER · ADMIN accurately
     const adminTgId = 710001;
@@ -308,11 +314,11 @@ test('Phase 2 D1 [2/6]: Admin with Member entitlement sees Member Alpha + Member
 });
 
 test('Phase 2 D1 [3/6]: Admin with real 90-day PRO Stake receives PRO Alpha, PRO Telegram, and Admin Review Queue access', async () => {
-  await db.createStake({
-    wallet_address: ADMIN_WALLET,
-    amount_raw: rawForTokens(3_000_000), // $300 USD >= $250
-    lock_days: 90,
-    tx_signature: `phase2_admin_pro_${crypto.randomUUID()}`,
+  await stakeMock.seedStake(db, {
+    wallet: ADMIN_WALLET,
+    amountRaw: rawForTokens(3_000_000), // $300 USD >= $100
+    lockDays: 90,
+    priceUsd: 0.0001,
   });
 
   const authRes = await sessionAuthRoute.GET(
@@ -351,11 +357,11 @@ test('Phase 2 D1 [4/6]: Ordinary Member and PRO wallets receive membership entit
   const ordinaryPro = Keypair.generate().publicKey.toBase58();
   mockState.balancesRaw.set(ordinaryMember, rawForTokens(300_000));
   mockState.balancesRaw.set(ordinaryPro, '0');
-  await db.createStake({
-    wallet_address: ordinaryPro,
-    amount_raw: rawForTokens(3_000_000),
-    lock_days: 90,
-    tx_signature: `phase2_ord_pro_${crypto.randomUUID()}`,
+  await stakeMock.seedStake(db, {
+    wallet: ordinaryPro,
+    amountRaw: rawForTokens(3_000_000),
+    lockDays: 90,
+    priceUsd: 0.0001,
   });
 
   const memberAuth = await (
@@ -394,11 +400,11 @@ test('Phase 2 D1 [5/6]: Telegram call notification dispatch enforces real member
   const memberSubWallet = Keypair.generate().publicKey.toBase58();
   const proSubWallet = Keypair.generate().publicKey.toBase58();
   mockState.balancesRaw.set(memberSubWallet, rawForTokens(300_000));
-  await db.createStake({
-    wallet_address: proSubWallet,
-    amount_raw: rawForTokens(3_000_000),
-    lock_days: 90,
-    tx_signature: `phase2_tg_pro_${crypto.randomUUID()}`,
+  await stakeMock.seedStake(db, {
+    wallet: proSubWallet,
+    amountRaw: rawForTokens(3_000_000),
+    lockDays: 90,
+    priceUsd: 0.0001,
   });
 
   await db.setTelegramNotificationStatus(memberSubWallet, 'enabled', {

@@ -5,6 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
+import { createLiveStakeRpcMock, detPubkey } from '../helpers/stakepoint-fixtures.mjs';
+
+const e2eStakeMock = createLiveStakeRpcMock();
+e2eStakeMock.applyEnv();
 
 const TMP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'trench-tg-e2e-'));
 process.chdir(TMP_DIR);
@@ -59,6 +63,8 @@ globalThis.fetch = async (input, init = {}) => {
   }
   if (url.includes('e2e-rpc.local') || url.includes('mainnet-beta.solana.com')) {
     const body = JSON.parse(String(init.body || '{}'));
+    const stakeResp = e2eStakeMock.handleRpc(body);
+    if (stakeResp) return stakeResp;
     const owner = body?.params?.[0];
     if (e2eState.rpcFailWallets.has(owner)) {
       return new Response('RPC 503', { status: 503 });
@@ -122,18 +128,18 @@ function sendWebhook(payload) {
 }
 
 test('Section 19 End-to-End: Complete Member & Pro onboarding, chat_member confirmation, notifications, /stop, leave, Pro downgrade & RPC resilience', async () => {
-  const memberWallet = 'E2EMemberWallet11111111111111111111111111111';
-  const proWallet = 'E2EProWallet11111111111111111111111111111111';
+  const memberWallet = detPubkey('E2EMemberWallet');
+  const proWallet = detPubkey('E2EProWallet');
   const memberTgId = 400001;
   const proTgId = 400002;
 
   e2eState.balancesRaw.set(memberWallet, '250000000000'); // $25 Member
   e2eState.balancesRaw.set(proWallet, '250000000000'); // Holds $25 + 90d Pro stake
-  await db.createStake({
-    wallet_address: proWallet,
-    amount_raw: '3000000000000', // $300
-    lock_days: 90,
-    tx_signature: `e2e_sig_${crypto.randomUUID()}`,
+  await e2eStakeMock.seedStake(db, {
+    wallet: proWallet,
+    amountRaw: '3000000000000', // $300
+    lockDays: 90,
+    priceUsd: 0.0001,
   });
 
   // 1. Dashboard status API before linking
@@ -277,7 +283,7 @@ test('Section 19 End-to-End: Complete Member & Pro onboarding, chat_member confi
   assert.equal(afterLeaveStatus.telegram.connected, false);
 
   // 9. Temporary RPC outage for an active un-cached Member -> Sweep skips eviction cleanly, status reports 'unknown'
-  const rpcOutageMemberWallet = 'E2ERpcOutageMember11111111111111111111111111';
+  const rpcOutageMemberWallet = detPubkey('E2ERpcOutageMember');
   const rpcOutageTgId = 400009;
   await db.upsertTelegramMember({
     wallet_address: rpcOutageMemberWallet,
@@ -303,7 +309,9 @@ test('Section 19 End-to-End: Complete Member & Pro onboarding, chat_member confi
   assert.equal(unknownStatus.actions.canJoinCommunity, false);
   e2eState.rpcFailWallets.delete(rpcOutageMemberWallet);
 
-  // 10. Pro stake expires while holding $25+ -> Sweep revokes Pro, issues dynamic Member invite (in_group remains false!)
+  // 10. Pro stake expires on-chain while holding $25+ -> Sweep revokes Pro, issues dynamic Member invite (in_group remains false!)
+  const expiredStakeSec = Math.floor(Date.now() / 1000) - 91 * 86400;
+  e2eStakeMock.setStakeTimestamp(proWallet, '3000000000000', expiredStakeSec);
   const dbSnapshot = await db.loadDb();
   const pastUnlock = new Date(Date.now() - 3600_000).toISOString();
   dbSnapshot.stakes = dbSnapshot.stakes.map((s) =>

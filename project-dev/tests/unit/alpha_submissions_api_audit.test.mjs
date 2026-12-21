@@ -4,16 +4,27 @@ import crypto from 'node:crypto';
 import bs58 from 'bs58';
 import { NextRequest } from 'next/server';
 import { Keypair } from '@solana/web3.js';
+import { useIsolatedDataDir } from '../helpers/isolated-data-dir.mjs';
 
-// Configure deterministic admin keypair & session secret BEFORE importing server modules
+useIsolatedDataDir('trench-alpha-audit-');
+
+// Configure deterministic admin keypair & session secret BEFORE importing any src/ module
 const adminKp = Keypair.generate();
 const ADMIN_PUB = adminKp.publicKey.toBase58();
 process.env.ADMIN_WALLET = ADMIN_PUB;
 process.env.SESSION_SECRET = 'phase6-audit-secret-key-at-least-32-chars!!';
+process.env.ALLOW_FILE_PERSISTENCE = 'true';
+delete process.env.UPSTASH_REDIS_REST_URL;
+delete process.env.UPSTASH_REDIS_REST_TOKEN;
+
+const { createLiveStakeRpcMock } = await import('../helpers/stakepoint-fixtures.mjs');
+const liveMock = createLiveStakeRpcMock({ lockupSeconds: 60n * 86400n });
+liveMock.applyEnv();
 
 const { GENESIS_MINT } = await import('../../src/lib/config.ts');
 const { SESSION_COOKIE_NAME, signSession } = await import('../../src/server/auth.ts');
-const { loadDb, saveDb, withDbLock } = await import('../../src/server/db.ts');
+const dbMod = await import('../../src/server/db.ts');
+const { loadDb } = dbMod;
 const { loadCallsRegistry, saveCallsRegistry, withRegistryLock } = await import(
   '../../src/server/alphas-data.ts'
 );
@@ -56,35 +67,44 @@ function signAdminRequest(method, pathnameAndSearch, rawBody) {
 }
 
 async function seedProStake(wallet, active) {
-  const now = Date.now();
-  const stakedAt = new Date(now - 5 * 86400_000).toISOString();
-  const unlocksAt = active
-    ? new Date(now + 95 * 86400_000).toISOString()
-    : new Date(now - 60_000).toISOString();
-  await withDbLock(async () => {
-    const db = await loadDb();
-    db.stakes = (db.stakes || []).filter((s) => s.wallet_address !== wallet);
-    db.stakes.push({
-      id: `stake-${crypto.randomUUID()}`,
-      wallet_address: wallet,
-      // 3,000,000 tokens * $0.0001 = $300 >= $250 PRO threshold
-      amount_raw: String(3_000_000n * 1_000_000_000n),
-      staked_at: stakedAt,
-      unlocks_at: unlocksAt,
-      status: active ? 'active' : 'expired',
-      tx_signature: `tx-${crypto.randomUUID()}`,
-      staking_provider: 'stakepoint',
+  const nowSec = Math.floor(Date.now() / 1000);
+  const amountRaw = '3000000000000'; // 3,000,000 H42 @ $0.0001 = $300 >= $100 PRO threshold
+  if (active) {
+    await liveMock.seedStake(dbMod, {
+      wallet,
+      amountRaw,
+      lockDays: 60,
+      priceUsd: 0.0001,
+      stakedAtSec: nowSec - 5 * 86400,
     });
-    await saveDb(db);
-  });
+  } else {
+    liveMock.setStakeTimestamp(wallet, amountRaw, nowSec - 65 * 86400);
+  }
 }
 
 let savedCallsBackup = null;
 
 before(async () => {
-  // Deterministic offline fetch stub for Jupiter price & RPC balance
+  // Deterministic offline fetch stub for market price, StakePoint live RPC & RPC balance
   globalThis.fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input.toString();
+    if (url.includes('dexscreener.com')) {
+      return new Response(
+        JSON.stringify({
+          pairs: [
+            {
+              chainId: 'solana',
+              baseToken: { address: GENESIS_MINT },
+              priceUsd: '0.0001',
+              liquidity: { usd: 500000 },
+              marketCap: 1000000,
+              volume: { h24: 100000 },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
     if (url.includes('api.jup.ag/price')) {
       return new Response(
         JSON.stringify({
@@ -95,15 +115,18 @@ before(async () => {
         { status: 200, headers: { 'content-type': 'application/json' } }
       );
     }
-    if (url.includes('dexscreener') || url.includes('coinstats')) {
+    if (url.includes('coinstats')) {
       return new Response(JSON.stringify({ pairs: [] }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
     }
-    // Solana RPC getTokenAccountsByOwner -> 0 balance
+    // Solana RPC -> route StakePoint getAccountInfo first, then 0 holding balance
     if (init?.method === 'POST') {
-      return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { value: [] } }), {
+      const body = JSON.parse(String(init.body || '{}'));
+      const spResp = liveMock.handleRpc(body);
+      if (spResp) return spResp;
+      return new Response(JSON.stringify({ jsonrpc: '2.0', id: body?.id ?? 1, result: { value: [] } }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });

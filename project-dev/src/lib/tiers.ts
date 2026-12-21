@@ -1,8 +1,8 @@
 /**
  * TrenchLabs Dynamic Access Architecture:
- * - Free: $0, public features & closed ledger.
- * - Member: Buy & hold >= $20 USD worth of $H42 in the connected wallet.
- * - Pro: Buy & stake >= $250 USD worth of $H42 on StakePoint (90-day lock).
+ * - Free: $0, public features, Public CA Scanner & closed ledger.
+ * - Member: Buy & hold >= $25 USD worth of $H42 in the connected wallet.
+ * - Pro: Buy & stake >= $100 USD worth of $H42 on StakePoint (60-day lock).
  *
  * All thresholds are USD-denominated and calculated dynamically from token price,
  * completely replacing legacy fixed token gates.
@@ -10,8 +10,9 @@
 
 export type TierId = 'LOCKED' | 'LAB_MEMBER' | 'PRO';
 
-export const MEMBER_USD_TARGET = 20;
-export const PRO_USD_TARGET = 250;
+export const MEMBER_USD_TARGET = 25;
+export const PRO_USD_TARGET = 100;
+export const PRO_STAKE_MIN_LOCK_DAYS = 60;
 
 /** Default reference price when API/oracle is offline ($0.0000164) */
 export const DEFAULT_GENESIS_USD_PRICE = 0.0000164;
@@ -34,7 +35,7 @@ export interface Tier {
 export const TIERS: Record<TierId, Tier> = {
   LOCKED: {
     id: 'LOCKED',
-    label: 'Locked (< $20 $H42)',
+    label: 'Locked (< $25 $H42)',
     usdTarget: 0,
     min: 0,
     multiplier: 0,
@@ -43,7 +44,7 @@ export const TIERS: Record<TierId, Tier> = {
   },
   LAB_MEMBER: {
     id: 'LAB_MEMBER',
-    label: 'Lab Member (~$20 $H42 held)',
+    label: 'Lab Member (~$25 $H42 held)',
     usdTarget: MEMBER_USD_TARGET,
     min: calculateRequiredTokens(MEMBER_USD_TARGET, DEFAULT_GENESIS_USD_PRICE),
     multiplier: 1,
@@ -52,7 +53,7 @@ export const TIERS: Record<TierId, Tier> = {
   },
   PRO: {
     id: 'PRO',
-    label: 'Pro Trader (~$250 $H42 staked on StakePoint)',
+    label: 'Pro Trader (~$100 $H42 staked on StakePoint)',
     usdTarget: PRO_USD_TARGET,
     min: calculateRequiredTokens(PRO_USD_TARGET, DEFAULT_GENESIS_USD_PRICE),
     multiplier: 2.5,
@@ -69,13 +70,21 @@ export function tierFor(balance: number, priceUsd = DEFAULT_GENESIS_USD_PRICE): 
   return TIERS.LOCKED;
 }
 
+/**
+ * Display/progress helper only. Authoritative eligibility is evaluated server-side
+ * in `src/server/entitlements.ts`. Never grants PRO from liquid holdings alone or
+ * from a stake below the 60-day minimum lock duration.
+ */
 export function tierForBalanceAndStake(
   balanceTokens: number,
   stakedTokens: number,
-  priceUsd = DEFAULT_GENESIS_USD_PRICE
+  priceUsd = DEFAULT_GENESIS_USD_PRICE,
+  stakeLockDays = 0
 ): Tier {
   const stakedUsd = stakedTokens * priceUsd;
-  if (stakedUsd >= PRO_USD_TARGET) return TIERS.PRO;
+  if (stakedUsd >= PRO_USD_TARGET && stakeLockDays >= PRO_STAKE_MIN_LOCK_DAYS) {
+    return TIERS.PRO;
+  }
 
   const balanceUsd = balanceTokens * priceUsd;
   if (balanceUsd >= MEMBER_USD_TARGET) return TIERS.LAB_MEMBER;

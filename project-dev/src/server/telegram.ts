@@ -6,8 +6,11 @@ import {
   normalizeNotificationPreferences,
   type GroupStatus,
   type NotificationPreferences,
+  type StakeEntitlementStatus,
   type UserTier,
 } from '@/lib/telegram-types';
+
+export type { StakeEntitlementStatus };
 import {
   KV_CONFIGURED,
   isKvConfigured,
@@ -25,11 +28,13 @@ import {
   kvLock,
   kvUnlock,
 } from '@/server/kv';
-import type { AlphaRecord } from '@/server/alphas-data';
+import { loadCallsRegistry, resolvePublishStatus, type AlphaRecord } from '@/server/alphas-data';
+import { isAlphaCallSelectedForMember } from '@/server/member-alpha-selection';
 import { resolveUserEntitlement } from '@/server/entitlements';
 import {
   bindTelegramIdentityAndPendingInvite,
   claimVerificationSession,
+  clearTelegramUncertaintySuspension,
   completeVerificationSession,
   consumeLinkCodeRow,
   createLinkCodeRow,
@@ -41,12 +46,15 @@ import {
   hashSecretToken,
   listNotificationSubscribersFromDb,
   listTrackedTelegramMembers,
+  markTelegramUncertaintyAlerted,
   markVerificationSessionFailed,
   markVerificationSessionRetryable,
   recordAuditLog,
+  recordAuthoritativeVerificationSuccess,
   recordUnknownEntitlementState,
   resolveTier,
   setTelegramNotificationStatus,
+  suspendTelegramMemberForExpiredUncertainty,
   updateTelegramGroupMembership,
 } from '@/server/db';
 
@@ -94,7 +102,50 @@ const chatKey = (chatId: string | number) => `tg:chat:${chatId}`; // chatId -> w
 const codeKey = (codeHash: string) => `tg:code:${codeHash}`;
 const CODE_TTL_SEC = 600;
 const INVITE_TTL_SEC = 3600;
-const ENTITLEMENT_UNKNOWN_GRACE_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_ENTITLEMENT_UNKNOWN_MAX_WINDOW_MS = 6 * 60 * 60 * 1000; // 6 hours
+const HARD_CAP_ENTITLEMENT_UNKNOWN_MAX_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours max
+const DEFAULT_ENTITLEMENT_UNKNOWN_ALERT_FAILURES = 3;
+
+export interface TelegramUncertaintyPolicy {
+  maxUncertaintyWindowMs: number;
+  alertThresholdFailures: number;
+  alertThresholdMs: number;
+}
+
+export function getTelegramUncertaintyPolicy(
+  env: NodeJS.ProcessEnv = process.env
+): TelegramUncertaintyPolicy {
+  const rawWindow = env.TELEGRAM_UNKNOWN_MAX_WINDOW_MS
+    ? Number(env.TELEGRAM_UNKNOWN_MAX_WINDOW_MS)
+    : DEFAULT_ENTITLEMENT_UNKNOWN_MAX_WINDOW_MS;
+  const maxUncertaintyWindowMs =
+    Number.isFinite(rawWindow) && rawWindow >= 1_000
+      ? Math.min(HARD_CAP_ENTITLEMENT_UNKNOWN_MAX_WINDOW_MS, Math.floor(rawWindow))
+      : DEFAULT_ENTITLEMENT_UNKNOWN_MAX_WINDOW_MS;
+
+  const rawFailures = env.TELEGRAM_UNKNOWN_ALERT_FAILURES
+    ? Number(env.TELEGRAM_UNKNOWN_ALERT_FAILURES)
+    : DEFAULT_ENTITLEMENT_UNKNOWN_ALERT_FAILURES;
+  const alertThresholdFailures =
+    Number.isFinite(rawFailures) && rawFailures >= 1
+      ? Math.floor(rawFailures)
+      : DEFAULT_ENTITLEMENT_UNKNOWN_ALERT_FAILURES;
+
+  const defaultAlertMs = Math.min(30 * 60 * 1000, Math.floor(maxUncertaintyWindowMs / 2));
+  const rawAlertMs = env.TELEGRAM_UNKNOWN_ALERT_MS
+    ? Number(env.TELEGRAM_UNKNOWN_ALERT_MS)
+    : defaultAlertMs;
+  const alertThresholdMs =
+    Number.isFinite(rawAlertMs) && rawAlertMs >= 0
+      ? Math.min(maxUncertaintyWindowMs, Math.floor(rawAlertMs))
+      : defaultAlertMs;
+
+  return {
+    maxUncertaintyWindowMs,
+    alertThresholdFailures,
+    alertThresholdMs,
+  };
+}
 
 /** Alerts & bot webhook need bot credentials AND an active persistence store. */
 export const telegramConfigured = () =>
@@ -206,10 +257,33 @@ export function classifySendFailure(status: number, description = ''): 'blocked'
   return 'other';
 }
 
-export async function removeChatMember(
+export async function unbanChatMemberForRecovery(
   groupId: string,
   userId: number
 ): Promise<{ ok: boolean; error?: string }> {
+  let res = await tgCall('unbanChatMember', {
+    chat_id: normChat(groupId),
+    user_id: userId,
+    only_if_banned: true,
+  });
+  if (res.status === 429) {
+    await sleep(Math.min((res.retryAfter ?? 1) * 1000, 5_000));
+    res = await tgCall('unbanChatMember', {
+      chat_id: normChat(groupId),
+      user_id: userId,
+      only_if_banned: true,
+    });
+  }
+  if (!res.ok) {
+    return { ok: false, error: res.description || `HTTP ${res.status}` };
+  }
+  return { ok: true };
+}
+
+export async function removeChatMember(
+  groupId: string,
+  userId: number
+): Promise<{ ok: boolean; unbanned?: boolean; error?: string }> {
   const banRes = await tgCall('banChatMember', {
     chat_id: normChat(groupId),
     user_id: userId,
@@ -218,12 +292,13 @@ export async function removeChatMember(
     return { ok: false, error: banRes.description || `HTTP ${banRes.status}` };
   }
   // Unban immediately with only_if_banned=true so user is evicted without a permanent block if they re-qualify later.
-  await tgCall('unbanChatMember', {
-    chat_id: normChat(groupId),
-    user_id: userId,
-    only_if_banned: true,
-  });
-  return { ok: true };
+  const unbanRes = await unbanChatMemberForRecovery(groupId, userId);
+  if (!unbanRes.ok) {
+    console.warn(
+      `[TrenchLabs] Post-eviction unbanChatMember failed for user ${userId} in ${groupId}: ${unbanRes.error}`
+    );
+  }
+  return { ok: true, unbanned: unbanRes.ok };
 }
 
 export interface GeneratedInvite {
@@ -460,7 +535,7 @@ export async function handleTelegramVerification(
     // Recheck authoritative entitlement server-side
     const entitlement = await resolveUserEntitlement(wallet);
 
-    if (entitlement.tier === 'unknown') {
+    if (entitlement.tier === 'unknown' && !entitlement.isAdmin) {
       await markVerificationSessionRetryable(sessionId, 'entitlement_unavailable');
       return {
         replyText:
@@ -472,31 +547,34 @@ export async function handleTelegramVerification(
       };
     }
 
-    if (entitlement.tier === 'free') {
+    if (entitlement.tier === 'free' && !entitlement.isAdmin) {
       await markVerificationSessionRetryable(sessionId, 'not_eligible');
       return {
         replyText:
           `Your wallet ${shortWallet} doesn't currently qualify.\n\n` +
-          `• Member access: Hold at least $20 in $H42\n` +
-          `• Pro access: Stake $250 in $H42 for 90 days\n\n` +
+          `• Member access: Hold at least $25 in $H42 (first & last of each 5-post Alpha cohort)\n` +
+          `• Pro access: Stake $100 in $H42 for 60 days (all Alpha Calls, MAX Alpha & Submit Alpha)\n\n` +
           `Top up on the dashboard: ${dashboard}`,
         success: false,
         reason: 'not_eligible',
       };
     }
 
-    const qualifiedGroupTier: 'member' | 'pro' =
-      entitlement.membershipTier === 'pro' ? 'pro' : 'member';
+    const qualifiedGroupTier: 'member' | 'pro' = entitlement.isAdmin
+      ? targetTier
+      : entitlement.membershipTier === 'pro'
+      ? 'pro'
+      : 'member';
 
-    // Strict Member -> Pro gate enforcement: NEVER issue a Pro invite to a Member-only wallet
-    if (targetTier === 'pro' && qualifiedGroupTier !== 'pro') {
+    // Strict Member -> Pro gate enforcement for non-Admin wallets: NEVER issue a Pro invite to a Member-only wallet
+    if (!entitlement.isAdmin && targetTier === 'pro' && qualifiedGroupTier !== 'pro') {
       await markVerificationSessionRetryable(sessionId, 'pro_tier_required');
       return {
         replyText:
           `⚠️ <b>Pro Eligibility Not Met (${shortWallet})</b>\n\n` +
-          `Your wallet qualifies as <b>Member</b> (Hold at least $20 in $H42), but does not have an active Stake $250 in $H42 for 90 days position for Pro.\n\n` +
+          `Your wallet qualifies as <b>Member</b> (Hold at least $25 in $H42), but does not have an active Stake $100 in $H42 for 60 days position for Pro.\n\n` +
           `No Pro group invitation was generated.\n` +
-          `Start Member verification on your dashboard or stake $250 for Pro:\n` +
+          `Start Member verification on your dashboard or stake $100 for 60 days for Pro:\n` +
           `🔗 ${siteUrl}/dashboard/stake`,
         success: false,
         reason: 'pro_tier_required',
@@ -586,9 +664,12 @@ export async function handleTelegramVerification(
     }
 
     if (qualifiedGroupTier === 'pro') {
+      const verifiedHeading = entitlement.isAdmin && entitlement.membershipTier !== 'pro'
+        ? `✅ <b>Verified as ${formatTierLabel(entitlement.tier, true)}</b>`
+        : `✅ <b>Verified as PRO</b>`;
       return {
         replyText:
-          `✅ <b>Verified as PRO</b>\n\n` +
+          `${verifiedHeading}\n\n` +
           `Welcome to TrenchLabs Pro (${shortWallet}). Use your personal single-use link below to join the Pro community (expires in 60 minutes):\n` +
           `👉 ${invite.inviteLink}\n\n` +
           `Group status will update to <b>Joined</b> once you enter the group.\n` +
@@ -598,14 +679,17 @@ export async function handleTelegramVerification(
       };
     }
 
+    const memberHeading = entitlement.isAdmin && entitlement.membershipTier !== 'member'
+      ? `✅ <b>Verified as ${formatTierLabel(entitlement.tier, true)}</b>`
+      : `✅ <b>Verified as Member</b>`;
     return {
       replyText:
-        `✅ <b>Verified as Member</b>\n\n` +
+        `${memberHeading}\n\n` +
         `Welcome to TrenchLabsHQ (${shortWallet}). Use your personal single-use link below to join the Member community (expires in 60 minutes):\n` +
         `👉 ${invite.inviteLink}\n\n` +
         `Group status will update to <b>Joined</b> once you enter the group.\n` +
         `Private Notifications: <b>${formatNotifStatusLabel(bindRes.member.notification_status)}</b>\n\n` +
-        `Want Pro signals? Stake $250 in $H42 for 90 days on your dashboard:\n` +
+        `Want all Alpha Calls, MAX Alpha &amp; Submit Alpha? Stake $100 in $H42 for 60 days on your dashboard:\n` +
         `🔗 ${siteUrl}/dashboard/stake`,
       success: true,
       replyMarkup,
@@ -732,7 +816,7 @@ export async function handleTelegramChatMemberUpdate(
   // mappedStatus === 'joined' -> NEVER trust group event alone; recheck authoritative wallet entitlement
   const entitlement = await resolveUserEntitlement(member.wallet_address);
 
-  if (entitlement.tier === 'unknown') {
+  if (entitlement.tier === 'unknown' && !entitlement.isAdmin) {
     await recordUnknownEntitlementState(
       member.wallet_address,
       'Entitlement unavailable during Telegram group join validation'
@@ -740,7 +824,7 @@ export async function handleTelegramChatMemberUpdate(
     return { handled: true, action: 'deferred_unknown_entitlement' };
   }
 
-  const qualifiedForPro = entitlement.membershipTier === 'pro';
+  const qualifiedForPro = entitlement.membershipTier === 'pro' || entitlement.isAdmin;
   const qualifiedForMember = qualifiedForPro || entitlement.membershipTier === 'member';
 
   if (eventGroupTier === 'pro' && !qualifiedForPro) {
@@ -749,13 +833,13 @@ export async function handleTelegramChatMemberUpdate(
     await updateTelegramGroupMembership(member.wallet_address, {
       group_status: 'revoked',
       group_id: chatIdStr,
-      tier: entitlement.baseTier === 'member' ? 'member' : 'member',
+      tier: 'member',
       entitlement_tier: entitlement.tier,
-      revoked_reason: 'Wallet does not meet Pro $250 90-day stake requirement',
+      revoked_reason: 'Wallet does not meet Pro $100 60-day stake requirement',
     });
 
     if (member.telegram_chat_id) {
-      if (entitlement.baseTier === 'member') {
+      if (entitlement.membershipTier === 'member') {
         let memberLine = `Start Member verification from ${siteUrl}/dashboard.`;
         try {
           const mInvite = await createTelegramInviteWithMeta('member', userId);
@@ -776,7 +860,7 @@ export async function handleTelegramChatMemberUpdate(
           member.telegram_chat_id,
           `⚠️ <b>Pro Community Access Restricted</b>\n\n` +
             `Your wallet qualifies as <b>Member</b>, not <b>Pro</b>, so access to the Pro group was removed.\n\n` +
-            `${memberLine}\n\nTo unlock Pro, stake $250 in $H42 for 90 days: ${siteUrl}/dashboard/stake`
+            `${memberLine}\n\nTo unlock Pro, stake $100 in $H42 for 60 days: ${siteUrl}/dashboard/stake`
         );
       } else {
         await tgSend(
@@ -795,13 +879,13 @@ export async function handleTelegramChatMemberUpdate(
       group_status: 'revoked',
       group_id: chatIdStr,
       entitlement_tier: 'free',
-      revoked_reason: 'Wallet no longer holds $20 minimum in $H42',
+      revoked_reason: 'Wallet no longer holds $25 minimum in $H42',
     });
     if (member.telegram_chat_id) {
       await tgSend(
         member.telegram_chat_id,
         `⚠️ <b>Member Access Restricted</b>\n\n` +
-          `Your wallet does not currently hold at least $20 in $H42. Visit ${siteUrl}/dashboard to re-verify once qualified.`
+          `Your wallet does not currently hold at least $25 in $H42. Visit ${siteUrl}/dashboard to re-verify once qualified.`
       );
     }
     return { handled: true, action: 'revoked_unqualified_member' };
@@ -908,7 +992,7 @@ export async function handleStatusCommand(
   }
 
   const entitlement = await resolveUserEntitlement(member.wallet_address);
-  if (entitlement.tier === 'unknown') {
+  if (entitlement.tier === 'unknown' && !entitlement.isAdmin) {
     await recordUnknownEntitlementState(member.wallet_address);
   }
 
@@ -925,7 +1009,7 @@ export async function handleStatusCommand(
   const isQualified =
     entitlement.membershipTier === 'member' || entitlement.membershipTier === 'pro';
   const accessState =
-    entitlement.tier === 'unknown'
+    entitlement.tier === 'unknown' && !entitlement.isAdmin
       ? 'Temporarily Unavailable (Recheck Pending)'
       : !isQualified && !entitlement.isAdmin
       ? 'Inactive (Does Not Meet Eligibility)'
@@ -938,11 +1022,11 @@ export async function handleStatusCommand(
       : 'Admin Operational Link';
 
   let actionLine = '';
-  if (entitlement.tier === 'unknown') {
+  if (entitlement.tier === 'unknown' && !entitlement.isAdmin) {
     actionLine = '\n\nAction Required:\nOn-chain verification is temporarily unavailable. Run /status again shortly.';
-  } else if (entitlement.tier === 'free') {
+  } else if (entitlement.tier === 'free' && !entitlement.isAdmin) {
     actionLine =
-      `\n\nAction Required:\nYour wallet does not currently meet Member ($20 in $H42) or Pro ($250 staked 90d) eligibility. Check ${dashboard}.`;
+      `\n\nAction Required:\nYour wallet does not currently meet Member ($25 in $H42) or Pro ($100 staked 60d) eligibility. Check ${dashboard}.`;
   } else if (member.group_status === 'invite_pending') {
     actionLine = `\n\nAction Required:\nUse your personal invitation to join the ${communityName} community (or re-verify from ${dashboard} if expired).`;
   } else if (member.group_status !== 'joined') {
@@ -996,8 +1080,8 @@ export async function handleStartCommand(
         `1. Open ${dashboard}\n` +
         `2. Connect & verify your Solana wallet\n` +
         `3. Tap <b>Connect &amp; Verify Telegram</b> in Overview\n\n` +
-        `• Member Tier: Hold at least $20 in $H42\n` +
-        `• Pro Tier: Stake $250 in $H42 for 90 days`,
+        `• Member Tier: Hold at least $25 in $H42 (first & last of each 5-post Alpha cohort)\n` +
+        `• Pro Tier: Stake $100 in $H42 for 60 days (all Alpha Calls, MAX Alpha & Submit Alpha)`,
       replyMarkup: { inline_keyboard: [[{ text: 'Open Lab Analysis', url: dashboard }]] },
     };
   }
@@ -1046,8 +1130,8 @@ export function handleHelpCommand(): { text: string } {
     text:
       `<b>TrenchLabsHQ Bot</b>\n\n` +
       `Connect your wallet at ${siteUrl}/dashboard to verify access.\n\n` +
-      `• <b>Member Tier ($20 held):</b> Hold at least $20 in $H42 for terminal access & Member community\n` +
-      `• <b>Pro Tier ($250 staked):</b> Stake $250 in $H42 for 90 days for real-time alpha alerts & Pro group\n\n` +
+      `• <b>Member Tier ($25 held):</b> Hold at least $25 in $H42 for terminal access, Member community &amp; 40% Alpha alerts (first &amp; last of each 5-post cohort)\n` +
+      `• <b>Pro Tier ($100 staked, 60 days):</b> Stake $100 in $H42 for 60 days for 100% Alpha Calls, MAX Alpha, Submit Alpha &amp; Pro group\n\n` +
       `<b>Commands:</b>\n` +
       `/status — View wallet, tier, identity, community & notification status\n` +
       `/start — Connect or view verification status\n` +
@@ -1084,12 +1168,12 @@ export async function handleCallbackQuery(
       return { handled: true };
     }
     const entitlement = await resolveUserEntitlement(member.wallet_address);
-    if (entitlement.tier === 'unknown') {
+    if (entitlement.tier === 'unknown' && !entitlement.isAdmin) {
       await tgAnswerCallbackQuery(cb.id, 'Verification temporarily unavailable. Retry shortly.', true);
       return { handled: true };
     }
-    if (entitlement.tier === 'free') {
-      await tgAnswerCallbackQuery(cb.id, 'Member ($20+ $H42) or Pro ($250 staked) required for alerts.', true);
+    if (entitlement.tier === 'free' && !entitlement.isAdmin) {
+      await tgAnswerCallbackQuery(cb.id, 'Member ($25+ $H42) or Pro ($100 staked 60d) required for alerts.', true);
       return { handled: true };
     }
     await setPrivateNotificationsEnabled(member.wallet_address, true, {
@@ -1126,25 +1210,72 @@ export interface SweepResult {
   upgradedToPro: number;
   demotedToMember: number;
   evicted: number;
+  unknownDeferred: number;
+  unknownAlerts: number;
+  unknownExpiredRevoked: number;
+  recoveredFromUncertainty: number;
   errors: number;
   truncated: boolean;
 }
 
+export interface SweepOptions {
+  nowMs?: () => number;
+  maxUncertaintyWindowMs?: number;
+  alertThresholdFailures?: number;
+  alertThresholdMs?: number;
+  onAlert?: (alert: {
+    wallet: string;
+    consecutiveFailures: number;
+    elapsedUnknownMs: number;
+    reason: string;
+  }) => void;
+}
+
 /**
  * Recurring background reconciliation worker:
- * 1. Upgrades qualified Members who staked $250/90d to Pro (generates personal single-use Pro invite, never marks joined until confirmed).
- * 2. Downgrades Pro members whose 90-day stake expired: revokes Pro access, issues fresh dynamic Member invite (NEVER static URL, NEVER marks joined before acceptance).
+ * 1. Upgrades qualified Members who staked $100/60d to Pro (generates personal single-use Pro invite, never marks joined until confirmed).
+ * 2. Downgrades Pro members whose 60-day stake expired: revokes Pro access, issues fresh dynamic Member invite (NEVER static URL, NEVER marks joined before acceptance).
  * 3. Revokes access for users who fell to Free (removes from restricted groups, revokes restricted alerts, preserves identity record).
- * 4. Skips eviction/downgrade during 'unknown' entitlement errors within a bounded 24h grace policy.
+ * 4. Enforces bounded verification-uncertainty policy for UNKNOWN states:
+ *    - Temporary outage defers immediate removal.
+ *    - Repeated failures or elapsed alert threshold emit operational alerts.
+ *    - Expired uncertainty window revokes privileged Telegram access until fresh authoritative verification succeeds.
  */
-export async function sweepGroupMembers(budgetMs = 50_000): Promise<SweepResult> {
+export async function sweepGroupMembers(
+  budgetMs = 50_000,
+  options: SweepOptions = {}
+): Promise<SweepResult> {
   const siteUrl = getSiteUrl();
   const groups = getTelegramGroups();
+  const policyBase = getTelegramUncertaintyPolicy();
+  const policy: TelegramUncertaintyPolicy = {
+    maxUncertaintyWindowMs:
+      options.maxUncertaintyWindowMs !== undefined
+        ? Math.min(
+            HARD_CAP_ENTITLEMENT_UNKNOWN_MAX_WINDOW_MS,
+            Math.max(1_000, Math.floor(options.maxUncertaintyWindowMs))
+          )
+        : policyBase.maxUncertaintyWindowMs,
+    alertThresholdFailures:
+      options.alertThresholdFailures !== undefined
+        ? Math.max(1, Math.floor(options.alertThresholdFailures))
+        : policyBase.alertThresholdFailures,
+    alertThresholdMs:
+      options.alertThresholdMs !== undefined
+        ? Math.max(0, Math.floor(options.alertThresholdMs))
+        : policyBase.alertThresholdMs,
+  };
+  const nowFn = options.nowMs ?? Date.now;
+
   const result: SweepResult = {
     checked: 0,
     upgradedToPro: 0,
     demotedToMember: 0,
     evicted: 0,
+    unknownDeferred: 0,
+    unknownAlerts: 0,
+    unknownExpiredRevoked: 0,
+    recoveredFromUncertainty: 0,
     errors: 0,
     truncated: false,
   };
@@ -1159,12 +1290,12 @@ export async function sweepGroupMembers(budgetMs = 50_000): Promise<SweepResult>
   }
 
   try {
-    const started = Date.now();
+    const started = nowFn();
     const members = await listTrackedTelegramMembers();
     const BATCH = 10;
 
     for (let i = 0; i < members.length; i += BATCH) {
-      if (Date.now() - started > budgetMs) {
+      if (nowFn() - started > budgetMs) {
         result.truncated = true;
         break;
       }
@@ -1175,30 +1306,173 @@ export async function sweepGroupMembers(budgetMs = 50_000): Promise<SweepResult>
           try {
             if (isAdminWallet(m.wallet_address)) return;
 
+            const currentNowMs = nowFn();
+            const currentNowIso = new Date(currentNowMs).toISOString();
             const entitlement = await resolveUserEntitlement(m.wallet_address);
+            const userId = m.telegram_user_id as number;
+            const chatId = m.telegram_chat_id || userId;
+
             if (entitlement.tier === 'unknown') {
-              await recordUnknownEntitlementState(
+              const reason =
+                entitlement.reason || 'Temporary entitlement check error during sweep';
+              const updatedMember = await recordUnknownEntitlementState(
                 m.wallet_address,
-                entitlement.reason || 'Temporary entitlement check error during sweep'
+                reason,
+                currentNowIso
               );
-              const unknownSinceMs = m.entitlement_unknown_since
-                ? Date.parse(m.entitlement_unknown_since)
-                : Date.now();
-              if (Date.now() - unknownSinceMs <= ENTITLEMENT_UNKNOWN_GRACE_MS) {
+              const unknownSinceIso =
+                updatedMember?.entitlement_unknown_since ||
+                m.entitlement_unknown_since ||
+                currentNowIso;
+              const unknownSinceMs = Date.parse(unknownSinceIso);
+              const elapsedUnknownMs = Number.isFinite(unknownSinceMs)
+                ? Math.max(0, currentNowMs - unknownSinceMs)
+                : 0;
+              const consecutiveFailures =
+                updatedMember?.consecutive_unknown_failures ??
+                (m.consecutive_unknown_failures ?? 0) + 1;
+
+              const shouldAlert =
+                !updatedMember?.uncertainty_alerted_at &&
+                (consecutiveFailures >= policy.alertThresholdFailures ||
+                  elapsedUnknownMs >= policy.alertThresholdMs);
+
+              if (shouldAlert) {
+                result.unknownAlerts++;
+                await markTelegramUncertaintyAlerted(m.wallet_address, currentNowIso);
+                await recordAuditLog(
+                  'telegram_verification_uncertainty_alert',
+                  m.wallet_address,
+                  {
+                    consecutive_failures: consecutiveFailures,
+                    elapsed_unknown_ms: elapsedUnknownMs,
+                    max_window_ms: policy.maxUncertaintyWindowMs,
+                    reason,
+                  }
+                ).catch(() => {});
+                console.error(
+                  `[TrenchLabs Sweep ALERT] Persistent UNKNOWN verification for ${m.wallet_address}: failures=${consecutiveFailures}, elapsedMs=${elapsedUnknownMs}, reason=${reason}`
+                );
+                options.onAlert?.({
+                  wallet: m.wallet_address,
+                  consecutiveFailures,
+                  elapsedUnknownMs,
+                  reason,
+                });
+              }
+
+              if (elapsedUnknownMs < policy.maxUncertaintyWindowMs) {
+                result.unknownDeferred++;
                 console.warn(
                   `[TrenchLabs Sweep] Skipping ${m.wallet_address} due to RPC/oracle error (within grace window); eviction prevented`
                 );
                 return;
               }
-              console.warn(
-                `[TrenchLabs Sweep] Grace window exceeded for ${m.wallet_address}, still keeping safe pending recovery`
+
+              // Uncertainty window expired: revoke active privileged access until fresh authoritative proof returns.
+              const hasActivePrivilegedAccess =
+                m.in_group ||
+                m.group_status === 'joined' ||
+                m.group_status === 'invite_pending';
+
+              if (!hasActivePrivilegedAccess) {
+                return;
+              }
+
+              if (groups.pro) {
+                await removeChatMember(groups.pro, userId).catch(() => {});
+              }
+              if (groups.member) {
+                await removeChatMember(groups.member, userId).catch(() => {});
+              }
+              if (kvStoreEnabled()) {
+                await kvHDel(SUBS_KEY, m.wallet_address).catch(() => {});
+              }
+
+              const expireReason = `Verification uncertainty window expired (${Math.round(elapsedUnknownMs / 1000)}s); access suspended pending fresh authoritative verification`;
+              await suspendTelegramMemberForExpiredUncertainty(m.wallet_address, {
+                reason: expireReason,
+                nowIso: currentNowIso,
+              });
+              await recordAuditLog(
+                'telegram_uncertainty_window_expired_revoked',
+                m.wallet_address,
+                {
+                  consecutive_failures: consecutiveFailures,
+                  elapsed_unknown_ms: elapsedUnknownMs,
+                  reason,
+                }
+              ).catch(() => {});
+              result.unknownExpiredRevoked++;
+              result.evicted++;
+
+              await tgSend(
+                chatId,
+                `⚠️ <b>Access Temporarily Suspended</b>\n\n` +
+                  `We have been unable to authoritatively verify your on-chain eligibility for an extended period. For security, privileged community access is paused until verification recovers.\n\n` +
+                  `Once network verification resumes, eligible members will automatically receive a fresh invitation:\n` +
+                  `🔗 ${siteUrl}/dashboard`
               );
               return;
             }
 
             const currentTier = entitlement.baseTier;
-            const userId = m.telegram_user_id as number;
-            const chatId = m.telegram_chat_id || userId;
+            await recordAuthoritativeVerificationSuccess(
+              m.wallet_address,
+              entitlement.tier,
+              currentNowIso
+            );
+
+            // Recovery path after uncertainty-window suspension
+            if (m.uncertainty_suspended_at) {
+              if (currentTier === 'pro' || currentTier === 'member') {
+                const targetGroupId = currentTier === 'pro' ? groups.pro : groups.member;
+                if (targetGroupId) {
+                  const unbanRes = await unbanChatMemberForRecovery(targetGroupId, userId);
+                  if (!unbanRes.ok) {
+                    console.error(
+                      `[TrenchLabs Sweep] Recovery unban failed for ${m.wallet_address} in ${targetGroupId}: ${unbanRes.error}`
+                    );
+                    result.errors++;
+                    return;
+                  }
+                }
+
+                try {
+                  const recInvite = await createTelegramInviteWithMeta(currentTier, userId);
+                  await updateTelegramGroupMembership(m.wallet_address, {
+                    group_status: 'invite_pending',
+                    group_id: recInvite.groupId,
+                    tier: currentTier,
+                    entitlement_tier: entitlement.tier,
+                    invite_created_at: currentNowIso,
+                    invite_expires_at: recInvite.expiresAtIso,
+                    invite_link_hash: recInvite.inviteHash,
+                    pending_invite_link: recInvite.inviteLink,
+                  });
+                  await recordAuditLog(
+                    'telegram_recovered_after_uncertainty',
+                    m.wallet_address,
+                    { tier: currentTier }
+                  ).catch(() => {});
+                  result.recoveredFromUncertainty++;
+
+                  await tgSend(
+                    chatId,
+                    `✅ <b>Verification Restored (${currentTier.toUpperCase()})</b>\n\n` +
+                      `Authoritative on-chain verification succeeded. Rejoin the ${currentTier === 'pro' ? 'Pro' : 'Member'} community with your fresh single-use link (expires in 60 minutes):\n` +
+                      `👉 ${recInvite.inviteLink}`
+                  );
+                } catch (recErr) {
+                  console.warn('[TrenchLabs Sweep] Recovery invite generation failed:', recErr);
+                }
+                return;
+              }
+
+              // Recovered as FREE -> keep revoked (INELIGIBLE) and clear suspension marker
+              await clearTelegramUncertaintySuspension(m.wallet_address, currentNowIso);
+              return;
+            }
 
             // Case A: Member upgraded to PRO
             if (m.tier === 'member' && currentTier === 'pro' && m.group_status !== 'revoked') {
@@ -1222,7 +1496,7 @@ export async function sweepGroupMembers(budgetMs = 50_000): Promise<SweepResult>
                 await tgSend(
                   chatId,
                   `🎉 <b>Upgraded to PRO!</b>\n\n` +
-                    `Your active StakePoint $250 90-day stake qualifies you for the Pro community.\n\n` +
+                    `Your active StakePoint $100 60-day stake qualifies you for the Pro community.\n\n` +
                     `Join the Pro group with your single-use link (expires in 60 minutes):\n` +
                     `👉 ${proInvite.inviteLink}`
                 );
@@ -1267,9 +1541,9 @@ export async function sweepGroupMembers(budgetMs = 50_000): Promise<SweepResult>
                 await tgSend(
                   chatId,
                   `⚠️ <b>Your Pro Access Has Ended</b>\n\n` +
-                    `Your 90-day stake has ended. Because your wallet still holds $20+ in $H42, you remain qualified as a <b>Member</b>.\n\n` +
+                    `Your 60-day stake has ended. Because your wallet still holds $25+ in $H42, you remain qualified as a <b>Member</b>.\n\n` +
                     memberInviteLine +
-                    `To regain full Pro access and priority signals, re-stake at least $250 in $H42:\n` +
+                    `To regain full Pro access and all Alpha Calls, re-stake at least $100 in $H42 for 60 days:\n` +
                     `🔗 ${siteUrl}/dashboard/stake`
                 );
               } else {
@@ -1280,7 +1554,7 @@ export async function sweepGroupMembers(budgetMs = 50_000): Promise<SweepResult>
                 await updateTelegramGroupMembership(m.wallet_address, {
                   group_status: 'revoked',
                   entitlement_tier: 'free',
-                  revoked_reason: 'Pro stake ended and balance below $20 minimum',
+                  revoked_reason: 'Pro stake ended and balance below $25 minimum',
                   disable_notifications: true,
                 });
                 if (kvStoreEnabled()) {
@@ -1291,7 +1565,7 @@ export async function sweepGroupMembers(budgetMs = 50_000): Promise<SweepResult>
                 await tgSend(
                   chatId,
                   `⚠️ <b>Access Expired</b>\n\n` +
-                    `Your Pro stake has ended and your wallet no longer holds the minimum $20 in $H42.\n\n` +
+                    `Your Pro stake has ended and your wallet no longer holds the minimum $25 in $H42.\n\n` +
                     `Top up or re-stake on the dashboard to regain access:\n` +
                     `🔗 ${siteUrl}/dashboard`
                 );
@@ -1310,7 +1584,7 @@ export async function sweepGroupMembers(budgetMs = 50_000): Promise<SweepResult>
               await updateTelegramGroupMembership(m.wallet_address, {
                 group_status: 'revoked',
                 entitlement_tier: 'free',
-                revoked_reason: 'Wallet balance fell below $20 minimum',
+                revoked_reason: 'Wallet balance fell below $25 minimum',
                 disable_notifications: true,
               });
               if (kvStoreEnabled()) {
@@ -1320,7 +1594,7 @@ export async function sweepGroupMembers(budgetMs = 50_000): Promise<SweepResult>
 
               await tgSend(
                 chatId,
-                `⚠️ Your wallet no longer holds the minimum $20 in $H42 required for Member access. You have been removed from the Member group.\n\n` +
+                `⚠️ Your wallet no longer holds the minimum $25 in $H42 required for Member access. You have been removed from the Member group.\n\n` +
                   `Top up at ${siteUrl}/dashboard to get a new invite.`
               );
             }
@@ -1477,7 +1751,7 @@ export async function completeLink(
         : undefined;
 
     const entitlement = await resolveUserEntitlement(wallet);
-    if (entitlement.tier === 'unknown' || (!entitlement.isAdmin && entitlement.membershipTier === 'free')) {
+    if (!entitlement.isAdmin && (entitlement.tier === 'unknown' || entitlement.membershipTier === 'free')) {
       return null;
     }
 
@@ -1636,8 +1910,8 @@ export function formatCallMessage(r: AlphaRecord): string {
 }
 
 /**
- * Checks whether an alpha call is strictly reserved for Pro traders ($250 staked).
- * Pro-only calls (including MAX ALPHA or minTier === 'PRO') must never be sent or leaked to $20 Member tier users.
+ * Checks whether an alpha call is strictly reserved for Pro traders ($100 staked, 60-day lock).
+ * Pro-only calls (including MAX ALPHA or minTier === 'PRO') must never be sent or leaked to $25 Member tier users.
  */
 export function isProOnlyCall(r: AlphaRecord): boolean {
   return r.minTier === 'PRO' || Boolean(r.isMaxAlpha);
@@ -1650,290 +1924,130 @@ export interface FanoutResult {
   deferred: number;
 }
 
-export const DELAYED_MEMBER_CALLS_KEY = 'telegram:delayed_member_calls_v1';
-export const DELAYED_MEMBER_RECEIPTS_KEY_PREFIX = 'telegram:delayed_receipts_v1:';
-export const DELAYED_RECEIPT_TTL_SEC = 7 * 86_400;
-export const MEMBER_DELAY_MS = 5 * 60 * 1000; // 5 minutes
-
-export interface DelayedMemberCall {
-  callId: string;
-  call: AlphaRecord;
-  deliverAt: number; // timestamp ms
-  createdAt: number;
-}
-
-export interface DispatchDelayedMemberDeps {
-  nowMs?: () => number;
-  kvEnabled?: boolean;
-  kvLock?: typeof kvLock;
-  kvUnlock?: typeof kvUnlock;
-  kvHGetAll?: typeof kvHGetAll;
-  kvHDel?: typeof kvHDel;
-  kvSMembers?: typeof kvSMembers;
-  kvSAdd?: typeof kvSAdd;
-  kvExpire?: typeof kvExpire;
-  getSubscribers?: typeof getActiveNotificationSubscribers;
-  resolveTier?: typeof resolveTier;
+export interface NotifyCallOptions {
+  budgetMs?: number;
+  registry?: AlphaRecord[];
   sendFn?: typeof tgSend;
-  telegramConfigured?: () => boolean;
-  sleepMs?: (ms: number) => Promise<void>;
+  resolveTierFn?: typeof resolveTier;
+  getSubscribersFn?: typeof getActiveNotificationSubscribers;
+  telegramConfiguredFn?: () => boolean;
 }
 
-const localDelayedQueue = new Map<string, DelayedMemberCall>();
-const localDelayedReceipts = new Map<string, Set<string>>();
-let localDelayedDispatchLock = false;
+export const NOTIF_RECEIPTS_KEY_PREFIX = 'telegram:notif_receipts_v1:';
+export const NOTIF_RECEIPT_TTL_SEC = 7 * 86_400;
 
-export async function enqueueDelayedMemberCall(r: AlphaRecord): Promise<void> {
-  const deliverAt = Date.now() + MEMBER_DELAY_MS;
-  const item: DelayedMemberCall = {
-    callId: r.id,
-    call: r,
-    deliverAt,
-    createdAt: Date.now(),
-  };
+const localNotifReceipts = new Map<string, Set<string>>();
 
+export function resetLocalNotificationReceiptsForTests(): void {
+  localNotifReceipts.clear();
+}
+
+function receiptKeyFor(notificationType: string, callId: string): string {
+  return `${NOTIF_RECEIPTS_KEY_PREFIX}${notificationType}:${callId}`;
+}
+
+async function loadDeliveredWallets(notificationType: string, callId: string): Promise<Set<string>> {
+  const key = receiptKeyFor(notificationType, callId);
   if (kvStoreEnabled()) {
     try {
-      await kvHSet(DELAYED_MEMBER_CALLS_KEY, r.id, JSON.stringify(item));
-    } catch (err) {
-      console.error('[TrenchLabs] Failed to enqueue delayed member call to KV:', err);
-      localDelayedQueue.set(r.id, item);
+      return new Set(await kvSMembers(key));
+    } catch {
+      return new Set(localNotifReceipts.get(key) ?? []);
     }
-  } else {
-    localDelayedQueue.set(r.id, item);
   }
-
-  // Node runtime local fallback timer
-  if (typeof setTimeout !== 'undefined') {
-    const timer = setTimeout(() => {
-      dispatchDelayedMemberCalls().catch((e) =>
-        console.error('[TrenchLabs] Timer dispatchDelayedMemberCalls error:', e)
-      );
-    }, MEMBER_DELAY_MS);
-    if (timer && typeof timer.unref === 'function') timer.unref();
-  }
+  return new Set(localNotifReceipts.get(key) ?? []);
 }
 
-export async function dispatchDelayedMemberCalls(
-  budgetMs = 50_000,
-  deps: DispatchDelayedMemberDeps = {}
-): Promise<{ dispatched: number; pending: number }> {
-  const isTgReady = deps.telegramConfigured ?? telegramConfigured;
-  if (!isTgReady()) return { dispatched: 0, pending: 0 };
-  const siteUrl = getSiteUrl();
-
-  const useKv = deps.kvEnabled ?? kvStoreEnabled();
-  const nowFn = deps.nowMs ?? Date.now;
-  const lockFn = deps.kvLock ?? kvLock;
-  const unlockFn = deps.kvUnlock ?? kvUnlock;
-  const hGetAllFn = deps.kvHGetAll ?? kvHGetAll;
-  const hDelFn = deps.kvHDel ?? kvHDel;
-  const sMembersFn = deps.kvSMembers ?? kvSMembers;
-  const sAddFn = deps.kvSAdd ?? kvSAdd;
-  const expireFn = deps.kvExpire ?? kvExpire;
-  const getSubsFn = deps.getSubscribers ?? getActiveNotificationSubscribers;
-  const resolveTierFn = deps.resolveTier ?? resolveTier;
-  const sendFn = deps.sendFn ?? tgSend;
-  const sleepFn = deps.sleepMs ?? sleep;
-
-  const lockKey = 'lock:dispatch_delayed_member_calls';
-  const lockToken = crypto.randomUUID();
-  let locked = false;
-  let localLocked = false;
-  if (useKv) {
-    locked = await lockFn(lockKey, lockToken, 65);
-    if (!locked) {
-      return { dispatched: 0, pending: 0 };
+async function recordDeliveredWallet(
+  notificationType: string,
+  callId: string,
+  wallet: string
+): Promise<void> {
+  const key = receiptKeyFor(notificationType, callId);
+  if (kvStoreEnabled()) {
+    try {
+      const added = await kvSAdd(key, wallet);
+      if (added === 1) {
+        await kvExpire(key, NOTIF_RECEIPT_TTL_SEC).catch(() => {});
+      }
+      return;
+    } catch {
+      // Fall back to in-process receipt map if KV write fails
     }
+  }
+  let set = localNotifReceipts.get(key);
+  if (!set) {
+    set = new Set<string>();
+    localNotifReceipts.set(key, set);
+  }
+  set.add(wallet);
+}
+
+async function resolveEvaluatedRegistry(
+  call: AlphaRecord,
+  providedRegistry?: AlphaRecord[]
+): Promise<AlphaRecord[]> {
+  let base: AlphaRecord[];
+  if (providedRegistry) {
+    base = providedRegistry;
   } else {
-    if (localDelayedDispatchLock) {
-      return { dispatched: 0, pending: 0 };
-    }
-    localDelayedDispatchLock = true;
-    localLocked = true;
-  }
-
-  try {
-    const startedAt = nowFn();
-    const now = startedAt;
-    let items: DelayedMemberCall[] = [];
-    if (useKv) {
-      const rawMap = await hGetAllFn(DELAYED_MEMBER_CALLS_KEY);
-      items = Object.entries(rawMap || {})
-        .map(([, rawStr]) => {
-          try {
-            return JSON.parse(rawStr) as DelayedMemberCall;
-          } catch {
-            return null;
-          }
-        })
-        .filter((x): x is DelayedMemberCall => x !== null);
-    } else {
-      items = Array.from(localDelayedQueue.values());
-    }
-
-    const due = items.filter((it) => it.deliverAt <= now);
-    if (due.length === 0) {
-      return { dispatched: 0, pending: items.length };
-    }
-
-    const subs = Object.entries(await getSubsFn());
-    const prefsByWallet = await loadSubscriberPreferencesMap();
-    const keyboard = { inline_keyboard: [[{ text: 'Open terminal', url: `${siteUrl}/dashboard` }]] };
-    const BATCH = 20;
-    let dispatchedCount = 0;
-    let completedDueCount = 0;
-    let budgetExhausted = false;
-
-    for (const item of due) {
-      if (budgetExhausted || nowFn() - startedAt > budgetMs) {
-        budgetExhausted = true;
-        break;
-      }
-
-      // Pro-only calls must never be dispatched to $20 Member tier subscribers
-      if (isProOnlyCall(item.call)) {
-        if (useKv) await hDelFn(DELAYED_MEMBER_CALLS_KEY, item.callId).catch(() => {});
-        localDelayedQueue.delete(item.callId);
-        localDelayedReceipts.delete(item.callId);
-        completedDueCount++;
-        continue;
-      }
-
-      const receiptKey = `${DELAYED_MEMBER_RECEIPTS_KEY_PREFIX}${item.callId}`;
-      const delivered = new Set<string>(
-        useKv
-          ? await sMembersFn(receiptKey)
-          : Array.from(localDelayedReceipts.get(item.callId) ?? [])
-      );
-      if (!useKv && !localDelayedReceipts.has(item.callId)) {
-        localDelayedReceipts.set(item.callId, new Set<string>());
-      }
-
-      const recordDurableReceipt = async (wallet: string): Promise<void> => {
-        if (useKv) {
-          const added = await sAddFn(receiptKey, wallet);
-          if (added === 1) {
-            await expireFn(receiptKey, DELAYED_RECEIPT_TTL_SEC).catch(() => {});
-          }
-          delivered.add(wallet);
-        } else {
-          let localSet = localDelayedReceipts.get(item.callId);
-          if (!localSet) {
-            localSet = new Set<string>();
-            localDelayedReceipts.set(item.callId, localSet);
-          }
-          localSet.add(wallet);
-          delivered.add(wallet);
-        }
-      };
-
-      const text = formatCallMessage(item.call);
-      let itemIncomplete = false;
-
-      for (let i = 0; i < subs.length; i += BATCH) {
-        if (nowFn() - startedAt > budgetMs) {
-          itemIncomplete = true;
-          budgetExhausted = true;
-          break;
-        }
-
-        await Promise.all(
-          subs.slice(i, i + BATCH).map(async ([wallet, chatId]) => {
-            try {
-              if (delivered.has(wallet)) {
-                // Subscriber already has a durable delivery receipt
-                return;
-              }
-              const tier = await resolveTierFn(wallet);
-              // Only deliver to verified Member tier holders ($20+ held); never unknown/free
-              if (tier !== 'member') return;
-              const subPrefs = prefsByWallet.get(wallet) ?? DEFAULT_NOTIFICATION_PREFERENCES;
-              if (!shouldDeliverCallNotification(subPrefs, 'new_calls', item.call.chain)) {
-                await recordDurableReceipt(wallet);
-                return;
-              }
-
-              const res = await sendFn(chatId, text, { parse_mode: 'HTML', reply_markup: keyboard });
-              if (res.ok) {
-                await recordDurableReceipt(wallet);
-                dispatchedCount++;
-              } else if (classifySendFailure(res.status, res.description) === 'blocked') {
-                await disableTelegramNotificationsByChatId(chatId, 'blocked').catch(() => {});
-                if (useKv) await hDelFn(SUBS_KEY, wallet).catch(() => {});
-                await recordDurableReceipt(wallet);
-              } else {
-                // Transient send failure: retain item in delayed queue without marking receipt so next run retries
-                itemIncomplete = true;
-              }
-            } catch (err) {
-              console.error('[TrenchLabs] Delayed member send error:', err);
-              itemIncomplete = true;
-            }
-          })
-        );
-        if (!itemIncomplete && nowFn() - startedAt <= budgetMs && i + BATCH < subs.length) {
-          await sleepFn(1_100);
-        }
-      }
-
-      // Only delete delayed call hash entry after all eligible subscribers completed without transient failures
-      if (!itemIncomplete) {
-        if (useKv) await hDelFn(DELAYED_MEMBER_CALLS_KEY, item.callId).catch(() => {});
-        localDelayedQueue.delete(item.callId);
-        localDelayedReceipts.delete(item.callId);
-        completedDueCount++;
-      }
-    }
-
-    return { dispatched: dispatchedCount, pending: Math.max(0, items.length - completedDueCount) };
-  } finally {
-    if (locked) {
-      await unlockFn(lockKey, lockToken).catch(() => {});
-    }
-    if (localLocked) {
-      localDelayedDispatchLock = false;
+    try {
+      base = await loadCallsRegistry();
+    } catch {
+      base = [];
     }
   }
+  return base.some((item) => item.id === call.id) ? base : [...base, call];
+}
+
+function parseNotifyOptions(budgetOrOptions: number | NotifyCallOptions): NotifyCallOptions {
+  if (typeof budgetOrOptions === 'number') {
+    return { budgetMs: budgetOrOptions };
+  }
+  return budgetOrOptions ?? {};
 }
 
 /**
- * Sends a new call to subscribed holders independently of community group membership.
- * PRO tier ($250 staked 90d) & Admin get INSTANT delivery.
- * MEMBER tier ($20 held) receives general non-Pro calls after a 5-minute delay.
- * FREE & UNKNOWN tiers never receive calls.
+ * Sends a newly published call to subscribed holders independently of community group membership.
+ * - Draft/unpublished calls never notify anyone.
+ * - Admin (`isAdminWallet`) receives all published call notifications regardless of holdings/tier.
+ * - PRO tier ($100 staked, 60-day lock) receives every published Alpha & MAX Alpha call immediately.
+ * - MEMBER tier ($25 held) receives only standard Alpha Calls selected by the shared 5-post cohort rule
+ *   (positions 1 and 5), dispatched immediately with zero 5-minute delay.
+ * - FREE & UNKNOWN tiers never receive calls.
+ * Uses durable per-(notificationType, callId, wallet) receipts to prevent duplicate sends across retries.
  */
-const notifiedNewCallIds = new Set<string>();
-
-async function claimNewCallNotification(callId: string): Promise<boolean> {
-  if (!callId) return false;
-  if (KV_CONFIGURED) {
-    try {
-      return await kvLock(`telegram:new_call:${callId}`, '1', 30 * 86400);
-    } catch {
-      return false;
-    }
-  }
-  if (notifiedNewCallIds.has(callId)) return false;
-  notifiedNewCallIds.add(callId);
-  return true;
-}
-
-export async function notifyNewCall(r: AlphaRecord, budgetMs = 50_000): Promise<FanoutResult> {
+export async function notifyNewCall(
+  r: AlphaRecord,
+  budgetOrOptions: number | NotifyCallOptions = 50_000
+): Promise<FanoutResult> {
   const result: FanoutResult = { sent: 0, skipped: 0, removed: 0, deferred: 0 };
-  if (!telegramConfigured()) return result;
-  if (!(await claimNewCallNotification(r.id))) return result;
+  const opts = parseNotifyOptions(budgetOrOptions);
+  const isTgReady = opts.telegramConfiguredFn ?? telegramConfigured;
+  if (!isTgReady()) return result;
+
+  // Never dispatch notifications for drafts or archived records.
+  if (resolvePublishStatus(r) !== 'PUBLISHED') {
+    return result;
+  }
+
+  const budgetMs = opts.budgetMs ?? 50_000;
+  const sendFn = opts.sendFn ?? tgSend;
+  const resolveTierFn = opts.resolveTierFn ?? resolveTier;
+  const getSubsFn = opts.getSubscribersFn ?? getActiveNotificationSubscribers;
 
   const siteUrl = getSiteUrl();
   const isProOnly = isProOnlyCall(r);
+  const evaluatedRegistry = isProOnly ? [] : await resolveEvaluatedRegistry(r, opts.registry);
+  const memberEligible = !isProOnly && isAlphaCallSelectedForMember(r.id, evaluatedRegistry);
+
   const started = Date.now();
-  const subs = Object.entries(await getActiveNotificationSubscribers());
+  const subs = Object.entries(await getSubsFn());
   const prefsByWallet = await loadSubscriberPreferencesMap();
+  const delivered = await loadDeliveredWallets('new_call', r.id);
   const text = formatCallMessage(r);
   const keyboard = { inline_keyboard: [[{ text: 'Open terminal', url: `${siteUrl}/dashboard` }]] };
   const BATCH = 20;
-
-  let hasMembersToDelay = false;
 
   for (let i = 0; i < subs.length; i += BATCH) {
     if (Date.now() - started > budgetMs) {
@@ -1944,26 +2058,25 @@ export async function notifyNewCall(r: AlphaRecord, budgetMs = 50_000): Promise<
     await Promise.all(
       subs.slice(i, i + BATCH).map(async ([wallet, chatId]) => {
         try {
-          const tier = await resolveTier(wallet);
-
-          if (tier === 'free' || tier === 'unknown') {
+          if (delivered.has(wallet)) {
             result.skipped++;
             return;
           }
 
-          if (tier === 'member') {
-            // Pro-only & Max Alpha calls are NEVER delivered to Member tier (neither instant nor delayed)
-            if (isProOnly) {
-              result.skipped++;
-              return;
-            }
-            // Member tier receives general calls after 5 minutes
-            hasMembersToDelay = true;
+          const isAdmin = isAdminWallet(wallet);
+          const tier = isAdmin ? null : await resolveTierFn(wallet);
+
+          if (!isAdmin && (tier === 'free' || tier === 'unknown')) {
+            result.skipped++;
             return;
           }
 
-          // Strict check: only Pro & Admin reach instant delivery
-          if (tier !== 'pro') {
+          if (!isAdmin && tier === 'member' && !memberEligible) {
+            result.skipped++;
+            return;
+          }
+
+          if (!isAdmin && tier !== 'pro' && tier !== 'member') {
             result.skipped++;
             return;
           }
@@ -1974,16 +2087,34 @@ export async function notifyNewCall(r: AlphaRecord, budgetMs = 50_000): Promise<
             return;
           }
 
-          const res = await tgSend(chatId, text, { parse_mode: 'HTML', reply_markup: keyboard });
-          if (res.ok) {
-            result.sent++;
-          } else if (classifySendFailure(res.status, res.description) === 'blocked') {
-            await disableTelegramNotificationsByChatId(chatId, 'blocked').catch(() => {});
-            await unlinkWallet(wallet);
-            result.removed++;
-          } else {
-            console.error('[TrenchLabs] Alert send failed:', res.status, res.description);
-            result.skipped++;
+          const sendLockKey = `lock:notif:new_call:${r.id}:${wallet}`;
+          const lockToken = crypto.randomUUID();
+          const useLock = kvStoreEnabled();
+          if (useLock) {
+            const acquired = await kvLock(sendLockKey, lockToken, 30).catch(() => false);
+            if (!acquired) {
+              result.skipped++;
+              return;
+            }
+          }
+          try {
+            const res = await sendFn(chatId, text, { parse_mode: 'HTML', reply_markup: keyboard });
+            if (res.ok) {
+              await recordDeliveredWallet('new_call', r.id, wallet);
+              delivered.add(wallet);
+              result.sent++;
+            } else if (classifySendFailure(res.status, res.description) === 'blocked') {
+              await disableTelegramNotificationsByChatId(chatId, 'blocked').catch(() => {});
+              await unlinkWallet(wallet);
+              result.removed++;
+            } else {
+              console.error('[TrenchLabs] Alert send failed:', res.status, res.description);
+              result.skipped++;
+            }
+          } finally {
+            if (useLock) {
+              await kvUnlock(sendLockKey, lockToken).catch(() => {});
+            }
           }
         } catch (err) {
           console.error('[TrenchLabs] Alert fan-out error:', err);
@@ -1992,11 +2123,6 @@ export async function notifyNewCall(r: AlphaRecord, budgetMs = 50_000): Promise<
       })
     );
     if (i + BATCH < subs.length) await sleep(1_100);
-  }
-
-  // Enqueue 5-minute delayed alert for Member tier ONLY if this call is NOT Pro-only
-  if (!isProOnly && (hasMembersToDelay || subs.length > 0)) {
-    await enqueueDelayedMemberCall(r);
   }
 
   return result;
@@ -2039,16 +2165,29 @@ export async function notifyTpTriggered(
   r: AlphaRecord,
   targetLabel: string,
   currentMcStr: string,
-  budgetMs = 50_000
+  budgetOrOptions: number | NotifyCallOptions = 50_000
 ): Promise<FanoutResult> {
   const result: FanoutResult = { sent: 0, skipped: 0, removed: 0, deferred: 0 };
-  if (!telegramConfigured()) return result;
+  const opts = parseNotifyOptions(budgetOrOptions);
+  const isTgReady = opts.telegramConfiguredFn ?? telegramConfigured;
+  if (!isTgReady()) return result;
+  if (resolvePublishStatus(r) !== 'PUBLISHED') return result;
 
+  const budgetMs = opts.budgetMs ?? 50_000;
+  const sendFn = opts.sendFn ?? tgSend;
+  const resolveTierFn = opts.resolveTierFn ?? resolveTier;
+  const getSubsFn = opts.getSubscribersFn ?? getActiveNotificationSubscribers;
+
+  const notifType = `tp_${targetLabel.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
   const siteUrl = getSiteUrl();
   const isProOnly = isProOnlyCall(r);
+  const evaluatedRegistry = isProOnly ? [] : await resolveEvaluatedRegistry(r, opts.registry);
+  const memberEligible = !isProOnly && isAlphaCallSelectedForMember(r.id, evaluatedRegistry);
+
   const started = Date.now();
-  const subs = Object.entries(await getActiveNotificationSubscribers());
+  const subs = Object.entries(await getSubsFn());
   const prefsByWallet = await loadSubscriberPreferencesMap();
+  const delivered = await loadDeliveredWallets(notifType, r.id);
   const text = formatTpTriggeredMessage(r, targetLabel, currentMcStr);
   const keyboard = { inline_keyboard: [[{ text: 'View on Terminal', url: `${siteUrl}/dashboard` }]] };
   const BATCH = 20;
@@ -2061,13 +2200,17 @@ export async function notifyTpTriggered(
     await Promise.all(
       subs.slice(i, i + BATCH).map(async ([wallet, chatId]) => {
         try {
-          const tier = await resolveTier(wallet);
-          if (tier === 'free' || tier === 'unknown') {
+          if (delivered.has(wallet)) {
             result.skipped++;
             return;
           }
-          // If this call is Pro-only, do not notify Member tier
-          if (isProOnly && tier !== 'pro') {
+          const isAdmin = isAdminWallet(wallet);
+          const tier = isAdmin ? null : await resolveTierFn(wallet);
+          if (!isAdmin && (tier === 'free' || tier === 'unknown')) {
+            result.skipped++;
+            return;
+          }
+          if (!isAdmin && tier === 'member' && (isProOnly || !memberEligible)) {
             result.skipped++;
             return;
           }
@@ -2076,8 +2219,10 @@ export async function notifyTpTriggered(
             result.skipped++;
             return;
           }
-          const res = await tgSend(chatId, text, { parse_mode: 'HTML', reply_markup: keyboard });
+          const res = await sendFn(chatId, text, { parse_mode: 'HTML', reply_markup: keyboard });
           if (res.ok) {
+            await recordDeliveredWallet(notifType, r.id, wallet);
+            delivered.add(wallet);
             result.sent++;
           } else if (classifySendFailure(res.status, res.description) === 'blocked') {
             await disableTelegramNotificationsByChatId(chatId, 'blocked').catch(() => {});
@@ -2101,16 +2246,28 @@ export async function notifyTpTriggered(
 export async function notifySlTriggered(
   r: AlphaRecord,
   currentMcStr: string,
-  budgetMs = 50_000
+  budgetOrOptions: number | NotifyCallOptions = 50_000
 ): Promise<FanoutResult> {
   const result: FanoutResult = { sent: 0, skipped: 0, removed: 0, deferred: 0 };
-  if (!telegramConfigured()) return result;
+  const opts = parseNotifyOptions(budgetOrOptions);
+  const isTgReady = opts.telegramConfiguredFn ?? telegramConfigured;
+  if (!isTgReady()) return result;
+  if (resolvePublishStatus(r) !== 'PUBLISHED') return result;
+
+  const budgetMs = opts.budgetMs ?? 50_000;
+  const sendFn = opts.sendFn ?? tgSend;
+  const resolveTierFn = opts.resolveTierFn ?? resolveTier;
+  const getSubsFn = opts.getSubscribersFn ?? getActiveNotificationSubscribers;
 
   const siteUrl = getSiteUrl();
   const isProOnly = isProOnlyCall(r);
+  const evaluatedRegistry = isProOnly ? [] : await resolveEvaluatedRegistry(r, opts.registry);
+  const memberEligible = !isProOnly && isAlphaCallSelectedForMember(r.id, evaluatedRegistry);
+
   const started = Date.now();
-  const subs = Object.entries(await getActiveNotificationSubscribers());
+  const subs = Object.entries(await getSubsFn());
   const prefsByWallet = await loadSubscriberPreferencesMap();
+  const delivered = await loadDeliveredWallets('sl', r.id);
   const text = formatSlTriggeredMessage(r, currentMcStr);
   const keyboard = { inline_keyboard: [[{ text: 'View on Terminal', url: `${siteUrl}/dashboard` }]] };
   const BATCH = 20;
@@ -2123,13 +2280,17 @@ export async function notifySlTriggered(
     await Promise.all(
       subs.slice(i, i + BATCH).map(async ([wallet, chatId]) => {
         try {
-          const tier = await resolveTier(wallet);
-          if (tier === 'free' || tier === 'unknown') {
+          if (delivered.has(wallet)) {
             result.skipped++;
             return;
           }
-          // If this call is Pro-only, do not notify Member tier
-          if (isProOnly && tier !== 'pro') {
+          const isAdmin = isAdminWallet(wallet);
+          const tier = isAdmin ? null : await resolveTierFn(wallet);
+          if (!isAdmin && (tier === 'free' || tier === 'unknown')) {
+            result.skipped++;
+            return;
+          }
+          if (!isAdmin && tier === 'member' && (isProOnly || !memberEligible)) {
             result.skipped++;
             return;
           }
@@ -2138,8 +2299,10 @@ export async function notifySlTriggered(
             result.skipped++;
             return;
           }
-          const res = await tgSend(chatId, text, { parse_mode: 'HTML', reply_markup: keyboard });
+          const res = await sendFn(chatId, text, { parse_mode: 'HTML', reply_markup: keyboard });
           if (res.ok) {
+            await recordDeliveredWallet('sl', r.id, wallet);
+            delivered.add(wallet);
             result.sent++;
           } else if (classifySendFailure(res.status, res.description) === 'blocked') {
             await disableTelegramNotificationsByChatId(chatId, 'blocked').catch(() => {});

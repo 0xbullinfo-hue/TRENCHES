@@ -31,7 +31,7 @@ import {
   verifySourceSubmissionForPublish,
 } from '@/server/alpha-submissions';
 import { clientIp, rateLimit } from '@/server/ratelimit';
-import { notifyNewCall, dispatchDelayedMemberCalls } from '@/server/telegram';
+import { notifyNewCall } from '@/server/telegram';
 import { getMarketData } from '@/server/market-data';
 import { hydrateAlphaItems } from '@/server/market-view';
 import type {
@@ -123,6 +123,7 @@ function tooMany(retryAfter: number) {
 const storeDown = () => err(502, 'STORE_UNAVAILABLE', 'Calls store unavailable. Retry shortly.');
 
 async function buildAdminMutationAlphasResponse(wallet: string, registry: AlphaRecord[]) {
+  const isAdmin = isAdminWallet(wallet);
   const entitlement = await resolveWalletEntitlement(wallet);
   const resolvedTierId: TierId =
     entitlement.membershipTier === 'pro'
@@ -131,9 +132,11 @@ async function buildAdminMutationAlphasResponse(wallet: string, registry: AlphaR
       ? 'LAB_MEMBER'
       : 'LOCKED';
   const items =
-    resolvedTierId === 'LOCKED'
+    resolvedTierId === 'LOCKED' && !isAdmin
       ? []
-      : await hydrateAlphaItems(await alphasForTier(resolvedTierId, Date.now(), registry, false, false));
+      : await hydrateAlphaItems(
+          await alphasForTier(resolvedTierId, Date.now(), registry, isAdmin, false)
+        );
   const adminItems = await hydrateAlphaItems(
     await alphasForTier('PRO', Date.now(), registry, true, true)
   );
@@ -182,14 +185,18 @@ export async function GET(req: NextRequest) {
   const userTier = entitlement.membershipTier;
   if (scope !== 'admin' && !isAdmin) {
     if (userTier === 'unknown') {
-      return err(502, 'RPC_UNAVAILABLE', 'Solana RPC unavailable. Retry shortly.');
+      return err(
+        502,
+        'RPC_UNAVAILABLE',
+        entitlement.downgradeReason || 'On-chain eligibility verification is temporarily unavailable. Retry shortly.'
+      );
     }
     if (userTier === 'free') {
       return NextResponse.json(
         {
           ok: false,
           error: 'ACCESS_DENIED_ZERO_BALANCE',
-          message: `Access restricted. Holding at least $20 worth of $H42 (${GENESIS_MINT}) or staking $250 on StakePoint is required.`,
+          message: `Access restricted. Holding at least $25 worth of $H42 (${GENESIS_MINT}) or staking $100 on StakePoint for 60 days is required.`,
           balance,
           items: [],
         },
@@ -257,15 +264,6 @@ export async function GET(req: NextRequest) {
     serverTime: new Date().toISOString(),
     verifiedUsersCount,
   };
-
-  after(() => {
-    dispatchDelayedMemberCalls().catch((e) =>
-      console.error(
-        '[TrenchLabs API] Background delayed member dispatch error:',
-        e
-      )
-    );
-  });
 
   return NextResponse.json(body, { headers: NO_STORE });
 }
@@ -630,17 +628,23 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const updatedRegistry = await loadCallsRegistry();
     // Push to Telegram subscribers AFTER the response is sent (only when published, never for drafts).
     if (actualPublishStatus === 'PUBLISHED') {
       try {
-        after(() => notifyNewCall(newRecord).catch((e) => console.error('[TrenchLabs] Telegram fan-out failed:', e)));
+        after(() =>
+          notifyNewCall(newRecord, { registry: updatedRegistry }).catch((e) =>
+            console.error('[TrenchLabs] Telegram fan-out failed:', e)
+          )
+        );
       } catch {
         // Fallback when invoked outside Next.js request async scope (e.g. direct route unit tests)
-        void notifyNewCall(newRecord).catch((e) => console.error('[TrenchLabs] Telegram fan-out failed:', e));
+        void notifyNewCall(newRecord, { registry: updatedRegistry }).catch((e) =>
+          console.error('[TrenchLabs] Telegram fan-out failed:', e)
+        );
       }
     }
 
-    const updatedRegistry = await loadCallsRegistry();
     return NextResponse.json(
       {
         ...(await buildAdminMutationAlphasResponse(ADMIN_WALLET, updatedRegistry)),
@@ -1030,6 +1034,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     let reconciliationPending = false;
+    const updatedRegistry = await loadCallsRegistry();
     if (lockResult.newlyPublished) {
       const recordToNotify = lockResult.newlyPublished;
       if (recordToNotify.sourceSubmissionId) {
@@ -1046,13 +1051,18 @@ export async function PATCH(req: NextRequest) {
         }
       }
       try {
-        after(() => notifyNewCall(recordToNotify).catch((e) => console.error('[TrenchLabs] Telegram fan-out failed:', e)));
+        after(() =>
+          notifyNewCall(recordToNotify, { registry: updatedRegistry }).catch((e) =>
+            console.error('[TrenchLabs] Telegram fan-out failed:', e)
+          )
+        );
       } catch {
-        void notifyNewCall(recordToNotify).catch((e) => console.error('[TrenchLabs] Telegram fan-out failed:', e));
+        void notifyNewCall(recordToNotify, { registry: updatedRegistry }).catch((e) =>
+          console.error('[TrenchLabs] Telegram fan-out failed:', e)
+        );
       }
     }
 
-    const updatedRegistry = await loadCallsRegistry();
     return NextResponse.json(
       {
         ...(await buildAdminMutationAlphasResponse(ADMIN_WALLET, updatedRegistry)),

@@ -13,6 +13,7 @@ import {
   kvSetIfLocked,
 } from '@/server/kv';
 import path from 'path';
+import { resolveDataPath } from '@/server/data-dir';
 import type {
   AlphaArtTheme,
   AlphaCategory,
@@ -36,6 +37,7 @@ import {
 } from '@/lib/config';
 import type { TierId } from '@/lib/tiers';
 import { TIERS } from '@/lib/tiers';
+import { selectMemberAlphaCalls } from '@/server/member-alpha-selection';
 
 export interface AlphaRecord {
   id: string;
@@ -132,7 +134,7 @@ export function buildTakeProfits(
 
 const DEFAULT_REGISTRY: AlphaRecord[] = [];
 
-const DATA_FILE_PATH = path.join(process.cwd(), 'data', 'calls.json');
+const getCallsFilePath = () => resolveDataPath('calls.json');
 export const KV_KEY = 'trench:calls:v1';
 export const KV_LOCK_KEY = 'trench:calls:lock';
 /**
@@ -350,8 +352,9 @@ export async function loadCallsRegistry(): Promise<AlphaRecord[]> {
       'Persistence not configured. Set UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN (or ALLOW_FILE_PERSISTENCE=true on a single persistent server).'
     );
   }
-  if (!fs.existsSync(DATA_FILE_PATH)) return DEFAULT_REGISTRY;
-  const parsed = JSON.parse(fs.readFileSync(DATA_FILE_PATH, 'utf-8'));
+  const callsFilePath = getCallsFilePath();
+  if (!fs.existsSync(callsFilePath)) return DEFAULT_REGISTRY;
+  const parsed = JSON.parse(fs.readFileSync(callsFilePath, 'utf-8'));
   if (!Array.isArray(parsed)) throw new Error('Corrupt calls registry file');
   return parsed as AlphaRecord[];
 }
@@ -391,10 +394,11 @@ export async function saveCallsRegistry(
           'Persistence not configured. Set UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN (or ALLOW_FILE_PERSISTENCE=true on a single persistent server).',
       };
     }
-    fs.mkdirSync(path.dirname(DATA_FILE_PATH), { recursive: true });
-    const tmp = `${DATA_FILE_PATH}.${process.pid}.${Date.now()}.tmp`;
+    const callsFilePath = getCallsFilePath();
+    fs.mkdirSync(path.dirname(callsFilePath), { recursive: true });
+    const tmp = `${callsFilePath}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(records, null, 2), 'utf-8');
-    fs.renameSync(tmp, DATA_FILE_PATH); // atomic replace; no delete-then-rename gap
+    fs.renameSync(tmp, callsFilePath); // atomic replace; no delete-then-rename gap
     return { success: true };
   } catch (err) {
     const message = (err as Error).message || 'Failed to write calls registry';
@@ -545,6 +549,10 @@ export async function alphasForTier(
     return a.ageMinutes - b.ageMinutes;
   });
 
+  const memberSelectedIds = !isProViewer
+    ? selectMemberAlphaCalls(registry).selectedIds
+    : null;
+
   const filtered = sorted.filter((r) => {
     const pubStatus = resolvePublishStatus(r);
     // Drafts and archived posts never appear on standard user feeds; only admin workspace fetches them when authorized.
@@ -552,9 +560,13 @@ export async function alphasForTier(
       return false;
     }
     const callType = getCallType(r);
-    // Section 7: A MEMBER must never receive WATCHLIST or MAX ALPHA records.
+    // Section 7: A MEMBER must never receive WATCHLIST or MAX ALPHA records,
+    // and only receives positions 1 and 5 of each consecutive 5-post standard cohort (40%).
     if (!isProViewer) {
       if (callType === 'MAX_ALPHA' || callType === 'WATCHLIST' || r.isMaxAlpha || r.minTier === 'PRO') {
+        return false;
+      }
+      if (memberSelectedIds && !memberSelectedIds.has(r.id)) {
         return false;
       }
     }

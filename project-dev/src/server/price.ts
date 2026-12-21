@@ -24,6 +24,11 @@ let lastGoodPrice: CachedPrice | null = null;
 let lastFailedLookupAt = 0;
 const FAILED_LOOKUP_COOLDOWN_MS = 10_000;
 
+export function resetGenesisPriceCacheForTests(): void {
+  lastGoodPrice = null;
+  lastFailedLookupAt = 0;
+}
+
 async function fetchFromJupiter(mint: string, timeoutMs = 3500): Promise<number | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);

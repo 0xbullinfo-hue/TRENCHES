@@ -60,7 +60,7 @@ export function resolveUserState(i: StateInput): UserState {
   if (i.tier === 'pro' && i.telegramConnected) return 'pro_active';
   if (i.tier === 'member' && !i.telegramConnected) return 'member_no_telegram';
   if (i.tier === 'member' && i.stakeUsd === 0) return 'member_no_stake';
-  if (i.tier === 'member' && i.stakeUsd > 0 && i.stakeUsd < 250) {
+  if (i.tier === 'member' && i.stakeUsd > 0) {
     return 'member_partial_stake';
   }
   if (i.tier === 'free' && i.stakeUsd > 0) return 'pro_expired';
@@ -90,11 +90,11 @@ export const stateMeta: Record<UserState, StateMeta> = {
     showTelegramCountdown: false,
   },
   no_tokens: {
-    title: 'Hold $20 of $H42 to enter',
-    subtitle: 'No staking required — just hold in your wallet.',
+    title: 'Hold $25 of $H42 to enter',
+    subtitle: 'No staking or holding-time wait — just hold in your wallet for Member access.',
     checklist: [
       { done: true, label: 'Wallet verified' },
-      { done: false, label: 'Hold $20 of $H42' },
+      { done: false, label: 'Hold $25 of $H42' },
     ],
     primaryCTA: {
       label: BUY_LOCK ? 'Pre-Launch Token ($H42)' : 'Buy $H42',
@@ -120,12 +120,12 @@ export const stateMeta: Record<UserState, StateMeta> = {
     showTelegramCountdown: true,
   },
   member_no_stake: {
-    title: 'Stake $250 to unlock Pro',
-    subtitle: '90-day lock. Real-time signals and priority Telegram access.',
+    title: 'Stake $100 to unlock Pro',
+    subtitle: '60-day lock. All Alpha Calls, MAX Alpha, Submit Alpha and full Telegram access.',
     checklist: [
       { done: true, label: 'Wallet verified' },
       { done: true, label: 'Member in Telegram' },
-      { done: false, label: 'Stake $250 for 90 days' },
+      { done: false, label: 'Stake $100 for 60 days' },
     ],
     primaryCTA: {
       label: 'Stake Now',
@@ -136,11 +136,11 @@ export const stateMeta: Record<UserState, StateMeta> = {
   },
   member_partial_stake: {
     title: 'Almost — add more stake',
-    subtitle: 'Stake the remaining amount to unlock Pro.',
+    subtitle: 'Stake the remaining amount for at least 60 days to unlock Pro.',
     checklist: [
       { done: true, label: 'Wallet verified' },
       { done: true, label: 'Partial stake active' },
-      { done: false, label: 'Reach $250 staked' },
+      { done: false, label: 'Reach $100 staked (60-day lock)' },
     ],
     primaryCTA: {
       label: 'Add Stake',
@@ -173,10 +173,10 @@ export const stateMeta: Record<UserState, StateMeta> = {
   },
   pro_expired: {
     title: 'Your Pro stake expired',
-    subtitle: 'Re-stake to restore real-time access.',
+    subtitle: 'Re-stake at least $100 for 60 days to restore full Pro access.',
     checklist: [
       { done: true, label: 'Wallet verified' },
-      { done: false, label: 'Re-stake $250 for 90 days' },
+      { done: false, label: 'Re-stake $100 for 60 days' },
     ],
     primaryCTA: {
       label: 'Re-stake',

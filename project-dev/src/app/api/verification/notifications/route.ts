@@ -30,7 +30,7 @@ const notificationToggleSchema = z
 export const POST = withRouteAuth<NextRequest, typeof notificationToggleSchema>(
   async ({ session, input }) => {
     const entitlement = await resolveUserEntitlement(session.wallet);
-    if (entitlement.tier === 'unknown') {
+    if (entitlement.tier === 'unknown' && !entitlement.isAdmin) {
       return NextResponse.json(
         {
           error: 'entitlement_unavailable',
@@ -47,7 +47,7 @@ export const POST = withRouteAuth<NextRequest, typeof notificationToggleSchema>(
       return NextResponse.json(
         {
           error: 'not_eligible',
-          message: 'Member ($20 in $H42) or Pro ($250 staked 90 days) qualification is required for alerts.',
+          message: 'Member ($25 in $H42) or Pro ($100 staked 60 days) qualification is required for alerts.',
         },
         { status: 403 }
       );

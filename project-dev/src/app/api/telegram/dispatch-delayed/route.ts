@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { dispatchDelayedMemberCalls, timingSafeEqualStr } from '@/server/telegram';
+import { timingSafeEqualStr } from '@/server/telegram';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 /**
- * Delivers queued Member-tier calls whose 5-minute delay has elapsed.
- * Protected by CRON_SECRET (same Bearer scheme as /api/telegram/monitor): it spends function time and
- * Telegram API quota, so it must never be callable anonymously or from a browser.
- * Scheduled by .github/workflows/tp-sl-monitor.yml every 5 minutes.
+ * Legacy cron endpoint retained as an authenticated no-op.
+ * The obsolete 5-minute delayed Member delivery queue has been removed;
+ * Member Alpha alerts now dispatch immediately for cohort-selected calls
+ * (positions 1 and 5 of each consecutive 5-post standard cohort).
  */
 async function handle(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -22,13 +22,18 @@ async function handle(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
 
-  try {
-    const result = await dispatchDelayedMemberCalls();
-    return NextResponse.json({ ok: true, ...result });
-  } catch (err) {
-    console.error('[Delayed Dispatch] Execution failed:', err instanceof Error ? err.message : 'Unknown error');
-    return NextResponse.json({ ok: false, error: 'Delayed dispatch execution failed' }, { status: 500 });
-  }
+  return NextResponse.json({
+    ok: true,
+    disabled: true,
+    reason: 'member_delay_removed',
+    dueCalls: 0,
+    completedCalls: 0,
+    dispatched: 0,
+    pending: 0,
+    sent: 0,
+    skipped: 0,
+    deferred: 0,
+  });
 }
 
 export async function GET(req: NextRequest) {

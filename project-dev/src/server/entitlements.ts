@@ -1,15 +1,26 @@
 import { ADMIN_WALLET, isAdminWallet, TOKEN_DECIMALS, TOKEN_SYMBOL } from '@/lib/config';
-import type { EntitlementResult } from '@/lib/telegram-types';
-import { getActiveStakes, loadDb, StakeRow } from '@/server/db';
-import { readGenesisBalanceCached, readGenesisRawBalanceCached } from '@/server/genesis';
+import type { EntitlementResult, StakeEntitlementStatus } from '@/lib/telegram-types';
+
+export type { StakeEntitlementStatus };
+import { loadDb, StakeRow } from '@/server/db';
+import {
+  GenesisRpcError,
+  readGenesisRawBalanceCached,
+  type GenesisRpcErrorCode,
+} from '@/server/genesis';
 import { getGenesisPrice } from '@/server/price';
+import {
+  getStakePointIntegrationStatus,
+  verifyLiveOnChainStakePointPosition,
+  type LiveStakePointPositionResult,
+} from '@/server/stakepoint';
 
 export type MembershipTier = 'free' | 'member' | 'pro' | 'unknown';
 export type UserTier = MembershipTier;
 
-export const MEMBER_USD_THRESHOLD = 20;
-export const PRO_STAKE_USD_THRESHOLD = 250;
-export const PRO_STAKE_MIN_LOCK_DAYS = 90;
+export const MEMBER_USD_THRESHOLD = 25;
+export const PRO_STAKE_USD_THRESHOLD = 100;
+export const PRO_STAKE_MIN_LOCK_DAYS = 60;
 
 function decimalToFraction(value: number): {
   numerator: bigint;
@@ -56,7 +67,7 @@ function decimalTokensToRawUnits(
   ) / denominator;
 }
 
-function rawTokenValueMeetsUsdThreshold(
+export function rawTokenValueMeetsUsdThreshold(
   rawAmount: bigint,
   priceUsd: number,
   thresholdUsd: number,
@@ -90,10 +101,19 @@ export interface FeaturePermissions {
   canAccessAdmin: boolean;
 }
 
+export type EntitlementVerificationStatus = 'VERIFIED' | 'NOT_ELIGIBLE' | 'UNAVAILABLE';
+export type EntitlementDiagnosticCode =
+  | GenesisRpcErrorCode
+  | 'price_oracle_unavailable'
+  | 'stakepoint_unavailable';
+
 export interface WalletEntitlement {
   walletAddress: string;
   tier: MembershipTier;
   membershipTier: MembershipTier;
+  stakeStatus: StakeEntitlementStatus;
+  verificationStatus: EntitlementVerificationStatus;
+  diagnosticCode: EntitlementDiagnosticCode | null;
   isAdmin: boolean;
   memberEligibility: {
     eligible: boolean;
@@ -110,6 +130,8 @@ export interface WalletEntitlement {
     stakedUsd: number;
     requiredUsd: number;
     activeStakeCount: number;
+    stakedAt?: string | null;
+    lockupSeconds?: string | null;
     earliestUnlockAt: string | null;
     latestUnlockAt: string | null;
     daysRemaining: number;
@@ -178,18 +200,24 @@ export async function resolveWalletEntitlement(
     mockHoldingTokens?: number;
     mockStakedTokens?: number;
     mockPriceUsd?: number;
+    mockLockDays?: number;
+    verifyLiveStakePosition?: (params: {
+      walletAddress: string;
+      recordedStakes: StakeRow[];
+    }) => Promise<LiveStakePointPositionResult>;
+    env?: NodeJS.ProcessEnv;
+    nowMs?: () => number;
   }
 ): Promise<WalletEntitlement> {
   const resolvedAt = new Date().toISOString();
   const isAdmin = isAdminWallet(walletAddress);
+  const currentNowMs = (overrides?.nowMs ?? Date.now)();
 
-  // 1. Fetch live or cached verified price (or mock price if overridden)
+  // 1. Fetch live or cached verified price (used for Member holding check only; NEVER revalues locked PRO deposits!)
   const priceResult = overrides?.mockPriceUsd !== undefined
     ? { priceUsd: overrides.mockPriceUsd, source: 'TEST' as const, isFresh: true, timestamp: new Date().toISOString() }
     : await getGenesisPrice();
   const priceUsdOrNull = priceResult.priceUsd;
-  // Oracle outage: never substitute a made-up price. USD valuations are unknowable, so non-admin
-  // wallets resolve to 'unknown' (callers keep existing members and reject new staking).
   const priceUnavailable =
     priceUsdOrNull === null || !Number.isFinite(priceUsdOrNull) || priceUsdOrNull <= 0;
   const priceUsd = priceUnavailable ? 0 : (priceUsdOrNull as number);
@@ -197,11 +225,13 @@ export async function resolveWalletEntitlement(
   // 2. Compute dynamic member threshold in token units (0 when the price is unavailable)
   const thresholdTokens = priceUsd > 0 ? Math.ceil(MEMBER_USD_THRESHOLD / priceUsd) : 0;
 
-  // 3. Read on-chain $H42 token balance
+  // 3. Read on-chain $H42 token balance (single authoritative RPC lookup — never double-hammer failing RPC)
   let balanceTokens = 0;
   let balanceRaw = '0';
   let balanceUsd = 0;
   let balanceLookupError = false;
+  let balanceRpcCode: GenesisRpcErrorCode | null = null;
+  let balanceRpcReason: string | undefined;
 
   if (overrides?.mockHoldingTokens !== undefined) {
     balanceTokens = overrides.mockHoldingTokens;
@@ -212,25 +242,25 @@ export async function resolveWalletEntitlement(
     balanceUsd = Number((balanceTokens * priceUsd).toFixed(6));
   } else {
     try {
-      const rawBigInt = await readGenesisRawBalanceCached(walletAddress);
+      const rawBigInt = await readGenesisRawBalanceCached(walletAddress, {
+        env: overrides?.env,
+      });
       balanceRaw = rawBigInt.toString();
       balanceTokens = Number(rawBigInt) / Math.pow(10, TOKEN_DECIMALS);
       balanceUsd = Number((balanceTokens * priceUsd).toFixed(6));
     } catch (err) {
-      console.error(`[Entitlements] Balance lookup failed for ${walletAddress}:`, err);
-      // Fall back to float cache if raw fetch errored
-      try {
-        balanceTokens = await readGenesisBalanceCached(walletAddress);
-
-        balanceRaw = decimalTokensToRawUnits(
-          balanceTokens,
-          TOKEN_DECIMALS
-        ).toString();
-
-        balanceUsd = Number((balanceTokens * priceUsd).toFixed(6));
-      } catch {
-        balanceLookupError = true;
+      balanceLookupError = true;
+      if (err instanceof GenesisRpcError) {
+        balanceRpcCode = err.code;
+        balanceRpcReason = err.message;
+      } else {
+        balanceRpcCode = 'rpc_unavailable';
+        balanceRpcReason = 'Solana RPC balance check failed';
       }
+      console.error(
+        `[Entitlements] Balance lookup failed for ${walletAddress} (${balanceRpcCode}):`,
+        err instanceof Error ? err.message : 'RPC error'
+      );
     }
   }
 
@@ -243,118 +273,173 @@ export async function resolveWalletEntitlement(
       TOKEN_DECIMALS
     );
 
-  // 4. Evaluate StakePoint Pro staking positions
-  const now = Date.now();
-  const nowIso = new Date(now).toISOString();
-
-  let validStakes: Array<{ amount_raw: string; unlocks_at: string; status: string }> = [];
+  // 4. SP-03 / SP-05: Continuous On-Chain StakePoint PRO Verification (Option A — deposit-time USD, live Stake PDA)
   let totalStakedRaw = BigInt(0);
   let stakedTokens = 0;
   let stakedUsd = 0;
+  let activeStakeCount = 0;
   let earliestUnlockAt: string | null = null;
   let latestUnlockAt: string | null = null;
+  let stakedAt: string | null = null;
+  let lockupSeconds: string | null = null;
   let daysRemaining = 0;
   let hadStake = false;
+  let isProEligible = false;
+  let stakeLookupUnknown = false;
+  let stakeReason: string | undefined;
 
   if (overrides?.mockStakedTokens !== undefined) {
     stakedTokens = overrides.mockStakedTokens;
-    totalStakedRaw = BigInt(Math.round(stakedTokens * Math.pow(10, TOKEN_DECIMALS)));
-    stakedUsd = Number((stakedTokens * priceUsd).toFixed(6));
+    const mockLockDays = overrides.mockLockDays ?? PRO_STAKE_MIN_LOCK_DAYS;
+    const mockRaw = BigInt(Math.round(stakedTokens * Math.pow(10, TOKEN_DECIMALS)));
     if (stakedTokens > 0) {
-      const futureUnlock = new Date(now + 90 * 86400 * 1000).toISOString();
-      validStakes = [{ amount_raw: totalStakedRaw.toString(), unlocks_at: futureUnlock, status: 'active' }];
-      earliestUnlockAt = futureUnlock;
-      latestUnlockAt = futureUnlock;
-      daysRemaining = 90;
       hadStake = true;
+      if (Number.isFinite(mockLockDays) && mockLockDays >= PRO_STAKE_MIN_LOCK_DAYS) {
+        totalStakedRaw = mockRaw;
+        stakedUsd = Number((stakedTokens * priceUsd).toFixed(6));
+        const futureUnlock = new Date(currentNowMs + mockLockDays * 86400 * 1000).toISOString();
+        activeStakeCount = 1;
+        stakedAt = new Date(currentNowMs).toISOString();
+        lockupSeconds = String(Math.round(mockLockDays * 86400));
+        earliestUnlockAt = futureUnlock;
+        latestUnlockAt = futureUnlock;
+        daysRemaining = Math.ceil(mockLockDays);
+        isProEligible =
+          !priceUnavailable &&
+          rawTokenValueMeetsUsdThreshold(
+            totalStakedRaw,
+            priceUsd,
+            PRO_STAKE_USD_THRESHOLD,
+            TOKEN_DECIMALS
+          );
+      }
     }
   } else {
-    const allStakes = await getActiveStakes(walletAddress);
-    const minLockMs = PRO_STAKE_MIN_LOCK_DAYS * 86400 * 1000 - 60_000;
-    validStakes = allStakes.filter((s) => {
-      if (s.status !== 'active' || s.unlocks_at <= nowIso) return false;
-      if (s.staked_at) {
-        const stakedMs = new Date(s.staked_at).getTime();
-        const unlocksMs = new Date(s.unlocks_at).getTime();
-        if (Number.isFinite(stakedMs) && Number.isFinite(unlocksMs) && unlocksMs - stakedMs < minLockMs) {
-          return false;
-        }
-      }
-      return true;
-    });
-
-    totalStakedRaw = validStakes.reduce(
-      (acc, s) => acc + BigInt(s.amount_raw),
-      BigInt(0)
-    );
-    stakedTokens = Number(totalStakedRaw) / Math.pow(10, TOKEN_DECIMALS);
-    stakedUsd = Number((stakedTokens * priceUsd).toFixed(6));
-
-    if (validStakes.length > 0) {
-      earliestUnlockAt = validStakes.reduce(
-        (min, s) => (s.unlocks_at < min ? s.unlocks_at : min),
-        validStakes[0].unlocks_at
-      );
-      latestUnlockAt = validStakes.reduce(
-        (max, s) => (s.unlocks_at > max ? s.unlocks_at : max),
-        validStakes[0].unlocks_at
-      );
-      daysRemaining = Math.max(
-        0,
-        Math.ceil((new Date(latestUnlockAt).getTime() - now) / (24 * 3600 * 1000))
-      );
-    }
-
     const db = await loadDb();
     const userStakes = (db.stakes || []).filter((s) => s.wallet_address === walletAddress);
     hadStake = userStakes.length > 0;
+
+    const finalizedTranches = userStakes.filter(
+      (s) =>
+        s.status === 'active' &&
+        s.staking_provider === 'stakepoint' &&
+        s.verification_commitment === 'finalized' &&
+        Boolean(s.pool_address && s.stake_pda && s.lockup_seconds && s.deposit_usd_micros)
+    );
+
+    if (finalizedTranches.length > 0) {
+      const spEnv = overrides?.env ?? process.env;
+      const integration = getStakePointIntegrationStatus(spEnv);
+      const liveVerifier =
+        overrides?.verifyLiveStakePosition ??
+        ((p: { walletAddress: string; recordedStakes: StakeRow[] }) =>
+          verifyLiveOnChainStakePointPosition(p, { env: spEnv, nowMs: () => currentNowMs }));
+
+      if (!overrides?.verifyLiveStakePosition && integration.status !== 'ACTIVE') {
+        isProEligible = false;
+        stakeReason = `StakePoint verification is BLOCKED: ${integration.message}`;
+      } else {
+        const liveResult = await liveVerifier({
+          walletAddress,
+          recordedStakes: finalizedTranches,
+        });
+
+        if (liveResult.status === 'UNKNOWN') {
+          stakeLookupUnknown = true;
+          isProEligible = false;
+          stakeReason = liveResult.reason || 'On-chain StakePoint verification unavailable.';
+        } else if (liveResult.status === 'VERIFIED' && liveResult.eligible) {
+          isProEligible = true;
+          totalStakedRaw = liveResult.stakedRaw;
+          stakedTokens = Number(totalStakedRaw) / Math.pow(10, TOKEN_DECIMALS);
+          stakedUsd = Number(liveResult.remainingQualifyingUsdMicros) / 1_000_000;
+          activeStakeCount = liveResult.activeStakeCount;
+          stakedAt = liveResult.authoritativeStakedAtIso;
+          lockupSeconds = liveResult.lockupSeconds ?? null;
+          earliestUnlockAt = liveResult.authoritativeUnlocksAtIso;
+          latestUnlockAt = liveResult.authoritativeUnlocksAtIso;
+          daysRemaining = liveResult.daysRemaining;
+        } else {
+          isProEligible = false;
+          totalStakedRaw = liveResult.stakedRaw;
+          stakedTokens = Number(totalStakedRaw) / Math.pow(10, TOKEN_DECIMALS);
+          stakedUsd = Number(liveResult.remainingQualifyingUsdMicros) / 1_000_000;
+          stakedAt = liveResult.authoritativeStakedAtIso;
+          lockupSeconds = liveResult.lockupSeconds ?? null;
+          earliestUnlockAt = liveResult.authoritativeUnlocksAtIso;
+          latestUnlockAt = liveResult.authoritativeUnlocksAtIso;
+          stakeReason = liveResult.reason;
+        }
+      }
+    }
   }
 
-  const isProEligible =
-    !priceUnavailable &&
-    rawTokenValueMeetsUsdThreshold(
-      totalStakedRaw,
-      priceUsd,
-      PRO_STAKE_USD_THRESHOLD,
-      TOKEN_DECIMALS
-    );
-  const isExpired = hadStake && validStakes.length === 0;
+  const isExpired = hadStake && !isProEligible && !stakeLookupUnknown;
 
   // 5. Final Membership Tier Determination (strictly holding/staking, never overwritten by isAdmin):
-  // - Pro staking >= $250 -> PRO
-  // - Holding >= $20 -> MEMBER
+  // - Live RPC uncertainty on a recorded stake -> UNKNOWN (ACCESS DENIED; sweep skips eviction)
+  // - Verified live StakePoint >= $100 deposit-time USD & >= 60d lock -> PRO (even if spot price dropped or oracle is offline!)
+  // - RPC balance lookup failure -> UNKNOWN (distinguish RPC outage cleanly before price check)
+  // - Price oracle unavailable (and no live verified PRO stake) -> UNKNOWN
+  // - Holding >= $25 -> MEMBER
   // - Otherwise -> FREE
   let tier: MembershipTier = 'free';
   let downgradeReason: string | undefined;
+  let diagnosticCode: EntitlementDiagnosticCode | null = null;
 
-  if (priceUnavailable) {
+  if (stakeLookupUnknown) {
     tier = 'unknown';
-    downgradeReason = 'Price oracle temporarily unavailable; skipping status changes';
+    diagnosticCode = 'stakepoint_unavailable';
+    downgradeReason = stakeReason || 'Live on-chain stake verification unavailable; access denied pending recovery.';
   } else if (isProEligible) {
     tier = 'pro';
+  } else if (balanceLookupError) {
+    tier = 'unknown';
+    diagnosticCode = balanceRpcCode ?? 'rpc_unavailable';
+    downgradeReason =
+      balanceRpcReason
+        ? `Balance lookup temporarily unavailable (${balanceRpcReason}); skipping status changes`
+        : 'Balance lookup temporarily unavailable due to RPC error; skipping status changes';
+  } else if (priceUnavailable) {
+    tier = 'unknown';
+    diagnosticCode = 'price_oracle_unavailable';
+    downgradeReason = 'Price oracle temporarily unavailable; skipping status changes';
   } else if (isMemberEligible) {
     tier = 'member';
     if (isExpired) {
-      downgradeReason = 'Pro staking duration expired. Retained Member access based on $20 holding balance.';
+      downgradeReason =
+        stakeReason ||
+        `Pro staking position ended or withdrawn. Retained Member access based on $${MEMBER_USD_THRESHOLD} holding balance.`;
     }
-  } else if (balanceLookupError) {
-    tier = 'unknown';
-    downgradeReason = 'Balance lookup temporarily unavailable due to RPC error; skipping status changes';
   } else {
     tier = 'free';
     if (isExpired) {
-      downgradeReason = 'Pro staking duration expired and holding balance is below $20.';
-    } else if (hadStake && validStakes.length === 0) {
-      downgradeReason = 'Staking position ended or withdrawn.';
+      downgradeReason =
+        stakeReason ||
+        `Pro staking position ended or withdrawn and holding balance is below $${MEMBER_USD_THRESHOLD}.`;
     }
   }
 
   const permissions = getFeaturePermissions(tier, isAdmin);
+  const stakeStatus: StakeEntitlementStatus = stakeLookupUnknown
+    ? 'UNKNOWN'
+    : isProEligible
+    ? 'ELIGIBLE'
+    : 'INELIGIBLE';
+  const verificationStatus: EntitlementVerificationStatus =
+    isAdmin || tier === 'member' || tier === 'pro'
+      ? 'VERIFIED'
+      : tier === 'unknown'
+      ? 'UNAVAILABLE'
+      : 'NOT_ELIGIBLE';
 
   return {
     walletAddress,
     tier,
     membershipTier: tier,
+    stakeStatus,
+    verificationStatus,
+    diagnosticCode,
     isAdmin,
     memberEligibility: {
       eligible: isMemberEligible,
@@ -370,7 +455,9 @@ export async function resolveWalletEntitlement(
       stakedRaw: totalStakedRaw.toString(),
       stakedUsd,
       requiredUsd: PRO_STAKE_USD_THRESHOLD,
-      activeStakeCount: validStakes.length,
+      activeStakeCount,
+      stakedAt,
+      lockupSeconds,
       earliestUnlockAt,
       latestUnlockAt,
       daysRemaining,
@@ -397,6 +484,7 @@ export async function evaluateWalletDowngrade(
     mockHoldingTokens?: number;
     mockStakedTokens?: number;
     mockPriceUsd?: number;
+    mockLockDays?: number;
   }
 ): Promise<{
   previousTier?: UserTier;
@@ -433,6 +521,7 @@ export async function resolveUserEntitlement(
     mockHoldingTokens?: number;
     mockStakedTokens?: number;
     mockPriceUsd?: number;
+    mockLockDays?: number;
   }
 ): Promise<EntitlementResult> {
   const wallet = String(walletAddress ?? '').trim();
@@ -441,6 +530,7 @@ export async function resolveUserEntitlement(
       tier: 'unknown',
       membershipTier: 'unknown',
       baseTier: 'unknown',
+      stakeStatus: 'UNKNOWN',
       isAdmin: false,
       wallet: '',
       verifiedAt: null,
@@ -454,20 +544,24 @@ export async function resolveUserEntitlement(
       tier: entitlement.tier,
       membershipTier: entitlement.tier,
       baseTier: entitlement.tier,
+      stakeStatus: entitlement.stakeStatus,
       isAdmin: entitlement.isAdmin,
       wallet,
-      verifiedAt: entitlement.tier === 'unknown' ? null : entitlement.resolvedAt,
+      verifiedAt:
+        entitlement.tier === 'unknown' && !entitlement.isAdmin ? null : entitlement.resolvedAt,
       reason: entitlement.downgradeReason,
     };
   } catch (err) {
     console.error('[Entitlements] resolveUserEntitlement error:', err);
+    const fallbackIsAdmin = isAdminWallet(wallet);
     return {
       tier: 'unknown',
       membershipTier: 'unknown',
       baseTier: 'unknown',
-      isAdmin: isAdminWallet(wallet),
+      stakeStatus: 'UNKNOWN',
+      isAdmin: fallbackIsAdmin,
       wallet,
-      verifiedAt: null,
+      verifiedAt: fallbackIsAdmin ? new Date().toISOString() : null,
       reason: err instanceof Error ? err.message : 'Entitlement check failed',
     };
   }

@@ -5,6 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
+import { createLiveStakeRpcMock, detPubkey } from '../helpers/stakepoint-fixtures.mjs';
+
+const stakeMock = createLiveStakeRpcMock();
+stakeMock.applyEnv();
 
 const TMP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'trench-tg-sec-'));
 process.chdir(TMP_DIR);
@@ -71,6 +75,8 @@ globalThis.fetch = async (input, init = {}) => {
   // Solana RPC
   if (url.includes('mock-solana-rpc.local') || url.includes('mainnet-beta.solana.com')) {
     const body = JSON.parse(String(init.body || '{}'));
+    const stakeResp = stakeMock.handleRpc(body);
+    if (stakeResp) return stakeResp;
     const owner = body?.params?.[0];
     if (mockState.rpcFailWallets.has(owner)) {
       return new Response('Service Unavailable', { status: 503 });
@@ -154,11 +160,11 @@ function sessionCookieFor(wallet) {
 }
 
 async function seedStake(wallet, amountRaw, lockDays) {
-  await db.createStake({
-    wallet_address: wallet,
-    amount_raw: amountRaw,
-    lock_days: lockDays,
-    tx_signature: `sig_${crypto.randomUUID()}`,
+  await stakeMock.seedStake(db, {
+    wallet,
+    amountRaw,
+    lockDays,
+    priceUsd: 0.0001,
   });
 }
 
@@ -179,25 +185,25 @@ const nextUpdateId = () => ++updateSeq;
 // ============================================================================
 // 1. Entitlement & Boundary Tests
 // ============================================================================
-test('Section 18.A/B: Entitlement boundaries ($19.99 vs $20.00 Member, 89d vs 90d Pro, Admin, Unknown RPC)', async () => {
-  const wBelow = 'BelowMemberBoundary1111111111111111111111111';
-  const wExactMember = 'ExactMemberBoundary111111111111111111111111';
-  const w89d = 'Stake89DaysBoundary111111111111111111111111';
-  const w90d = 'Stake90DaysBoundary111111111111111111111111';
-  const wRpcErr = 'RpcFailureWallet111111111111111111111111111';
+test('Section 18.A/B: Entitlement boundaries ($24.99 vs $25.00 Member, 59d vs 60d Pro, Admin, Unknown RPC)', async () => {
+  const wBelow = detPubkey('BelowMemberBoundary');
+  const wExactMember = detPubkey('ExactMemberBoundary');
+  const w59d = detPubkey('Stake59DaysBoundary');
+  const w60d = detPubkey('Stake60DaysBoundary');
+  const wRpcErr = detPubkey('RpcFailureWallet');
 
-  // At $0.0001/token (6 decimals), $20 = 200,000 tokens = 200_000_000_000 raw
-  mockState.balancesRaw.set(wBelow, '199990000000'); // $19.999 -> free
-  mockState.balancesRaw.set(wExactMember, '200000000000'); // $20.00 -> member
+  // At $0.0001/token (6 decimals), $25 = 250,000 tokens = 250_000_000_000 raw
+  mockState.balancesRaw.set(wBelow, '249990000000'); // $24.999 -> free
+  mockState.balancesRaw.set(wExactMember, '250000000000'); // $25.00 -> member
   mockState.rpcFailWallets.add(wRpcErr);
 
-  await seedStake(w89d, '3000000000000', 89); // $300 staked for ONLY 89 days -> must NOT be Pro
-  await seedStake(w90d, '3000000000000', 90); // $300 staked for 90 days -> Pro
+  await seedStake(w59d, '1200000000000', 59); // $120 staked for ONLY 59 days -> must NOT be Pro
+  await seedStake(w60d, '1200000000000', 60); // $120 staked for 60 days -> Pro
 
   assert.equal((await entitlements.resolveUserEntitlement(wBelow)).tier, 'free');
   assert.equal((await entitlements.resolveUserEntitlement(wExactMember)).tier, 'member');
-  assert.equal((await entitlements.resolveUserEntitlement(w89d)).tier, 'free');
-  assert.equal((await entitlements.resolveUserEntitlement(w90d)).tier, 'pro');
+  assert.equal((await entitlements.resolveUserEntitlement(w59d)).tier, 'free');
+  assert.equal((await entitlements.resolveUserEntitlement(w60d)).tier, 'pro');
   const adminFreeEnt = await entitlements.resolveUserEntitlement(ADMIN_WALLET);
   assert.equal(adminFreeEnt.tier, 'free');
   assert.equal(adminFreeEnt.membershipTier, 'free');
@@ -209,10 +215,10 @@ test('Section 18.A/B: Entitlement boundaries ($19.99 vs $20.00 Member, 89d vs 90
 // 2. Session Security, Takeover Prevention, Invite Failure & Recovery
 // ============================================================================
 test('Section 18.A/B: Session expiry, replay, identity takeover rejection, and retry recovery on invite/RPC errors', async () => {
-  const proWallet = 'SessionProWallet111111111111111111111111111';
-  const otherWallet = 'SessionOtherProWallet1111111111111111111111';
-  const freeWallet = 'SessionFreeWallet11111111111111111111111111';
-  const memberWallet = 'SessionMemberWallet111111111111111111111111';
+  const proWallet = detPubkey('SessionProWallet');
+  const otherWallet = detPubkey('SessionOtherProWallet');
+  const freeWallet = detPubkey('SessionFreeWallet');
+  const memberWallet = detPubkey('SessionMemberWallet');
 
   mockState.balancesRaw.set(memberWallet, '250000000000'); // $25
   await seedStake(proWallet, '3000000000000', 90);
@@ -239,7 +245,7 @@ test('Section 18.A/B: Session expiry, replay, identity takeover rejection, and r
   assert.equal(memProSessRes.status, 403);
 
   // Unknown entitlement returns 503 retryable
-  const rpcWallet = 'SessionRpcErrWallet111111111111111111111111';
+  const rpcWallet = detPubkey('SessionRpcErrWallet');
   mockState.rpcFailWallets.add(rpcWallet);
   const rpcSessRes = await sessionRoute.POST(
     new NextRequest('http://localhost/api/verification/session', {
@@ -343,7 +349,7 @@ test('Section 18.B/8: Static fallback invite env vars are never used when create
 // 4. chat_member Tracking, Wrong-Group Eviction & Duplicate/Unknown Events
 // ============================================================================
 test('Section 18.C: chat_member updates track real joins/exits/kicks, reject wrong-group joins, and ignore unknown statuses', async () => {
-  const memWallet = 'ChatMemberWallet111111111111111111111111111';
+  const memWallet = detPubkey('ChatMemberWallet');
   mockState.balancesRaw.set(memWallet, '250000000000'); // Member ($25)
   const created = await db.createOrReuseVerificationSession(memWallet, 'member');
   assert.ok('session' in created);
@@ -428,10 +434,10 @@ test('Section 18.C: chat_member updates track real joins/exits/kicks, reject wro
 // 5. Notifications, /stop Semantics, and Unknown-Tier Leak Guard
 // ============================================================================
 test('Section 18.D: Unknown & Free tiers never leak instant calls/TP/SL; /stop disables alerts only', async () => {
-  const proW = 'NotifProWallet11111111111111111111111111111';
-  const memW = 'NotifMemWallet11111111111111111111111111111';
-  const freeW = 'NotifFreeWallet1111111111111111111111111111';
-  const unkW = 'NotifUnkWallet11111111111111111111111111111';
+  const proW = detPubkey('NotifProWallet');
+  const memW = detPubkey('NotifMemWallet');
+  const freeW = detPubkey('NotifFreeWallet');
+  const unkW = detPubkey('NotifUnkWallet');
 
   await seedStake(proW, '3000000000000', 90);
   mockState.balancesRaw.set(memW, '250000000000');
@@ -527,7 +533,7 @@ test('Section 18.D: Unknown & Free tiers never leak instant calls/TP/SL; /stop d
 // 6. Webhook Deduplication, Fail-Closed Error Handling & Status API
 // ============================================================================
 test('Section 18.E/F: Webhook deduplication, retryable error recovery, Status API & cross-wallet access blocking', async () => {
-  const wallet = 'StatusApiMember1111111111111111111111111111';
+  const wallet = detPubkey('StatusApiMember');
   mockState.balancesRaw.set(wallet, '250000000000');
 
   // Unauthenticated status API -> 401
@@ -595,7 +601,7 @@ test('Section 18.E/F: Webhook deduplication, retryable error recovery, Status AP
   assert.equal(postCompleteClaim.status, 'completed', 'Completed webhook update must not replay');
 
   // callback_query toggles notifications cleanly; my_chat_member private block stops alerts without deleting group membership
-  const cbWallet = 'CallbackMemberWallet11111111111111111111111';
+  const cbWallet = detPubkey('CallbackMemberWallet');
   const cbTgId = 66001;
   mockState.balancesRaw.set(cbWallet, '250000000000'); // $25 Member
   await db.upsertTelegramMember({
@@ -644,187 +650,79 @@ test('Section 18.E/F: Webhook deduplication, retryable error recovery, Status AP
   assert.equal(upgradedMember?.group_status, 'invite_pending', 'Upgrade must stay invite_pending until Pro chat_member confirms');
   assert.equal(upgradedMember?.in_group, false);
 
-  // Delayed Member notification delivery test: general call enqueued & delivered cleanly to Member only
-  await tg.setPrivateNotificationsEnabled(cbWallet, true);
-  await tg.notifyNewCall({
-    id: 'delayed-gen-call-1',
-    name: 'DelayedGeneral',
-    ticker: 'DGEN',
-    chain: 'SOL',
-    ca: 'So11111111111111111111111111111111111111112',
-    entryMarketCap: '$100K',
-    risk: 2,
-    stopLoss: '-20% SL',
-    takeProfits: [{ label: '2x', multiple: 2, hit: false }],
-    minTier: 'LAB_MEMBER',
-    isMaxAlpha: false,
-  });
-  const delayedBeforeNow = await tg.dispatchDelayedMemberCalls();
-  assert.equal(delayedBeforeNow.dispatched, 0, 'Must NOT dispatch general call before 5m delay elapses');
-  assert.ok(delayedBeforeNow.pending >= 1);
+  // Legacy 5-minute delayed Member queue has been removed; verify immediate export removal
+  assert.equal(tg.dispatchDelayedMemberCalls, undefined, 'Legacy 5m delayed dispatcher must be removed');
+  assert.equal(tg.MEMBER_DELAY_MS, undefined, 'Legacy MEMBER_DELAY_MS must be removed');
 });
 
-test('Delayed fan-out durable per-subscriber receipts prevent duplicate delivery across partial failures and budget retries', async () => {
-  const hashStore = new Map();
-  const receiptStore = new Map();
-  const sentToChats = [];
-  let failSub2 = true;
-  let nowClock = 1_700_000_000_000;
+test('notifyNewCall per-subscriber receipts prevent duplicate delivery across retries and partial failures', async () => {
+  tg.resetLocalNotificationReceiptsForTests();
+  const prevKvUrl = process.env.UPSTASH_REDIS_REST_URL;
+  const prevKvToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+  delete process.env.UPSTASH_REDIS_REST_URL;
+  delete process.env.UPSTASH_REDIS_REST_TOKEN;
 
-  const callId = 'delayed-partial-fail-call-1';
-  const callKey = tg.DELAYED_MEMBER_CALLS_KEY;
-  const dueHash = new Map([
-    [
-      callId,
-      JSON.stringify({
-        callId,
-        deliverAt: nowClock - 5_000,
-        createdAt: nowClock - 305_000,
-        call: {
-          id: callId,
-          name: 'RetryToken',
-          ticker: 'RETRY',
-          chain: 'SOL',
-          ca: 'So11111111111111111111111111111111111111112',
-          entryMarketCap: '$50K',
-          risk: 1,
-          stopLoss: '-15% SL',
-          takeProfits: [{ label: '2x', multiple: 2, hit: false }],
-          minTier: 'LAB_MEMBER',
-          isMaxAlpha: false,
-        },
-      }),
-    ],
-  ]);
-  hashStore.set(callKey, dueHash);
+  try {
+    const sentToChats = [];
+    let failSub2 = true;
+    const callId = 'notif-receipt-partial-fail-call-1';
+    const sub1 = 'MemberSub1111111111111111111111111111111111';
+    const sub2 = 'MemberSub2222222222222222222222222222222222';
+    const call = {
+      id: callId,
+      name: 'RetryToken',
+      ticker: 'RETRY',
+      chain: 'SOL',
+      ca: 'So11111111111111111111111111111111111111112',
+      entryMarketCap: '$50K',
+      risk: 1,
+      stopLoss: '-15% SL',
+      takeProfits: [{ label: '2x', multiple: 2, hit: false }],
+      minTier: 'LAB_MEMBER',
+      isMaxAlpha: false,
+      publishStatus: 'PUBLISHED',
+      publishedAt: '2026-01-01T00:00:00.000Z',
+    };
 
-  const sub1 = 'MemberSub1111111111111111111111111111111111';
-  const sub2 = 'MemberSub2222222222222222222222222222222222';
+    const opts = {
+      registry: [call], // Position 1 in cohort -> Member eligible
+      telegramConfiguredFn: () => true,
+      getSubscribersFn: async () => ({ [sub1]: '1001', [sub2]: '1002' }),
+      resolveTierFn: async () => 'member',
+      sendFn: async (chatId) => {
+        if (chatId === '1002' && failSub2) {
+          return { ok: false, status: 502, description: 'Bad Gateway' };
+        }
+        sentToChats.push(chatId);
+        return { ok: true, status: 200 };
+      },
+    };
 
-  const makeDeps = () => ({
-    nowMs: () => nowClock,
-    kvEnabled: true,
-    telegramConfigured: () => true,
-    kvLock: async () => true,
-    kvUnlock: async () => true,
-    kvHGetAll: async (key) => Object.fromEntries(hashStore.get(key) || []),
-    kvHDel: async (key, field) => {
-      hashStore.get(key)?.delete(field);
-    },
-    kvSMembers: async (key) => Array.from(receiptStore.get(key) || []),
-    kvSAdd: async (key, member) => {
-      let set = receiptStore.get(key);
-      if (!set) {
-        set = new Set();
-        receiptStore.set(key, set);
-      }
-      const had = set.has(member);
-      set.add(member);
-      return had ? 0 : 1;
-    },
-    kvExpire: async () => {},
-    getSubscribers: async () => ({
-      [sub1]: '1001',
-      [sub2]: '1002',
-    }),
-    resolveTier: async () => 'member',
-    sendFn: async (chatId) => {
-      if (chatId === '1002' && failSub2) {
-        return { ok: false, status: 502, description: 'Bad Gateway' };
-      }
-      sentToChats.push(chatId);
-      return { ok: true, status: 200 };
-    },
-    sleepMs: async () => {},
-  });
+    const firstRun = await tg.notifyNewCall(call, opts);
+    assert.equal(firstRun.sent, 1);
+    assert.deepEqual(sentToChats, ['1001']);
 
-  // First run: sub1 succeeds (receipt saved), sub2 fails transiently -> item remains queued
-  const firstRun = await tg.dispatchDelayedMemberCalls(50_000, makeDeps());
-  assert.equal(firstRun.dispatched, 1);
-  assert.equal(firstRun.pending, 1);
-  assert.deepEqual(sentToChats, ['1001']);
-  assert.equal(hashStore.get(callKey)?.has(callId), true, 'Incomplete delayed call must remain in queue for retry');
+    // Retry when sub2 recovers: sub1 MUST NOT receive duplicate
+    failSub2 = false;
+    const secondRun = await tg.notifyNewCall(call, opts);
+    assert.equal(secondRun.sent, 1);
+    assert.deepEqual(sentToChats, ['1001', '1002']);
 
-  // Second run (sub2 recovers): sub1 MUST NOT receive duplicate, sub2 receives message, hash entry cleaned up
-  failSub2 = false;
-  const secondRun = await tg.dispatchDelayedMemberCalls(50_000, makeDeps());
-  assert.equal(secondRun.dispatched, 1);
-  assert.equal(secondRun.pending, 0);
-  assert.deepEqual(sentToChats, ['1001', '1002']);
-  assert.equal(hashStore.get(callKey)?.has(callId), false, 'Completed delayed call must be removed after all subscribers succeed');
-
-  // Budget exhaustion mid-fanout preserves queue & durable receipts without duplicating batch 1
-  const budgetCallId = 'delayed-budget-cut-call-2';
-  const batchSubs = {};
-  for (let idx = 0; idx < 22; idx++) {
-    batchSubs[`BudgetSub${String(idx).padStart(2, '0')}1111111111111111111111111111111`] = String(2000 + idx);
+    // Third run: zero duplicates
+    const thirdRun = await tg.notifyNewCall(call, opts);
+    assert.equal(thirdRun.sent, 0);
+    assert.deepEqual(sentToChats, ['1001', '1002']);
+  } finally {
+    if (prevKvUrl) process.env.UPSTASH_REDIS_REST_URL = prevKvUrl;
+    if (prevKvToken) process.env.UPSTASH_REDIS_REST_TOKEN = prevKvToken;
   }
-  hashStore.set(
-    callKey,
-    new Map([
-      [
-        budgetCallId,
-        JSON.stringify({
-          callId: budgetCallId,
-          deliverAt: nowClock - 1_000,
-          createdAt: nowClock - 301_000,
-          call: {
-            id: budgetCallId,
-            name: 'BudgetToken',
-            ticker: 'BDGT',
-            chain: 'SOL',
-            ca: 'So11111111111111111111111111111111111111112',
-            entryMarketCap: '$50K',
-            risk: 1,
-            stopLoss: '-15% SL',
-            takeProfits: [{ label: '2x', multiple: 2, hit: false }],
-            minTier: 'LAB_MEMBER',
-            isMaxAlpha: false,
-          },
-        }),
-      ],
-    ])
-  );
-  const budgetSent = [];
-  let sleepTicks = 0;
-  let clockOffset = 0;
-  const budgetDeps = {
-    ...makeDeps(),
-    nowMs: () => nowClock + clockOffset,
-    getSubscribers: async () => batchSubs,
-    sendFn: async (chatId) => {
-      budgetSent.push(chatId);
-      return { ok: true, status: 200 };
-    },
-    sleepMs: async () => {
-      sleepTicks++;
-      clockOffset = 60_000; // exceed 50s budget before batch 2
-    },
-  };
-
-  const budgetRun1 = await tg.dispatchDelayedMemberCalls(50_000, budgetDeps);
-  assert.equal(budgetRun1.dispatched, 20);
-  assert.equal(budgetRun1.pending, 1);
-  assert.equal(sleepTicks, 1);
-  assert.equal(hashStore.get(callKey)?.has(budgetCallId), true);
-
-  clockOffset = 0;
-  const budgetRun2 = await tg.dispatchDelayedMemberCalls(50_000, {
-    ...budgetDeps,
-    nowMs: () => nowClock,
-    sleepMs: async () => {},
-  });
-  assert.equal(budgetRun2.dispatched, 2);
-  assert.equal(budgetRun2.pending, 0);
-  assert.equal(budgetSent.length, 22);
-  assert.equal(new Set(budgetSent).size, 22, 'Every subscriber must receive exactly one delayed message across budget retry');
 });
 
 // ============================================================================
 // 8. Persistent Notification Preferences (Route, Status, and Alert Filtering)
 // ============================================================================
 test('Section C: Notification preferences persist across routes and filter new calls, TP, SL, and chains', async () => {
-  const prefWallet = 'PrefWalletPro1111111111111111111111111111111';
+  const prefWallet = detPubkey('PrefWalletPro');
   const chatId = '97701';
   await seedStake(prefWallet, '3000000000000', 90);
   await db.upsertTelegramMember({
