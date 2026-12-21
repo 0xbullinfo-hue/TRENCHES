@@ -34,6 +34,7 @@ import { resolveUserEntitlement } from '@/server/entitlements';
 import {
   bindTelegramIdentityAndPendingInvite,
   claimVerificationSession,
+  claimWebhookUpdate,
   clearTelegramUncertaintySuspension,
   completeVerificationSession,
   consumeLinkCodeRow,
@@ -45,10 +46,13 @@ import {
   getVerificationSession,
   hashSecretToken,
   listNotificationSubscribersFromDb,
+  listRetryableWebhookEvents,
   listTrackedTelegramMembers,
   markTelegramUncertaintyAlerted,
   markVerificationSessionFailed,
   markVerificationSessionRetryable,
+  markWebhookUpdateCompleted,
+  markWebhookUpdateRetryable,
   recordAuditLog,
   recordAuthoritativeVerificationSuccess,
   recordUnknownEntitlementState,
@@ -825,7 +829,7 @@ export async function handleTelegramChatMemberUpdate(
   }
 
   const qualifiedForPro = entitlement.membershipTier === 'pro' || entitlement.isAdmin;
-  const qualifiedForMember = qualifiedForPro || entitlement.membershipTier === 'member';
+  const qualifiedForMemberOnly = entitlement.membershipTier === 'member' || entitlement.isAdmin;
 
   if (eventGroupTier === 'pro' && !qualifiedForPro) {
     // Unauthorized join in Pro group -> remove immediately & reconcile
@@ -873,7 +877,67 @@ export async function handleTelegramChatMemberUpdate(
     return { handled: true, action: 'revoked_wrong_group_pro' };
   }
 
-  if (eventGroupTier === 'member' && !qualifiedForMember) {
+  // Non-Admin PRO wallet joining the Member group -> reject, remove, never downgrade tier, and issue/retain PRO link
+  if (eventGroupTier === 'member' && !entitlement.isAdmin && entitlement.membershipTier === 'pro') {
+    await removeChatMember(chatIdStr, userId);
+    await recordAuditLog('telegram_wrong_group_pro_to_member_rejected', member.wallet_address, {
+      attempted_group_id: chatIdStr,
+      expected_group_id: groups.pro ?? null,
+    }).catch(() => {});
+
+    const alreadyJoinedPro =
+      member.group_status === 'joined' && Boolean(groups.pro) && member.group_id === groups.pro;
+
+    if (alreadyJoinedPro) {
+      await recordAuthoritativeVerificationSuccess(member.wallet_address, 'pro').catch(() => {});
+      if (member.telegram_chat_id) {
+        await tgSend(
+          member.telegram_chat_id,
+          `ℹ️ <b>PRO Community Routing</b>\n\n` +
+            `Your wallet qualifies as <b>PRO</b>, so access to the Member group was removed. Your active <b>Pro</b> community access remains intact.`
+        );
+      }
+      return { handled: true, action: 'redirected_pro_from_member_group' };
+    }
+
+    let proInvite: GeneratedInvite | null = null;
+    try {
+      proInvite = await createTelegramInviteWithMeta('pro', userId);
+      await updateTelegramGroupMembership(member.wallet_address, {
+        group_status: 'invite_pending',
+        group_id: proInvite.groupId,
+        tier: 'pro',
+        entitlement_tier: entitlement.tier,
+        invite_created_at: new Date().toISOString(),
+        invite_expires_at: proInvite.expiresAtIso,
+        invite_link_hash: proInvite.inviteHash,
+        pending_invite_link: proInvite.inviteLink,
+      });
+    } catch {
+      await updateTelegramGroupMembership(member.wallet_address, {
+        group_status: 'not_joined',
+        group_id: groups.pro || null,
+        tier: 'pro',
+        entitlement_tier: entitlement.tier,
+        pending_invite_link: null,
+      });
+    }
+
+    if (member.telegram_chat_id) {
+      const proLine = proInvite
+        ? `Join the Pro community with your fresh single-use link (expires in 60 minutes):\n👉 ${proInvite.inviteLink}`
+        : `Request a fresh single-use Pro invite from your dashboard:\n🔗 ${siteUrl}/dashboard`;
+      await tgSend(
+        member.telegram_chat_id,
+        `ℹ️ <b>PRO Community Access Required</b>\n\n` +
+          `Your wallet qualifies for <b>PRO</b>, not the Member group, so access to the Member group was removed without downgrading your tier.\n\n` +
+          proLine
+      );
+    }
+    return { handled: true, action: 'redirected_pro_from_member_group' };
+  }
+
+  if (eventGroupTier === 'member' && !qualifiedForMemberOnly) {
     await removeChatMember(chatIdStr, userId);
     await updateTelegramGroupMembership(member.wallet_address, {
       group_status: 'revoked',
@@ -893,6 +957,7 @@ export async function handleTelegramChatMemberUpdate(
 
   // Confirmed authorized join!
   const previousGroupId = member.group_id;
+  const previousJoinedGroupId = member.previous_joined_group_id;
   await updateTelegramGroupMembership(member.wallet_address, {
     group_status: 'joined',
     group_id: chatIdStr,
@@ -904,13 +969,97 @@ export async function handleTelegramChatMemberUpdate(
   if (
     eventGroupTier === 'pro' &&
     groups.member &&
-    previousGroupId === groups.member &&
-    groups.member !== chatIdStr
+    groups.member !== chatIdStr &&
+    (previousGroupId === groups.member || previousJoinedGroupId === groups.member)
   ) {
     await removeChatMember(groups.member, userId).catch(() => {});
   }
 
   return { handled: true, action: `confirmed_joined_${eventGroupTier}` };
+}
+
+export interface DeferredWebhookReconcileResult {
+  checked: number;
+  completed: number;
+  stillDeferred: number;
+  exhausted: number;
+  skipped: number;
+}
+
+/**
+ * Re-evaluates retryable deferred `chat_member` webhook events whose prior entitlement check returned `unknown`.
+ * Preserves idempotency and lease locking so concurrent webhook deliveries never double-process.
+ */
+export async function reconcileDeferredWebhookEvents(): Promise<DeferredWebhookReconcileResult> {
+  const res: DeferredWebhookReconcileResult = {
+    checked: 0,
+    completed: 0,
+    stillDeferred: 0,
+    exhausted: 0,
+    skipped: 0,
+  };
+
+  const pendingEvents = await listRetryableWebhookEvents('chat_member');
+  for (const ev of pendingEvents) {
+    res.checked++;
+    if (!ev.deferred_payload || typeof ev.deferred_payload !== 'object') {
+      res.skipped++;
+      continue;
+    }
+
+    const claim = await claimWebhookUpdate(ev.update_id, ev.event_type);
+    if (!claim.claimed) {
+      if (claim.status === 'permanently_failed') {
+        res.exhausted++;
+      } else {
+        res.skipped++;
+      }
+      continue;
+    }
+
+    try {
+      const outcome = await handleTelegramChatMemberUpdate(
+        ev.deferred_payload as unknown as TelegramChatMemberUpdate
+      );
+      if (outcome.action === 'deferred_unknown_entitlement') {
+        const retryState = await markWebhookUpdateRetryable(
+          ev.update_id,
+          'Deferred due to unavailable entitlement evidence during reconciliation',
+          claim.leaseToken,
+          ev.deferred_payload,
+          outcome.action
+        );
+        if (retryState.status === 'permanently_failed') {
+          res.exhausted++;
+          await recordAuditLog('telegram_webhook_retry_exhausted', null, {
+            update_id: ev.update_id,
+            event_type: ev.event_type,
+          }).catch(() => {});
+        } else {
+          res.stillDeferred++;
+        }
+      } else {
+        await markWebhookUpdateCompleted(ev.update_id, claim.leaseToken);
+        res.completed++;
+      }
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : 'Deferred webhook reconcile error';
+      const retryState = await markWebhookUpdateRetryable(
+        ev.update_id,
+        errMsg,
+        claim.leaseToken,
+        ev.deferred_payload,
+        'reconcile_error'
+      );
+      if (retryState.status === 'permanently_failed') {
+        res.exhausted++;
+      } else {
+        res.stillDeferred++;
+      }
+    }
+  }
+
+  return res;
 }
 
 /**
@@ -997,21 +1146,28 @@ export async function handleStatusCommand(
   }
 
   const shortWallet = `${member.wallet_address.slice(0, 6)}...${member.wallet_address.slice(-4)}`;
+  const isQualified =
+    entitlement.membershipTier === 'member' || entitlement.membershipTier === 'pro';
+  const canAccess = isQualified || entitlement.isAdmin;
   const communityName =
     entitlement.membershipTier === 'pro'
       ? 'Pro'
       : entitlement.membershipTier === 'member'
       ? 'Member'
+      : entitlement.isAdmin
+      ? member.group_status === 'joined' || member.group_status === 'invite_pending'
+        ? member.tier === 'pro'
+          ? 'Pro'
+          : 'Member'
+        : 'Pro'
       : 'None';
 
   const notifLabel = formatNotifStatusLabel(member.notification_status);
   const groupLabel = formatGroupStatusLabel(member.group_status);
-  const isQualified =
-    entitlement.membershipTier === 'member' || entitlement.membershipTier === 'pro';
   const accessState =
     entitlement.tier === 'unknown' && !entitlement.isAdmin
       ? 'Temporarily Unavailable (Recheck Pending)'
-      : !isQualified && !entitlement.isAdmin
+      : !canAccess
       ? 'Inactive (Does Not Meet Eligibility)'
       : member.group_status === 'joined' || member.notification_status === 'enabled'
       ? 'Active'
@@ -1050,7 +1206,7 @@ export async function handleStatusCommand(
 
   return {
     text,
-    replyMarkup: buildAlertsKeyboard(member.notification_status === 'enabled', isQualified, dashboard),
+    replyMarkup: buildAlertsKeyboard(member.notification_status === 'enabled', canAccess, dashboard),
   };
 }
 
@@ -1291,6 +1447,7 @@ export async function sweepGroupMembers(
 
   try {
     const started = nowFn();
+    await reconcileDeferredWebhookEvents().catch(() => {});
     const members = await listTrackedTelegramMembers();
     const BATCH = 10;
 

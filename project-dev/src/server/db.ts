@@ -107,6 +107,8 @@ export interface TelegramWebhookEventRow {
   lease_token: string | null;
   lease_expires_at: number | null;
   last_error: string | null;
+  last_deferred_action?: string | null;
+  deferred_payload?: Record<string, unknown> | null;
   created_at: string;
   updated_at: string;
   completed_at: string | null;
@@ -846,6 +848,7 @@ export function normalizeTelegramMemberRow(
     identity_status: identityStatus,
     group_status: groupStatus,
     group_id: raw.group_id ?? null,
+    previous_joined_group_id: raw.previous_joined_group_id ?? null,
     in_group: effectiveInGroup,
     notification_status: notificationStatus,
     notification_preferences: normalizeNotificationPreferences(raw.notification_preferences),
@@ -2171,6 +2174,9 @@ export async function bindTelegramIdentityAndPendingInvite(params: {
       existing.verified_at = existing.verified_at || now;
       existing.entitlement_tier = params.entitlement_tier;
       existing.tier = params.target_tier;
+      if (existing.group_status === 'joined' && existing.group_id && existing.group_id !== params.group_id) {
+        existing.previous_joined_group_id = existing.group_id;
+      }
       existing.group_id = params.group_id;
       existing.group_status = alreadyJoinedSameGroup ? 'joined' : 'invite_pending';
       existing.in_group = Boolean(alreadyJoinedSameGroup);
@@ -2273,12 +2279,15 @@ export async function updateTelegramGroupMembership(
       existing.revoked_at = null;
       existing.revoked_reason = null;
       existing.pending_invite_link = null;
+      existing.previous_joined_group_id = null;
     } else if (updates.group_status === 'revoked') {
       existing.revoked_at = now;
       existing.revoked_reason = updates.revoked_reason ?? existing.revoked_reason ?? 'Entitlement revoked';
       existing.pending_invite_link = null;
+      existing.previous_joined_group_id = null;
     } else if (updates.group_status === 'left' || updates.group_status === 'kicked') {
       existing.pending_invite_link = null;
+      existing.previous_joined_group_id = null;
     }
 
     if (updates.disable_notifications && existing.notification_status === 'enabled') {
@@ -2610,12 +2619,13 @@ export type WebhookClaimResult =
   | { claimed: true; leaseToken: string; attemptCount: number }
   | { claimed: false; duplicate: true; status: WebhookEventStatus };
 
-const MAX_WEBHOOK_ATTEMPTS = 5;
+export const MAX_WEBHOOK_ATTEMPTS = 5;
 
 export async function claimWebhookUpdate(
   updateId: number,
   eventType = 'unknown',
-  leaseMs = 30_000
+  leaseMs = 30_000,
+  payload?: Record<string, unknown> | null
 ): Promise<WebhookClaimResult> {
   return withDbLock(async () => {
     const db = await loadDb();
@@ -2649,6 +2659,8 @@ export async function claimWebhookUpdate(
         lease_token: leaseToken,
         lease_expires_at: nowMs + leaseMs,
         last_error: null,
+        last_deferred_action: null,
+        deferred_payload: payload ?? null,
         created_at: nowIso,
         updated_at: nowIso,
         completed_at: null,
@@ -2682,6 +2694,9 @@ export async function claimWebhookUpdate(
     existing.attempt_count += 1;
     existing.lease_token = leaseToken;
     existing.lease_expires_at = nowMs + leaseMs;
+    if (payload !== undefined) {
+      existing.deferred_payload = payload;
+    }
     existing.updated_at = nowIso;
     await saveDb(db);
     return { claimed: true, leaseToken, attemptCount: existing.attempt_count };
@@ -2696,12 +2711,14 @@ export async function markWebhookUpdateCompleted(
     const db = await loadDb();
     const ev = (db.telegram_webhook_events || []).find((e) => e.update_id === updateId);
     if (!ev) return;
-    if (leaseToken && ev.lease_token && ev.lease_token !== leaseToken && ev.status === 'completed') return;
+    if (leaseToken && ev.lease_token && ev.lease_token !== leaseToken) return;
     const nowIso = new Date().toISOString();
     ev.status = 'completed';
     ev.lease_token = null;
     ev.lease_expires_at = null;
     ev.last_error = null;
+    ev.last_deferred_action = null;
+    ev.deferred_payload = null;
     ev.completed_at = nowIso;
     ev.updated_at = nowIso;
     await saveDb(db);
@@ -2711,21 +2728,47 @@ export async function markWebhookUpdateCompleted(
 export async function markWebhookUpdateRetryable(
   updateId: number,
   errorMessage: string,
-  leaseToken?: string
-): Promise<void> {
-  await withDbLock(async () => {
+  leaseToken?: string,
+  deferredPayload?: Record<string, unknown> | null,
+  deferredAction?: string | null
+): Promise<{ status: WebhookEventStatus; attemptCount: number }> {
+  return withDbLock(async () => {
     const db = await loadDb();
     const ev = (db.telegram_webhook_events || []).find((e) => e.update_id === updateId);
-    if (!ev || ev.status === 'completed') return;
-    if (leaseToken && ev.lease_token && ev.lease_token !== leaseToken) return;
+    if (!ev) return { status: 'retryable_failed', attemptCount: 0 };
+    if (ev.status === 'completed') return { status: 'completed', attemptCount: ev.attempt_count };
+    if (leaseToken && ev.lease_token && ev.lease_token !== leaseToken) {
+      return { status: ev.status, attemptCount: ev.attempt_count };
+    }
     const nowIso = new Date().toISOString();
     ev.status = ev.attempt_count >= MAX_WEBHOOK_ATTEMPTS ? 'permanently_failed' : 'retryable_failed';
     ev.lease_token = null;
     ev.lease_expires_at = null;
     ev.last_error = errorMessage;
+    if (deferredPayload !== undefined) {
+      ev.deferred_payload = deferredPayload;
+    }
+    if (deferredAction !== undefined) {
+      ev.last_deferred_action = deferredAction;
+    }
     ev.updated_at = nowIso;
     await saveDb(db);
+    return { status: ev.status, attemptCount: ev.attempt_count };
   });
+}
+
+export async function listRetryableWebhookEvents(
+  eventType?: string
+): Promise<TelegramWebhookEventRow[]> {
+  const db = await loadDb();
+  return (db.telegram_webhook_events || [])
+    .filter(
+      (e) =>
+        e.status === 'retryable_failed' &&
+        e.attempt_count < MAX_WEBHOOK_ATTEMPTS &&
+        (!eventType || e.event_type === eventType)
+    )
+    .map((e) => ({ ...e }));
 }
 
 export async function markWebhookUpdatePermanentlyFailed(

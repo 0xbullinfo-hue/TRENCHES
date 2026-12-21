@@ -127,6 +127,7 @@ export type TelegramMemberRecord = {
   identity_status: Exclude<TelegramIdentityStatus, 'not_connected'>;
   group_status: GroupStatus;
   group_id: string | null;
+  previous_joined_group_id?: string | null;
   in_group: boolean;
   notification_status: NotificationStatus;
   notification_preferences?: NotificationPreferences;

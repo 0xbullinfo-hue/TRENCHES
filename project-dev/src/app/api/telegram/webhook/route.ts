@@ -4,6 +4,7 @@ import {
   claimWebhookUpdate,
   markWebhookUpdateCompleted,
   markWebhookUpdateRetryable,
+  recordAuditLog,
 } from '@/server/db';
 import {
   completeLink,
@@ -60,7 +61,11 @@ export async function POST(req: NextRequest) {
   // Fail-closed durable claim: if persistence/lock fails, return 503 so Telegram retries.
   let claim;
   try {
-    claim = await claimWebhookUpdate(updateId, eventType);
+    const deferredCandidate =
+      eventType === 'chat_member' && update.chat_member && typeof update.chat_member === 'object'
+        ? (update.chat_member as Record<string, unknown>)
+        : undefined;
+    claim = await claimWebhookUpdate(updateId, eventType, 30_000, deferredCandidate);
   } catch (claimErr) {
     console.error('[TrenchLabs Telegram] Webhook claim failed (fail-closed):', claimErr);
     return NextResponse.json({ ok: false, error: 'store_unavailable' }, { status: 503 });
@@ -73,9 +78,46 @@ export async function POST(req: NextRequest) {
   try {
     // 1. Group member updates (joins, exits, kicks, restrictions)
     if (update.chat_member) {
-      await handleTelegramChatMemberUpdate(update.chat_member as TelegramChatMemberUpdate);
+      const outcome = await handleTelegramChatMemberUpdate(
+        update.chat_member as TelegramChatMemberUpdate
+      );
+      if (outcome.action === 'deferred_unknown_entitlement') {
+        const retryState = await markWebhookUpdateRetryable(
+          updateId,
+          'Entitlement unavailable during Telegram group join validation',
+          claim.leaseToken,
+          update.chat_member as Record<string, unknown>,
+          outcome.action
+        );
+        if (retryState.status === 'permanently_failed') {
+          await recordAuditLog('telegram_webhook_retry_exhausted', null, {
+            update_id: updateId,
+            event_type: eventType,
+          }).catch(() => {});
+          return NextResponse.json(
+            {
+              ok: false,
+              deferred: true,
+              retryable: false,
+              status: 'permanently_failed',
+              reason: outcome.action,
+            },
+            { status: 200 }
+          );
+        }
+        return NextResponse.json(
+          {
+            ok: false,
+            deferred: true,
+            retryable: true,
+            status: 'retryable_failed',
+            reason: outcome.action,
+          },
+          { status: 503 }
+        );
+      }
       await markWebhookUpdateCompleted(updateId, claim.leaseToken);
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, action: outcome.action });
     }
 
     // 2. Bot membership updates (user blocks/unblocks private bot, or bot promoted/removed in groups)

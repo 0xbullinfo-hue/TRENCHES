@@ -6,6 +6,7 @@ import {
   getActivePendingVerificationSessionForWallet,
   getTelegramMember,
 } from '@/server/db';
+import { getTelegramGroups } from '@/server/telegram';
 import {
   normalizeNotificationPreferences,
   type GroupStatus,
@@ -84,15 +85,24 @@ export async function GET(req: NextRequest) {
     );
 
     // 4. Target & Action eligibility
+    const groups = getTelegramGroups();
     const expectedCommunityTier: 'member' | 'pro' | null =
       !canAccessCommunity ? null : isProMember || entitlement.isAdmin ? 'pro' : 'member';
+    const expectedGroupId =
+      expectedCommunityTier === 'pro'
+        ? groups.pro
+        : expectedCommunityTier === 'member'
+        ? groups.member
+        : undefined;
 
     const joinedExpectedGroup =
       Boolean(member) &&
       groupStatus === 'joined' &&
       expectedCommunityTier !== null &&
-      (member!.tier === expectedCommunityTier ||
-        (expectedCommunityTier === 'member' && member!.tier === 'pro'));
+      (entitlement.isAdmin
+        ? member!.tier === expectedCommunityTier || member!.tier === 'pro' || member!.tier === 'member'
+        : member!.tier === expectedCommunityTier &&
+          (!expectedGroupId || !member!.group_id || member!.group_id === expectedGroupId));
 
     const targetTier: 'member' | 'pro' | null =
       !canAccessCommunity || joinedExpectedGroup ? null : expectedCommunityTier;
