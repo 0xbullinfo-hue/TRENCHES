@@ -10,6 +10,37 @@ delete process.env.UPSTASH_REDIS_REST_URL;
 delete process.env.UPSTASH_REDIS_REST_TOKEN;
 process.chdir(fs.mkdtempSync(path.join(os.tmpdir(), 'trench-db-')));
 
+const { GENESIS_MINT, ADMIN_WALLET } = await import(new URL('../../src/lib/config.ts', import.meta.url).href);
+
+const prevFetch = globalThis.fetch;
+globalThis.fetch = async (url) => {
+  const u = String(url);
+  if (u.includes('api.jup.ag') || u.includes('dexscreener.com')) {
+    return new Response(
+      JSON.stringify({
+        data: { [GENESIS_MINT]: { price: '0.0001' } },
+        pairs: [
+          {
+            chainId: 'solana',
+            baseToken: { address: GENESIS_MINT },
+            priceUsd: '0.0001',
+            liquidity: { usd: 50000 },
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+  return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { value: [] } }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+};
+
+test.after(() => {
+  globalThis.fetch = prevFetch;
+});
+
 const db = await import(new URL('../../src/server/db.ts', import.meta.url).href);
 const { createOrReuseVerificationSession, claimVerificationSession, releaseVerificationSession, resolveTier, getTierThresholds } = db;
 
@@ -43,14 +74,14 @@ test('release makes a claimed session usable again; unknown and expired sessions
   assert.equal((await claimVerificationSession(id, 7)).status, 'expired');
 });
 
-test('multi-tier thresholds exist for member ($20) and pro ($250)', async () => {
+test('multi-tier thresholds exist for member ($25) and pro ($100)', async () => {
   const thresholds = await getTierThresholds();
-  assert.equal(thresholds.member.usd_target, 20);
-  assert.equal(thresholds.pro.usd_target, 250);
+  assert.equal(thresholds.member.usd_target, 25);
+  assert.equal(thresholds.pro.usd_target, 100);
 });
 
-test('admin wallet resolves directly to pro', async () => {
-  const adminTier = await resolveTier('FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e');
-  assert.equal(adminTier, 'pro');
+test('D1: admin wallet resolves actual holding/stake tier rather than auto-PRO', async () => {
+  const adminTier = await resolveTier(ADMIN_WALLET);
+  assert.equal(adminTier, 'free');
 });
 

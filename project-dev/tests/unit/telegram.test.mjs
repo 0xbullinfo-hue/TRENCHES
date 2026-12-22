@@ -77,10 +77,12 @@ test('formatCallMessage adheres to Lab Assistant template structure', () => {
   assert.ok(msg.includes('Not financial advice.'));
   assert.ok(msg.includes('DYOR.'));
   assert.ok(msg.includes('Signed\n<b>Lab Assistant</b>'));
-  assert.equal(tg.MEMBER_DELAY_MS, 5 * 60 * 1000, 'Member tier delay must be exactly 5 minutes');
+  assert.equal(tg.MEMBER_DELAY_MS, undefined, 'Legacy 5-minute Member delay must be removed');
+  assert.equal(tg.dispatchDelayedMemberCalls, undefined, 'Legacy dispatchDelayedMemberCalls must be removed');
+  assert.equal(tg.enqueueDelayedMemberCall, undefined, 'Legacy enqueueDelayedMemberCall must be removed');
 });
 
-test('isProOnlyCall: correctly flags Pro-only and Max Alpha calls to prevent leak to $20 members', () => {
+test('isProOnlyCall: correctly flags Pro-only and Max Alpha calls to prevent leak to $25 members', () => {
   // Pro tier call
   assert.equal(tg.isProOnlyCall({ minTier: 'PRO', isMaxAlpha: false }), true);
   // Max Alpha call (regardless of minTier)

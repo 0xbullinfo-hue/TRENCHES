@@ -1,9 +1,13 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, CheckCircle2, Lock, Sparkles } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
+import { GenesisContext } from '@/context/GenesisContext';
+import { useOptionalAccountDrawer } from '@/context/AccountDrawerContext';
+import { canFetchSessionEndpoints } from '@/lib/auth/sessionGate';
+import { PercentValue, UsdAmount } from '@/components/primitives/formats';
 import { MarketDataBadge } from './MarketDataBadge';
 import {
   toGenesisProvenanceItem,
@@ -28,16 +32,47 @@ interface StakeStatusResponse {
 interface ProProgressBarProps {
   className?: string;
   isPro?: boolean;
+  telegramConnected?: boolean;
 }
 
-export const ProProgressBar: React.FC<ProProgressBarProps> = ({ className, isPro = false }) => {
+export const ProProgressBar: React.FC<ProProgressBarProps> = ({
+  className,
+  isPro = false,
+  telegramConnected: telegramConnectedProp,
+}) => {
+  const genesis = useContext(GenesisContext);
+  const drawer = useOptionalAccountDrawer();
+  const canFetchStatus = canFetchSessionEndpoints(genesis, true);
+  const authSession = genesis?.authSession;
+  const sessionVerifiedPro = Boolean(
+    authSession?.walletConnected && authSession?.cryptoVerified && authSession?.tier === 'pro'
+  );
+  const authoritativePro = isPro || sessionVerifiedPro;
+  const isTelegramActive =
+    telegramConnectedProp ??
+    Boolean(drawer?.telegramConnected || authSession?.telegramConnected);
+
   const [loading, setLoading] = useState<boolean>(true);
   const [gapToPro, setGapToPro] = useState<number | null>(null);
-  const [targetUsd, setTargetUsd] = useState<number>(250);
-  const [unlocked, setUnlocked] = useState<boolean>(isPro);
+  const [targetUsd, setTargetUsd] = useState<number>(100);
+  const [unlocked, setUnlocked] = useState<boolean>(authoritativePro);
+  const [oracleUnavailable, setOracleUnavailable] = useState<boolean>(false);
   const [provenance, setProvenance] = useState<GenesisThresholdProvenanceInput | null>(null);
 
   useEffect(() => {
+    if (authoritativePro) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setUnlocked(true);
+      setGapToPro(0);
+      setOracleUnavailable(false);
+      setLoading(false);
+      return;
+    }
+    if (!canFetchStatus) {
+      setUnlocked(false);
+      setLoading(false);
+      return;
+    }
     let mounted = true;
     const controller = new AbortController();
 
@@ -56,20 +91,31 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({ className, isPro
 
         const data: StakeStatusResponse = await res.json();
         if (mounted) {
-          const proTarget = data.thresholds?.pro?.usd_target ?? 250;
+          const proTarget = data.thresholds?.pro?.usd_target ?? 100;
           setTargetUsd(proTarget);
+          const isStaleOracle = Boolean(
+            data.thresholds?.stale ||
+              data.thresholds?.twap_source === 'unavailable' ||
+              data.current_tier === 'unknown'
+          );
+          setOracleUnavailable(isStaleOracle);
           setProvenance({
             twap_source: data.thresholds?.twap_source,
             recalculated_at: data.thresholds?.recalculated_at,
             stale: data.thresholds?.stale,
           });
 
-          if (data.current_tier === 'pro' || data.eligible_for_pro || data.gap_to_pro_usd === 0) {
+          // Only mark unlocked if server session/stake tier actually confirms 'pro' without stale oracle fallback
+          if (!isStaleOracle && data.current_tier === 'pro') {
             setUnlocked(true);
             setGapToPro(0);
-          } else if (typeof data.gap_to_pro_usd === 'number') {
-            setGapToPro(data.gap_to_pro_usd);
-            setUnlocked(data.gap_to_pro_usd <= 0);
+          } else {
+            setUnlocked(false);
+            if (!isStaleOracle && typeof data.gap_to_pro_usd === 'number') {
+              setGapToPro(data.gap_to_pro_usd);
+            } else {
+              setGapToPro(proTarget);
+            }
           }
           setLoading(false);
         }
@@ -86,55 +132,70 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({ className, isPro
       mounted = false;
       controller.abort();
     };
-  }, [isPro]);
+  }, [authoritativePro, canFetchStatus]);
 
   // If loading and we don't have isPro, render subtle skeleton placeholder
-  if (loading && gapToPro === null && !isPro) {
+  if (loading && gapToPro === null && !authoritativePro) {
     return (
-      <div className={cn('p-4 rounded-xl bg-surface-card border border-border-default animate-pulse space-y-2', className)}>
-        <div className="h-4 w-48 bg-surface rounded" />
-        <div className="h-2.5 w-full bg-surface rounded-full" />
+      <div className={cn('p-5 rounded-card bg-surface border border-default animate-pulse space-y-2', className)}>
+        <div className="h-4 w-48 bg-graphite-850 rounded-input" />
+        <div className="h-2.5 w-full bg-graphite-850 rounded-full" />
       </div>
     );
   }
 
-  const effectiveGap = isPro ? 0 : gapToPro ?? targetUsd;
+  const showUnlocked = authoritativePro || unlocked;
+  const effectiveGap = showUnlocked ? 0 : gapToPro ?? targetUsd;
   const currentStakedUsd = Math.max(0, targetUsd - effectiveGap);
-  const percent = unlocked || isPro ? 100 : Math.min(100, Math.max(0, Math.round((currentStakedUsd / targetUsd) * 100)));
+  const percent = showUnlocked
+    ? 100
+    : oracleUnavailable
+    ? 0
+    : Math.min(100, Math.max(0, Math.round((currentStakedUsd / targetUsd) * 100)));
 
   return (
     <div
       data-testid="pro-progress-bar"
       className={cn(
-        'p-4 sm:p-5 rounded-xl bg-surface-card border border-border-default space-y-3 transition-colors',
-        unlocked || isPro ? 'border-brand/40 bg-brand-bg/20' : '',
+        'p-5 rounded-card bg-surface border border-default space-y-3 transition-colors',
         className
       )}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          {unlocked || isPro ? (
-            <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
+          {showUnlocked ? (
+            <CheckCircle2 className="w-4 h-4 text-mint-400 shrink-0" aria-hidden="true" />
           ) : (
-            <Lock className="w-4 h-4 text-muted shrink-0" />
+            <Lock className="w-4 h-4 text-text-secondary shrink-0" aria-hidden="true" />
           )}
-          <span className="font-sans text-xs font-bold uppercase tracking-wider text-white">
-            {unlocked || isPro ? 'PRO TIER UNLOCKED' : 'PRO TIER UNLOCK PROGRESS'}
+          <span className="font-sans text-xs font-semibold uppercase tracking-wider text-text-primary">
+            {showUnlocked
+              ? 'PRO TIER UNLOCKED'
+              : oracleUnavailable
+              ? 'PRO VERIFICATION UNAVAILABLE'
+              : 'PRO TIER UNLOCK PROGRESS'}
           </span>
-          <span className="font-mono text-xs px-2 py-0.5 rounded bg-surface border border-border-default text-brand font-bold">
-            {percent}%
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.05em] px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 tabular-nums">
+            <PercentValue value={percent} />
           </span>
         </div>
 
-        <div className="font-mono text-xs text-muted flex items-center gap-2 flex-wrap">
-          {unlocked || isPro ? (
-            <span className="text-brand font-bold inline-flex items-center gap-1">
-              <Sparkles className="w-3 h-3" />
-              Maximum Alpha &amp; Instant Telegram Calls Active
+        <div className="font-mono text-xs text-text-secondary flex items-center gap-2 flex-wrap">
+          {showUnlocked ? (
+            <span className="text-mint-400 font-semibold inline-flex items-center gap-1">
+              <Sparkles className="w-3 h-3" aria-hidden="true" />
+              {isTelegramActive
+                ? 'Maximum Alpha & Instant Telegram Calls Active'
+                : 'Maximum Alpha Active · Link Telegram for Alerts'}
             </span>
+          ) : oracleUnavailable ? (
+            <span>Price oracle unavailable — PRO entitlement unverified</span>
           ) : (
             <span>
-              <strong className="text-white font-bold">${effectiveGap.toFixed(2)}</strong> remaining of ${targetUsd} target
+              <strong className="text-text-primary font-bold">
+                <UsdAmount value={effectiveGap} />
+              </strong>{' '}
+              remaining of ${targetUsd} target
             </span>
           )}
           <MarketDataBadge item={toGenesisProvenanceItem(provenance)} />
@@ -148,26 +209,27 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({ className, isPro
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label="Pro tier unlock progress"
-        className="w-full h-2.5 bg-surface rounded-full overflow-hidden border border-border-default"
+        className="w-full h-2.5 bg-input rounded-full overflow-hidden border border-default"
       >
         <div
           className={cn(
             'h-full rounded-full transition-all duration-300',
-            unlocked || isPro ? 'bg-brand' : 'bg-brand-bright'
+            showUnlocked ? 'bg-status-success' : 'bg-mint-500'
           )}
           style={{ width: `${percent}%` }}
         />
       </div>
 
       {/* Footer guidance / Stake CTA */}
-      {!(unlocked || isPro) && (
+      {!showUnlocked && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
-          <p className="font-sans text-xs text-muted">
-            Stake $250 of $H42 for 90 days on StakePoint to unlock instant Pro calls and full terminal access.
+          <p className="font-sans text-xs text-text-secondary">
+            Stake $100 of $H42 for 60 days on StakePoint to unlock all Alpha Calls, MAX Alpha, Submit Alpha and full Telegram access.
           </p>
           <Link
             href="/dashboard/stake"
-            className="font-mono text-xs font-bold text-brand hover:text-brand-bright inline-flex items-center gap-1 shrink-0 self-start sm:self-auto transition-colors"
+            onClick={() => drawer?.closeDrawer()}
+            className="font-mono text-xs font-semibold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 shrink-0 self-start sm:self-auto transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring rounded px-1"
           >
             <span>Stake to unlock Pro</span>
             <ArrowUpRight className="w-3.5 h-3.5" />

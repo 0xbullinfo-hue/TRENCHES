@@ -1,8 +1,11 @@
 import React, { Suspense } from 'react';
-import { getLedgerEntries } from '@/server/db';
+import { getPublicLedgerData } from '@/server/ledger';
+import { formatLedgerDate } from '@/lib/ledger/format';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { LedgerGrid } from '@/components/ledger/LedgerGrid';
+import { LedgerHeaderStatus } from '@/components/ledger/LedgerHeaderStatus';
+import { ILLUSTRATIVE_PIPELINE_EXAMPLES } from '@/lib/ledger/illustrative-preview';
 import { LedgerCardSkeleton } from '@/components/ledger/LedgerCardSkeleton';
-import { LedgerMethodologyExplainer } from '@/components/ledger/LedgerMethodologyExplainer';
 import { ShieldCheck } from 'lucide-react';
 
 export const revalidate = 60;
@@ -12,55 +15,75 @@ export default async function PublicLedgerPage(props: {
 }) {
   const params = await props.searchParams;
   const chain = params?.chain || 'all';
-  const sort = params?.sort || 'newest';
+  const sort = params?.sort === 'multi' ? 'multi' : 'newest';
 
-  const { entries, total, has_more } = await getLedgerEntries({
+  const {
+    entries,
+    total,
+    has_more,
+    resolvedTotal,
+    activeCallsCount,
+    lastUpdated,
+  } = await getPublicLedgerData({
     chain,
     sort,
     limit: 12,
     offset: 0,
   });
 
+  const formattedLastUpdated = lastUpdated ? formatLedgerDate(lastUpdated) : '';
+
   return (
-    <div className="py-12 sm:py-16 bg-canvas min-h-[calc(100vh-140px)]">
+    <div className="py-12 sm:py-16 bg-canvas text-text-primary min-h-[calc(100vh-140px)]">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Page Header */}
-        <div className="pb-6 border-b border-brand-border/20 max-w-3xl space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-sans uppercase">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Verified Call History</span>
-            </span>
-            <span className="font-mono text-xs text-muted">
-              {total} Total Results
+        <div className="pb-6 border-b border-default max-w-3xl space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge text-[10px] font-semibold font-sans uppercase tracking-[0.05em] border ${resolvedTotal > 0
+                  ? 'bg-mint-900/40 text-mint-300 border-mint-700'
+                  : 'bg-graphite-750 text-text-secondary border-graphite-600'
+                }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{resolvedTotal > 0 ? 'Resolved Call Ledger' : 'Awaiting Publication'}</span>
             </span>
           </div>
 
-          <h1 className="font-sans text-3xl sm:text-4xl font-extrabold uppercase text-white tracking-tight">
+          <h1 className="font-sans text-3xl sm:text-4xl font-extrabold uppercase text-text-primary tracking-tight">
             Official Performance Ledger
           </h1>
-          <p className="font-sans text-sm sm:text-base text-muted leading-relaxed">
-            Every closed early-access call recorded by the TrenchLabs team. All results display
-            verified multipliers, timestamps, and contract addresses.
+          <p className="font-sans text-sm sm:text-base text-text-secondary leading-relaxed">
+            Resolved calls published by the TrenchLabs team appear here with their recorded entry
+            baselines. Illustrative examples are labelled as such and are excluded from every count
+            and statistic.
           </p>
+
+          <LedgerHeaderStatus
+            resolvedTotal={resolvedTotal}
+            illustrativeCount={ILLUSTRATIVE_PIPELINE_EXAMPLES.length}
+            lastUpdatedLabel={formattedLastUpdated || null}
+          />
         </div>
 
-        {/* Dismissible Methodology Explainer (Instruction 35) */}
-        <LedgerMethodologyExplainer />
-
         {/* Ledger Table wrapped in Suspense for useSearchParams */}
-        <Suspense fallback={<LedgerCardSkeleton />}>
-          <LedgerGrid
-            initialEntries={entries}
-            initialTotal={total}
-            initialHasMore={has_more}
-            initialChain={chain}
-            initialSort={sort}
-            isDashboardEmbed={false}
-          />
-        </Suspense>
+        <ErrorBoundary panelName="Performance Ledger">
+          <Suspense fallback={<LedgerCardSkeleton />}>
+            <LedgerGrid
+              initialEntries={entries}
+              initialTotal={total}
+              initialHasMore={has_more}
+              initialChain={chain}
+              initialSort={sort}
+              initialResolvedTotal={resolvedTotal}
+              initialActiveCallsCount={activeCallsCount}
+              initialLastUpdated={lastUpdated}
+              hasInitialData={true}
+              isDashboardEmbed={false}
+            />
+          </Suspense>
+        </ErrorBoundary>
       </div>
     </div>
   );
 }
-

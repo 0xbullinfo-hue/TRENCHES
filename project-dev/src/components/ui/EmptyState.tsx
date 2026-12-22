@@ -20,12 +20,12 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center p-8 text-center rounded-xl border border-border-default bg-surface',
+        'flex flex-col items-center justify-center p-8 text-center rounded-card border border-default bg-surface',
         className
       )}
     >
-      {icon && <div className="mb-3 text-muted">{icon}</div>}
-      <p className="font-sans text-sm text-muted mb-4">{message}</p>
+      {icon && <div className="mb-3 text-text-secondary">{icon}</div>}
+      <p className="font-sans text-sm text-text-secondary mb-4">{message}</p>
       {actionLabel && onAction && (
         <Button variant="secondary" size="sm" onClick={onAction}>
           {actionLabel}

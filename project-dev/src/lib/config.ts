@@ -133,3 +133,10 @@ export function isBase58Address(v: string | null | undefined): v is string {
   return !!v && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v);
 }
 
+/** Phase 5: Default public research attribution & feature flag (default false). */
+export const DEFAULT_RESEARCH_ATTRIBUTION = 'TrenchLabs Research';
+
+export function isContributorAttributionEnabled(): boolean {
+  return process.env.SOURCE_CONTRIBUTOR_ATTRIBUTION_ENABLED === 'true';
+}
+

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { useIsolatedDataDir } from '../helpers/isolated-data-dir.mjs';
+const TEST_DATA_DIR = useIsolatedDataDir('trench-v28-lock-');
 import {
   acquireFileLock,
   isPidDead,
@@ -18,7 +20,7 @@ import {
   CAMPAIGNS_FILE_LOCK_PATH,
 } from '../../src/server/campaigns-data.ts';
 
-const TEST_LOCK_PATH = path.join(process.cwd(), 'data', 'v28_test.lock');
+const TEST_LOCK_PATH = path.join(TEST_DATA_DIR, 'v28_test.lock');
 
 function cleanup(lockPath = TEST_LOCK_PATH) {
   try {

@@ -58,42 +58,42 @@ export const LockedTerminal: React.FC = () => {
   // State 1: Wallet Disconnected
   if (!connected) {
     return (
-      <div className="rounded-xl border border-border-default bg-surface max-w-2xl mx-auto overflow-hidden shadow-none">
-        <div className="px-6 py-4 bg-surface-card border-b border-border-default flex items-center justify-between font-sans text-xs font-bold text-muted">
-          <div className="flex items-center gap-2 text-white">
-            <Lock className="w-4 h-4 text-brand" />
+      <div className="rounded-card border border-default bg-surface max-w-2xl mx-auto overflow-hidden">
+        <div className="px-6 py-4 bg-canvas border-b border-default flex items-center justify-between font-sans text-xs font-bold text-text-secondary">
+          <div className="flex items-center gap-2 text-text-primary">
+            <Lock className="w-4 h-4 text-mint-400" />
             <span>WALLET AUTHENTICATION REQUIRED</span>
           </div>
-          <span className="text-brand font-mono">DISCONNECTED</span>
+          <span className="text-mint-400 font-mono">DISCONNECTED</span>
         </div>
 
-        <div className="p-6 sm:p-8 text-center space-y-5">
-          <div className="w-12 h-12 rounded-lg bg-surface-card border border-border-default mx-auto flex items-center justify-center text-brand">
+        <div className="p-6 text-center space-y-5">
+          <div className="w-12 h-12 rounded-input bg-graphite-850 mx-auto flex items-center justify-center text-mint-400">
             <Wallet className="w-5 h-5" />
           </div>
 
           <div className="space-y-2">
-            <h3 className="font-sans text-xl font-extrabold uppercase tracking-tight text-white">
+            <h3 className="font-sans text-xl font-extrabold uppercase tracking-tight text-text-primary">
               CONNECT WALLET TO VERIFY $H42 ACCESS
             </h3>
-            <p className="font-sans text-sm text-muted max-w-lg mx-auto leading-relaxed">
+            <p className="font-sans text-sm text-text-secondary max-w-lg mx-auto leading-relaxed">
               Connect Phantom, Solflare, Trust Wallet, or Backpack to verify your wallet holding.
-              Holding at least <strong className="text-brand font-bold">~$20 $H42</strong> unlocks full
+              Holding at least <strong className="text-mint-400 font-bold">~$25 $H42</strong> unlocks Member access (first &amp; last of each 5-post Alpha cohort).
               access to live trade calls, contract addresses, and incubator allocations.
             </p>
           </div>
 
-          <div className="bg-canvas border border-border-default rounded-lg p-3 font-mono text-xs flex items-center justify-between gap-2 max-w-md mx-auto">
+          <div className="bg-graphite-850 rounded-input p-3 font-mono text-xs flex items-center justify-between gap-2 max-w-md mx-auto">
             <div className="truncate text-left">
-              <span className="text-muted block text-xs uppercase font-bold">Token Contract</span>
-              <span className="text-white font-semibold truncate block tnum">{GENESIS_MINT}</span>
+              <span className="text-text-secondary block text-xs uppercase font-bold">Token Contract</span>
+              <span className="text-text-primary font-semibold truncate block tnum">{GENESIS_MINT}</span>
             </div>
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={copyContract}
-              className={`h-auto p-0 ${copyError ? 'text-danger hover:text-danger' : 'text-brand hover:text-brand-bright'} font-bold inline-flex items-center gap-1 shrink-0 hover:bg-transparent`}
+              className={`h-auto p-0 ${copyError ? 'text-status-error hover:text-status-error' : 'text-mint-400 hover:text-mint-300'} font-bold inline-flex items-center gap-1 shrink-0 hover:bg-transparent`}
               aria-label="Copy token contract address"
             >
               {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -102,7 +102,7 @@ export const LockedTerminal: React.FC = () => {
           </div>
 
           {apiError && (
-            <div className="p-3 rounded-lg bg-danger/10 border border-danger/40 text-danger text-xs font-mono text-center max-w-md mx-auto">
+            <div className="p-3 rounded-input bg-status-error/10 border border-status-error/40 text-status-error text-xs font-mono text-center max-w-md mx-auto">
               {apiError}
             </div>
           )}
@@ -113,7 +113,7 @@ export const LockedTerminal: React.FC = () => {
               variant="primary"
               size="lg"
               onClick={connectWallet}
-              className="w-full h-12 min-h-[44px] px-6 rounded-lg bg-brand hover:bg-brand-bright text-canvas font-sans text-sm font-black uppercase inline-flex items-center justify-center gap-2 shadow-none"
+              className="w-full h-10 min-h-[44px] px-6 font-sans text-sm font-black uppercase inline-flex items-center justify-center gap-2"
             >
               <Wallet className="w-4 h-4 stroke-[2.5]" />
               <span>Connect Solana Wallet</span>
@@ -127,8 +127,8 @@ export const LockedTerminal: React.FC = () => {
   // State 2: Needs Cryptographic Signature to bind session
   if (needsSignature) {
     return (
-      <div className="rounded-xl border border-border-default bg-surface max-w-2xl mx-auto overflow-hidden shadow-none">
-        <div className="px-6 py-4 border-b border-border-default bg-brand-bg flex items-center justify-between font-sans text-xs font-bold text-brand">
+      <div className="rounded-card border border-default bg-surface max-w-2xl mx-auto overflow-hidden">
+        <div className="px-6 py-4 border-b border-default bg-mint-900/40 flex items-center justify-between font-sans text-xs font-bold text-mint-400">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4" />
             <span>CRYPTOGRAPHIC VERIFICATION REQUIRED</span>
@@ -136,25 +136,25 @@ export const LockedTerminal: React.FC = () => {
           <span>PROOF OF OWNERSHIP</span>
         </div>
 
-        <div className="p-6 sm:p-8 text-center space-y-5">
-          <div className="w-12 h-12 rounded-lg bg-surface-card border border-border-default mx-auto flex items-center justify-center text-brand">
+        <div className="p-6 text-center space-y-5">
+          <div className="w-12 h-12 rounded-input bg-graphite-850 mx-auto flex items-center justify-center text-mint-400">
             <KeyRound className="w-6 h-6" />
           </div>
 
           <div className="space-y-2">
-            <h3 className="font-sans text-xl font-extrabold uppercase tracking-tight text-white">
+            <h3 className="font-sans text-xl font-extrabold uppercase tracking-tight text-text-primary">
               SIGN MESSAGE TO UNLOCK TERMINAL
             </h3>
-            <p className="font-sans text-sm text-muted max-w-lg mx-auto leading-relaxed">
+            <p className="font-sans text-sm text-text-secondary max-w-lg mx-auto leading-relaxed">
               To protect private trade calls and prevent unauthorized spoofing, sign a short-lived
               message in your wallet to verify control of{' '}
-              <strong className="text-white tnum">{shortAddress}</strong>. This does not trigger an
+              <strong className="text-text-primary tnum">{shortAddress}</strong>. This does not trigger an
               on-chain transaction and costs zero gas.
             </p>
           </div>
 
           {apiError && (
-            <div className="p-3 rounded-lg bg-danger/10 border border-danger/40 text-danger text-xs font-mono text-center max-w-md mx-auto">
+            <div className="p-3 rounded-input bg-status-error/10 border border-status-error/40 text-status-error text-xs font-mono text-center max-w-md mx-auto">
               {apiError}
             </div>
           )}
@@ -167,7 +167,7 @@ export const LockedTerminal: React.FC = () => {
               onClick={requestUnlockSignature}
               disabled={apiLoading}
               loading={apiLoading}
-              className="h-12 min-h-[44px] px-6 rounded-lg bg-brand hover:bg-brand-bright text-canvas font-sans text-sm font-black uppercase inline-flex items-center gap-2"
+              className="h-10 min-h-[44px] px-6 font-sans text-sm font-black uppercase inline-flex items-center gap-2"
             >
               <KeyRound className="w-4 h-4 stroke-[2.5] mr-1.5" />
               <span>{apiLoading ? 'Verifying...' : 'Sign to Unlock Alpha Calls'}</span>
@@ -180,68 +180,68 @@ export const LockedTerminal: React.FC = () => {
 
   // State 3: Connected but Ineligible (Section 7 Detailed Breakdown)
   return (
-    <div className="rounded-xl border border-border-default bg-surface max-w-2xl mx-auto overflow-hidden shadow-none">
-      <div className="px-6 py-4 border-b border-border-default bg-danger/10 flex items-center justify-between font-sans text-xs font-bold text-danger">
+    <div className="rounded-card border border-default bg-surface max-w-2xl mx-auto overflow-hidden">
+      <div className="px-6 py-4 border-b border-default bg-status-error/10 flex items-center justify-between font-sans text-xs font-bold text-status-error">
         <div className="flex items-center gap-2">
           <ShieldAlert className="w-4 h-4" />
           <span>MEMBERSHIP REQUIREMENT NOT MET</span>
         </div>
-        <span>~$20 $H42 OR STAKING REQUIRED</span>
+        <span>~$25 $H42 OR STAKING REQUIRED</span>
       </div>
 
-      <div className="p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pb-5 border-b border-border-default">
-          <div className="w-12 h-12 shrink-0 rounded-lg bg-danger/10 border border-danger/40 flex items-center justify-center text-danger">
+      <div className="p-6 space-y-6">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pb-5 border-b border-default">
+          <div className="w-12 h-12 shrink-0 rounded-input bg-status-error/10 border border-status-error/40 flex items-center justify-center text-status-error">
             <Lock className="w-5 h-5" />
           </div>
 
           <div className="space-y-1">
-            <h3 className="font-sans text-lg sm:text-xl font-extrabold uppercase tracking-tight text-white">
-              HOLD ~$20 WORTH OF $H42 TO ENTER THE LAB
+            <h3 className="font-sans text-lg sm:text-xl font-extrabold uppercase tracking-tight text-text-primary">
+              HOLD ~$25 WORTH OF $H42 TO ENTER THE LAB
             </h3>
-            <p className="font-sans text-sm text-muted leading-relaxed">
+            <p className="font-sans text-sm text-text-secondary leading-relaxed">
               Your wallet currently holds{' '}
-              <strong className="text-danger tnum">{formattedBalance} $H42</strong>.
-              You are currently on the <strong className="text-white">Free tier</strong> with access to community Social Raids, closed calls, and the performance ledger.
+              <strong className="text-status-error tnum">{formattedBalance} $H42</strong>.
+              You are currently on the <strong className="text-text-primary">Free tier</strong> with access to community Social Raids, closed calls, and the performance ledger.
             </p>
           </div>
         </div>
 
         {/* Informative Requirements Breakdown (Section 7) */}
-        <div className="bg-surface-card border border-border-default rounded-lg divide-y divide-border-default font-sans text-xs">
+        <div className="bg-graphite-850 rounded-input divide-y divide-border-subtle font-sans text-xs">
           <div className="px-4 py-3 flex items-center justify-between">
-            <span className="text-muted">Connected Wallet</span>
-            <span className="font-mono text-white font-semibold tnum">{shortAddress}</span>
+            <span className="text-text-secondary">Connected Wallet</span>
+            <span className="font-mono text-text-primary font-semibold tnum">{shortAddress}</span>
           </div>
 
           <div className="px-4 py-3 flex items-center justify-between">
-            <span className="text-muted">Current Membership</span>
-            <span className="font-mono text-muted uppercase font-bold">Free ($0)</span>
+            <span className="text-text-secondary">Current Membership</span>
+            <span className="font-mono text-text-secondary uppercase font-bold">Free ($0)</span>
           </div>
 
           <div className="px-4 py-3 flex items-center justify-between">
-            <span className="text-muted">Verified Wallet Balance</span>
-            <span className="font-mono text-danger font-bold tnum">{formattedBalance} $H42</span>
+            <span className="text-text-secondary">Verified Wallet Balance</span>
+            <span className="font-mono text-status-error font-bold tnum">{formattedBalance} $H42</span>
           </div>
 
           <div className="px-4 py-3 flex items-center justify-between">
-            <span className="text-muted">Member Access</span>
-            <span className="font-mono text-brand font-bold tnum">Hold ≥ $20 $H42 in Wallet</span>
+            <span className="text-text-secondary">Member Access</span>
+            <span className="font-mono text-mint-400 font-bold tnum">Hold ≥ $25 $H42 in Wallet</span>
           </div>
 
           <div className="px-4 py-3 flex items-center justify-between">
-            <span className="text-muted">Pro Access</span>
-            <span className="font-mono text-brand font-bold tnum">Stake ≥ $250 on StakePoint (90d)</span>
+            <span className="text-text-secondary">Pro Access</span>
+            <span className="font-mono text-mint-400 font-bold tnum">Stake ≥ $100 on StakePoint (60d)</span>
           </div>
 
           <div className="px-4 py-3 flex items-center justify-between gap-2">
-            <span className="text-muted shrink-0">$H42 Contract</span>
+            <span className="text-text-secondary shrink-0">$H42 Contract</span>
             <div className="flex items-center gap-2 min-w-0">
               <a
                 href={SOLSCAN.token(GENESIS_MINT)}
                 target="_blank"
                 rel="noreferrer"
-                className="font-mono text-brand hover:underline truncate tnum"
+                className="font-mono text-mint-400 hover:underline truncate tnum rounded tl-focus-ring"
               >
                 {GENESIS_MINT}
               </a>
@@ -250,14 +250,14 @@ export const LockedTerminal: React.FC = () => {
                 variant="ghost"
                 size="sm"
                 onClick={copyContract}
-                className="h-auto p-0 text-muted hover:text-white inline-flex items-center gap-1 hover:bg-transparent"
+                className="h-auto p-0 text-text-secondary hover:text-text-primary inline-flex items-center gap-1 hover:bg-transparent"
                 title="Copy token contract"
                 aria-label="Copy token contract"
               >
                 {copyError ? (
-                  <span className="text-xs text-danger font-bold">Failed</span>
+                  <span className="text-xs text-status-error font-bold">Failed</span>
                 ) : copied ? (
-                  <Check className="w-3.5 h-3.5 text-brand" />
+                  <Check className="w-3.5 h-3.5 text-mint-400" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
@@ -268,13 +268,13 @@ export const LockedTerminal: React.FC = () => {
 
         {/* Available Next Steps (Section 7) */}
         <div className="space-y-3 pt-1">
-          <div className="font-sans text-xs font-bold text-muted uppercase tracking-wider">
+          <div className="font-sans text-xs font-bold text-text-secondary uppercase tracking-wider">
             AVAILABLE NEXT STEPS:
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {BUY_LOCK ? (
-              <LaunchLockedButton className="h-12 min-h-[44px] px-5 rounded-lg font-sans text-xs font-black uppercase inline-flex items-center justify-center gap-2">
+              <LaunchLockedButton className="h-10 min-h-[44px] px-5 rounded-input font-sans text-xs font-black uppercase inline-flex items-center justify-center gap-2">
                 <span>Buy $H42 on Pump.fun</span>
               </LaunchLockedButton>
             ) : (
@@ -282,7 +282,7 @@ export const LockedTerminal: React.FC = () => {
                 href={BUY_LINKS.pump}
                 target="_blank"
                 rel="noreferrer"
-                className="h-12 min-h-[44px] px-5 rounded-lg bg-brand hover:bg-brand-bright text-canvas font-sans text-xs font-black uppercase inline-flex items-center justify-center gap-2 transition-colors"
+                className="h-10 min-h-[44px] px-5 rounded-input bg-transparent hover:bg-mint-900/40 text-mint-400 border border-accent hover:border-mint-500 font-sans text-xs font-black uppercase inline-flex items-center justify-center gap-2 transition-colors tl-focus-ring"
               >
                 <span>Buy $H42 on Pump.fun</span>
                 <ExternalLink className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -291,9 +291,9 @@ export const LockedTerminal: React.FC = () => {
 
             <Link
               href="/dashboard/stake"
-              className="h-12 min-h-[44px] px-5 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default hover:border-brand text-white font-sans text-xs font-black uppercase inline-flex items-center justify-center gap-2 transition-colors"
+              className="h-10 min-h-[44px] px-5 rounded-input bg-transparent hover:bg-mint-900/40 border border-accent hover:border-mint-500 text-mint-400 font-sans text-xs font-black uppercase inline-flex items-center justify-center gap-2 transition-colors tl-focus-ring"
             >
-              <Sparkles className="w-3.5 h-3.5 text-brand" />
+              <Sparkles className="w-3.5 h-3.5 text-mint-400" />
               <span>Stake on StakePoint</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
@@ -305,9 +305,9 @@ export const LockedTerminal: React.FC = () => {
               variant="secondary"
               size="md"
               onClick={switchWallet}
-              className="h-10 min-h-[44px] px-4 rounded-lg bg-surface hover:bg-surface-card border border-border-default font-sans text-xs font-bold text-muted hover:text-white inline-flex items-center gap-2"
+              className="h-10 min-h-[44px] px-4 rounded-input bg-transparent hover:bg-elevated border border-default font-sans text-xs font-bold text-text-secondary hover:text-text-primary inline-flex items-center gap-2"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-brand" />
+              <RefreshCw className="w-3.5 h-3.5 text-mint-400" />
               <span>Switch to Another Wallet</span>
             </Button>
           </div>

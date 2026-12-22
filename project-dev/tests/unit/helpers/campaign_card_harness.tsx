@@ -77,7 +77,64 @@ export function makeMockWalletContext(
 export function makeMockGenesisContext(
   overrides: Partial<GenesisContextValue> = {}
 ): GenesisContextValue {
+  const derivedConnected = Boolean(overrides.connected);
+  const derivedWallet = overrides.publicKeyBase58 ?? null;
+  const derivedVerified = Boolean(
+    derivedConnected &&
+      derivedWallet &&
+      overrides.needsSignature === false &&
+      (overrides.verificationState === 'VERIFIED' ||
+        overrides.verificationState === 'INSUFFICIENT_MEMBERSHIP')
+  );
+  const resolvedDashboardTier: 'guest' | 'member' | 'pro' = derivedVerified
+    ? overrides.tier?.id === 'PRO'
+      ? 'pro'
+      : overrides.tier?.id === 'LAB_MEMBER'
+      ? 'member'
+      : 'guest'
+    : 'guest';
+  const resolvedMembershipTier: 'free' | 'member' | 'pro' | 'unknown' =
+    resolvedDashboardTier === 'pro'
+      ? 'pro'
+      : resolvedDashboardTier === 'member'
+      ? 'member'
+      : 'free';
+
+  const defaultAuthSession: GenesisContextValue['authSession'] =
+    derivedConnected && derivedWallet
+      ? {
+          walletAddress: derivedWallet,
+          walletConnected: true,
+          cryptoVerified: derivedVerified,
+          tier: resolvedDashboardTier,
+          membershipTier: resolvedMembershipTier,
+          isAdmin: Boolean(derivedVerified && overrides.isAdmin),
+          tierExpiresAt: null,
+          telegramConnected: false,
+          onboardingComplete: false,
+          expiresAt: null,
+        }
+      : {
+          walletAddress: null,
+          walletConnected: false,
+          cryptoVerified: false,
+          tier: 'guest',
+          membershipTier: 'free',
+          isAdmin: false,
+          tierExpiresAt: null,
+          telegramConnected: false,
+          onboardingComplete: false,
+          expiresAt: null,
+        };
+
   return {
+    authSession: overrides.authSession ?? defaultAuthSession,
+    authChecking: false,
+    hasExpiredProStake: false,
+    hasPublishedAlpha: false,
+    verificationError: null,
+    clearVerificationError: () => undefined,
+    refreshAuthSession: async () => overrides.authSession ?? defaultAuthSession,
     connected: false,
     publicKeyBase58: null,
     shortAddress: '',

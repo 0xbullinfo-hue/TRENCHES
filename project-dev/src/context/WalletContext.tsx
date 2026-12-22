@@ -15,9 +15,11 @@ import { WalletReadyState } from '@solana/wallet-adapter-base';
 import { PublicKey } from '@solana/web3.js';
 import {
   ADMIN_WALLET,
+  DEFAULT_GENESIS_MINT,
   GENESIS_MINT,
   isAdminWallet,
 } from '@/lib/config';
+import { clearVerificationReturnTo } from '@/lib/verification-gate';
 import {
   MEMBER_USD_TARGET,
   calculateRequiredTokens,
@@ -32,17 +34,38 @@ import {
 
 // Derived locally so we don't depend on @solana/spl-token (bigint-buffer advisory).
 const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
+const TOKEN_2022_PROGRAM_ID = new PublicKey('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb');
 const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
 
 export type DemoPreset = 'disconnected' | '0' | '1m' | 'admin' | 'live';
 
+export function resolveDemoEnabled(options?: {
+  nodeEnv?: string;
+  allowDemo?: string;
+  hostname?: string | null;
+}): boolean {
+  const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV;
+  const allowDemo = options?.allowDemo ?? process.env.NEXT_PUBLIC_ALLOW_DEMO;
+  const hostname =
+    options?.hostname !== undefined
+      ? options.hostname
+      : typeof window !== 'undefined'
+      ? window.location.hostname
+      : null;
+
+  return (
+    nodeEnv !== 'production' &&
+    (allowDemo === 'true' ||
+      (typeof hostname === 'string' &&
+        ['localhost', '127.0.0.1', '0.0.0.0'].includes(hostname)))
+  );
+}
+
 export const DEMO_ENABLED =
-  process.env.NODE_ENV !== 'production' ||
-  process.env.NEXT_PUBLIC_ALLOW_DEMO === 'true' ||
-  (typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1' ||
-      window.location.hostname === '0.0.0.0'));
+  process.env.NODE_ENV !== 'production' &&
+  (process.env.NEXT_PUBLIC_ALLOW_DEMO === 'true' ||
+    (typeof window !== 'undefined' &&
+      ['localhost', '127.0.0.1', '0.0.0.0'].includes(window.location.hostname)));
 
 const DEMO_WALLETS: Record<Exclude<DemoPreset, 'disconnected' | 'live'>, string> = {
   '0': 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
@@ -95,7 +118,17 @@ const EVM_STORAGE_KEY = 'trenchlabs_bound_evm_v2';
 const DEMO_PRESET_STORAGE_KEY = 'trenchlabs_demo_preset_v1';
 const ACCESS_STORAGE_KEY = 'trenchlabs_access_v1';
 
-export function WalletProvider({ children }: { children: React.ReactNode }) {
+export function WalletProvider({
+  children,
+  demoEnabledOverride,
+}: {
+  children: React.ReactNode;
+  demoEnabledOverride?: boolean;
+}) {
+  const effectiveDemoEnabled =
+    process.env.NODE_ENV === 'production'
+      ? false
+      : (demoEnabledOverride ?? DEMO_ENABLED);
   const wallet = useWallet();
   const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
 
@@ -314,15 +347,22 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         window.localStorage.removeItem('walletName');
         window.localStorage.removeItem('trenchlabs_wallet');
         sessionStorage.removeItem(ACCESS_STORAGE_KEY);
-      } else if (DEMO_ENABLED) {
-        if (savedPreset && savedPreset !== 'live') queueMicrotask(() => setDemoPresetState(savedPreset));
+      } else if (effectiveDemoEnabled) {
+        if (
+          savedPreset &&
+          (savedPreset === '0' || savedPreset === '1m' || savedPreset === 'admin')
+        ) {
+          queueMicrotask(() => setDemoPresetState(savedPreset));
+        }
+      } else if (savedPreset && savedPreset !== 'live') {
+        window.localStorage.removeItem(DEMO_PRESET_STORAGE_KEY);
       }
       const savedEvm = window.localStorage.getItem(EVM_STORAGE_KEY);
       if (savedEvm) queueMicrotask(() => setBoundEvmAddressState(savedEvm));
     } catch {
       // ignore storage errors
     }
-  }, [wallet]);
+  }, [effectiveDemoEnabled, wallet]);
 
   const setBoundEvmAddress = useCallback((addr: string): boolean => {
     const trimmed = addr.trim();
@@ -371,8 +411,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       const mintKey = new PublicKey(GENESIS_MINT);
+      const tokenProgram =
+        GENESIS_MINT === DEFAULT_GENESIS_MINT ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
       const [ata] = PublicKey.findProgramAddressSync(
-        [wallet.publicKey.toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), mintKey.toBuffer()],
+        [wallet.publicKey.toBuffer(), tokenProgram.toBuffer(), mintKey.toBuffer()],
         ASSOCIATED_TOKEN_PROGRAM_ID
       );
       queueMicrotask(() => setAtaAddress(ata.toBase58()));
@@ -385,19 +427,19 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     if (wallet.connected && !!wallet.publicKey) return true;
     if (demoPreset === 'disconnected') return false;
     if (demoPreset === 'live') return false;
-    return DEMO_ENABLED;
-  }, [demoPreset, wallet.connected, wallet.publicKey]);
+    return effectiveDemoEnabled;
+  }, [demoPreset, effectiveDemoEnabled, wallet.connected, wallet.publicKey]);
 
   const publicKeyBase58 = useMemo(() => {
     if (wallet.connected && wallet.publicKey) {
       return wallet.publicKey.toBase58();
     }
     if (!connected) return null;
-    if (DEMO_ENABLED && demoPreset !== 'disconnected' && demoPreset !== 'live') {
+    if (effectiveDemoEnabled && demoPreset !== 'disconnected' && demoPreset !== 'live') {
       return DEMO_WALLETS[demoPreset];
     }
     return null;
-  }, [connected, demoPreset, wallet.connected, wallet.publicKey]);
+  }, [connected, demoPreset, effectiveDemoEnabled, wallet.connected, wallet.publicKey]);
 
   // Clear stale state immediately whenever the active wallet address changes
   useEffect(() => {
@@ -428,11 +470,11 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       return onChainBalance;
     }
     if (!connected) return 0;
-    if (DEMO_ENABLED && demoPreset !== 'disconnected' && demoPreset !== 'live') {
+    if (effectiveDemoEnabled && demoPreset !== 'disconnected' && demoPreset !== 'live') {
       return DEMO_BALANCES[demoPreset];
     }
     return 0;
-  }, [connected, demoPreset, onChainBalance, wallet.connected, wallet.publicKey]);
+  }, [connected, demoPreset, effectiveDemoEnabled, onChainBalance, wallet.connected, wallet.publicKey]);
 
   const formattedBalance = useMemo(
     () => new Intl.NumberFormat('en-US').format(balance),
@@ -440,37 +482,41 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   );
 
   const tier = useMemo(() => {
-    if (isAdmin) return TIERS.PRO;
     if (serverTier && (serverTier === 'PRO' || serverTier === 'LAB_MEMBER')) {
       const serverTierObj = TIERS[serverTier];
       const balanceTierObj = tierFor(balance);
       return serverTierObj.rank >= balanceTierObj.rank ? serverTierObj : balanceTierObj;
     }
     return tierFor(balance);
-  }, [balance, serverTier, isAdmin]);
+  }, [balance, serverTier]);
 
   const multiplier = tier.multiplier;
   const capSol = useMemo(() => allocationCap(tier), [tier]);
   const points = useMemo(() => longevityPoints(balance), [balance]);
 
-  const isZeroBalance = connected && !isAdmin && serverTier !== 'PRO' && serverTier !== 'LAB_MEMBER' && balance < DEFAULT_MEMBER_TOKENS;
+  const isZeroBalance = connected && serverTier !== 'PRO' && serverTier !== 'LAB_MEMBER' && balance < DEFAULT_MEMBER_TOKENS;
 
-  const setDemoPreset = useCallback((preset: DemoPreset) => {
-    if (!DEMO_ENABLED && preset !== 'live' && preset !== 'disconnected') return;
-    setDemoPresetState(preset);
-    setWalletConnectError(null);
-    setConnectingWalletName(null);
-    setIsWalletModalOpen(false);
-    try {
-      window.localStorage.setItem(DEMO_PRESET_STORAGE_KEY, preset);
-    } catch {
-      // ignore
-    }
-  }, []);
+  const setDemoPreset = useCallback(
+    (preset: DemoPreset) => {
+      if (!effectiveDemoEnabled && preset !== 'live' && preset !== 'disconnected') return;
+      setDemoPresetState(preset);
+      setWalletConnectError(null);
+      setConnectingWalletName(null);
+      setIsWalletModalOpen(false);
+      try {
+        window.localStorage.setItem(DEMO_PRESET_STORAGE_KEY, preset);
+      } catch {
+        // ignore
+      }
+    },
+    [effectiveDemoEnabled]
+  );
 
   const disconnectDemoOrWallet = useCallback(async () => {
+    const previousWallet = publicKeyBase58;
+    clearVerificationReturnTo(previousWallet);
     try {
-      fetch('/api/auth/session', { method: 'DELETE' }).catch(() => { });
+      fetch('/api/auth/session', { method: 'DELETE', credentials: 'same-origin' }).catch(() => { });
       if (wallet.connected || wallet.wallet) {
         await wallet.disconnect();
       }
@@ -499,7 +545,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-  }, [wallet]);
+  }, [publicKeyBase58, wallet]);
+
+  const effectiveDemoPreset: DemoPreset =
+    wallet.connected && wallet.publicKey ? 'live' : demoPreset;
 
   const value: WalletContextValue = {
     connected,
@@ -515,12 +564,12 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     points,
     isZeroBalance,
     isAdmin,
-    demoPreset,
+    demoPreset: effectiveDemoPreset,
     setDemoPreset,
     connectWallet,
     switchWallet,
     disconnectDemoOrWallet,
-    demoEnabled: DEMO_ENABLED,
+    demoEnabled: effectiveDemoEnabled,
     boundEvmAddress,
     setBoundEvmAddress,
     serverTier,
@@ -547,7 +596,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
           clearPendingUnlockWatcher();
           setConnectingWalletName(null);
         }}
-        demoEnabled={DEMO_ENABLED}
+        demoEnabled={effectiveDemoEnabled}
         onSelectDemoPreset={setDemoPreset}
       />
     </WalletContext.Provider>

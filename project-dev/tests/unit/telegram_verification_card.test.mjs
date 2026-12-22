@@ -22,6 +22,14 @@ const { DashboardSidebar } = await import(
 const { DashboardOverview } = await import(
   '../../src/components/dashboard/DashboardOverview.tsx'
 );
+const { AccountDrawer } = await import(
+  '../../src/components/account/AccountDrawer.tsx'
+);
+const { AccountDrawerProvider, useAccountDrawer } = await import(
+  '../../src/context/AccountDrawerContext.tsx'
+);
+const { GenesisContext } = await import('../../src/context/GenesisContext.tsx');
+const { makeMockGenesisContext } = await import('./helpers/campaign_card_harness.tsx');
 
 async function renderComponent(ui) {
   const container = dom.document.createElement('div');
@@ -70,7 +78,7 @@ test('Section 21.1: Sidebar and dashboard UI expose "Lab Analysis" instead of "L
   }
 });
 
-test('Section 21.2 & 21.3: DashboardOverview always renders TelegramVerificationCard in Connected Services without expanding accordion', async () => {
+test('Section 21.2 & 21.3: TelegramVerificationCard lives in AccountDrawer Notifications tab and is excluded from simplified DashboardOverview', async () => {
   const origFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     if (String(url).includes('/api/verification/status')) {
@@ -86,7 +94,7 @@ test('Section 21.2 & 21.3: DashboardOverview always renders TelegramVerification
         }),
       };
     }
-    return { ok: false, status: 404, json: async () => ({}) };
+    return { ok: true, status: 200, json: async () => ({ ok: true, campaigns: [] }) };
   };
 
   const view = await renderComponent(
@@ -95,10 +103,6 @@ test('Section 21.2 & 21.3: DashboardOverview always renders TelegramVerification
       walletAddress: 'FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e',
       shortAddress: 'FzFu...7p3e',
       tier: { id: 'PRO' },
-      formattedBalance: '5,000,000',
-      alphasCount: 3,
-      newCallsCount: 1,
-      raidsCount: 2,
       isUnlocked: true,
       isVerified: true,
       needsVerification: false,
@@ -107,11 +111,48 @@ test('Section 21.2 & 21.3: DashboardOverview always renders TelegramVerification
     })
   );
 
+  let drawerCtrl = null;
+  function CaptureDrawer() {
+    drawerCtrl = useAccountDrawer();
+    return null;
+  }
+
+  const mockGenesis = makeMockGenesisContext({
+    connected: true,
+    publicKeyBase58: 'FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e',
+    shortAddress: 'FzFu...7p3e',
+    needsSignature: false,
+    verificationState: 'VERIFIED',
+    tier: { id: 'PRO', label: 'Pro', multiplier: 3, usdTarget: 250, min: 0, baseCapSol: 1, rank: 2 },
+    isUnlocked: true,
+  });
+
+  const drawerView = await renderComponent(
+    React.createElement(
+      GenesisContext.Provider,
+      { value: mockGenesis },
+      React.createElement(
+        AccountDrawerProvider,
+        null,
+        React.createElement(CaptureDrawer),
+        React.createElement(AccountDrawer, { campaignsOverride: [] })
+      )
+    )
+  );
+
   try {
-    assert.ok(view.container.querySelector('[data-testid="overview-connected-services"]'));
-    assert.ok(view.container.querySelector('[data-testid="telegram-verification-card"]'));
-    assert.equal(view.container.querySelector('[data-testid="overview-secondary-content"]'), null);
+    assert.equal(view.container.querySelector('[data-testid="overview-connected-services"]'), null);
+    assert.equal(view.container.querySelector('[data-testid="telegram-verification-card"]'), null);
+
+    await act(async () => {
+      drawerCtrl.openDrawer('NOTIFICATIONS');
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 25));
+    });
+    assert.ok(drawerView.container.querySelector('[data-testid="telegram-verification-card"]'));
   } finally {
+    await drawerView.cleanup();
     await view.cleanup();
     globalThis.fetch = origFetch;
   }

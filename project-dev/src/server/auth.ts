@@ -39,6 +39,8 @@ export interface WalletAuthResult {
 export interface AuthSession {
   wallet: string;
   tier: 'free' | 'member' | 'pro' | 'unknown';
+  cryptoVerified?: boolean;
+  expiresAt?: string | null;
 }
 
 export function signSession(wallet: string, maxAgeSec = SESSION_MAX_AGE_SEC): string {
@@ -50,7 +52,9 @@ export function signSession(wallet: string, maxAgeSec = SESSION_MAX_AGE_SEC): st
   return `${payload}.${hmac}`;
 }
 
-export function verifySessionToken(token: string): { wallet: string } | null {
+export function verifySessionTokenWithExpiry(
+  token: string
+): { wallet: string; expiresAt: string } | null {
   if (!token) return null;
   const lastDot = token.lastIndexOf('.');
   if (lastDot === -1) return null;
@@ -70,7 +74,12 @@ export function verifySessionToken(token: string): { wallet: string } | null {
   if (!wallet || !Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) {
     return null;
   }
-  return { wallet };
+  return { wallet, expiresAt: new Date(exp * 1000).toISOString() };
+}
+
+export function verifySessionToken(token: string): { wallet: string } | null {
+  const parsed = verifySessionTokenWithExpiry(token);
+  return parsed ? { wallet: parsed.wallet } : null;
 }
 
 export function parseCookieHeader(cookieHeader?: string | null): Record<string, string> {
@@ -102,10 +111,15 @@ export async function getAuthSession(req: Request): Promise<AuthSession | null> 
   const cookies = parseCookieHeader(cookieHeader);
   const token = cookies[SESSION_COOKIE_NAME];
   if (token) {
-    const verified = verifySessionToken(token);
+    const verified = verifySessionTokenWithExpiry(token);
     if (verified?.wallet) {
       const tier = await resolveTier(verified.wallet);
-      return { wallet: verified.wallet, tier };
+      return {
+        wallet: verified.wallet,
+        tier,
+        cryptoVerified: true,
+        expiresAt: verified.expiresAt,
+      };
     }
   }
 
@@ -113,7 +127,12 @@ export async function getAuthSession(req: Request): Promise<AuthSession | null> 
   const walletAuth = verifyWalletAuth(req);
   if (walletAuth.ok && walletAuth.wallet) {
     const tier = await resolveTier(walletAuth.wallet);
-    return { wallet: walletAuth.wallet, tier };
+    return {
+      wallet: walletAuth.wallet,
+      tier,
+      cryptoVerified: true,
+      expiresAt: null,
+    };
   }
 
   return null;
@@ -141,6 +160,7 @@ export function verifySolanaSignature(
 
 /**
  * Proves the caller controls `x-wallet` by verifying an ed25519 signature over a short-lived message.
+ * Binds query string cleanly; rejects timestamps skewed more than 60s into the future.
  */
 export function verifyWalletAuth(req: Request): WalletAuthResult {
   const headers = req.headers;
@@ -152,13 +172,19 @@ export function verifyWalletAuth(req: Request): WalletAuthResult {
     return { ok: false, error: 'Missing x-wallet / x-timestamp / x-signature headers.' };
   }
 
-  if (Math.abs(Date.now() - ts) > MAX_TIMESTAMP_DRIFT_MS) {
+  const now = Date.now();
+  if (now - ts > MAX_TIMESTAMP_DRIFT_MS || ts - now > 60_000) {
     return { ok: false, error: 'Signature expired or timestamp drift exceeded.' };
   }
 
-  // Bound to method + path so a captured signature cannot be replayed against any other endpoint.
-  const msg = ['TrenchLabs Access', req.method, new URL(req.url).pathname, ts].join('|');
-  if (!verifySolanaSignature(wallet, sig, msg)) {
+  const url = new URL(req.url);
+  // Bound to method + path(+query); retain pathname-only fallback strictly for GET reads with search params.
+  const boundPath = url.pathname + url.search;
+  const msg = ['TrenchLabs Access', req.method, boundPath, ts].join('|');
+  if (
+    !verifySolanaSignature(wallet, sig, msg) &&
+    !(req.method === 'GET' && url.search && verifySolanaSignature(wallet, sig, ['TrenchLabs Access', req.method, url.pathname, ts].join('|')))
+  ) {
     return { ok: false, error: 'Invalid wallet cryptographic signature.' };
   }
 

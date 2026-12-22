@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Command as Cmdk } from 'cmdk';
 import { ArrowRight, Command, Compass, Flame, Search, X } from 'lucide-react';
 import { GenesisContext } from '@/context/GenesisContext';
 import { Button } from '@/components/ui/Button';
-import { cn } from '@/components/ui/cn';
 import type { AlphaItem } from '@/lib/types';
 
 export interface CommandPaletteItem {
@@ -20,44 +20,44 @@ const STATIC_NAV_ITEMS: CommandPaletteItem[] = [
   {
     id: 'nav-dashboard',
     label: 'Lab Analysis — Overview',
-    subtitle: 'Account, pinned posts, connected services & call history',
+    subtitle: 'Membership status, verification, live teasers & notices',
     category: 'Navigation',
     href: '/dashboard',
   },
   {
     id: 'nav-alpha',
-    label: 'Alpha Calls',
+    label: 'Alpha Feed — Alpha Calls',
     subtitle: 'Lab Analysis — Curated multi-chain trade calls & setup telemetry',
     category: 'Navigation',
-    href: '/dashboard?tab=ALPHA',
+    href: '/dashboard?tab=ALPHA_FEED&feed=ALPHA',
   },
   {
     id: 'nav-max-alpha',
-    label: 'Max Alpha',
-    subtitle: 'Lab Analysis — High-conviction Pro calls',
+    label: 'Alpha Feed — Max Alpha',
+    subtitle: 'Lab Analysis — High-conviction Pro calls inside Alpha Feed',
     category: 'Navigation',
-    href: '/dashboard?tab=MAX_ALPHA',
-  },
-  {
-    id: 'nav-pinned-posts',
-    label: 'My Pinned Posts (Overview)',
-    subtitle: 'Your unified favourites from Alpha Calls, Max Alpha & Raid',
-    category: 'Navigation',
-    href: '/dashboard#pinned-posts',
+    href: '/dashboard?tab=ALPHA_FEED&feed=MAX_ALPHA',
   },
   {
     id: 'nav-raid',
-    label: 'Raid Campaigns',
+    label: 'Raids',
     subtitle: 'Lab Analysis — Community X campaigns & reward submissions',
     category: 'Navigation',
-    href: '/dashboard?tab=SOCIAL',
+    href: '/dashboard?tab=RAIDS',
   },
   {
     id: 'nav-stake',
     label: 'Stake $H42 (Pro Access)',
-    subtitle: 'Verify 90-day StakePoint position for instant alerts',
+    subtitle: 'Verify 60-day StakePoint position ($100+ $H42) for Pro access',
     category: 'Navigation',
     href: '/dashboard?tab=STAKE',
+  },
+  {
+    id: 'nav-submit-alpha',
+    label: 'Submit Alpha',
+    subtitle: 'Lab Analysis — PRO community Alpha submission workspace',
+    category: 'Navigation',
+    href: '/dashboard?tab=SUBMIT_ALPHA',
   },
   {
     id: 'nav-ledger',
@@ -99,7 +99,7 @@ export function filterCommandPaletteItems(
       subtitle: `${a.chain} • ${a.ca ? `${a.ca.slice(0, 6)}...${a.ca.slice(-4)}` : 'Pending CA'}`,
       category: 'Alpha Call' as const,
       searchFilter: a.ticker,
-      href: '/dashboard?tab=ALPHA',
+      href: a.isMaxAlpha ? '/dashboard?tab=ALPHA_FEED&feed=MAX_ALPHA' : '/dashboard?tab=ALPHA_FEED&feed=ALPHA',
     }));
 
   const baseNav = includeAdmin
@@ -107,10 +107,10 @@ export function filterCommandPaletteItems(
       ...STATIC_NAV_ITEMS,
       {
         id: 'nav-admin',
-        label: 'Admin Desk',
-        subtitle: 'Lab Analysis — Content publishing, drafts, archive & campaign management',
+        label: 'Review Queue',
+        subtitle: 'Lab Analysis — Submission review, content publishing & Raid management',
         category: 'Navigation' as const,
-        href: '/dashboard?tab=ADMIN',
+        href: '/dashboard?tab=REVIEW_QUEUE',
       },
     ]
     : STATIC_NAV_ITEMS;
@@ -131,7 +131,7 @@ export function filterCommandPaletteItems(
         subtitle: 'Apply search filter in TerminalHeader',
         category: 'Search Filter',
         searchFilter: query.trim(),
-        href: '/dashboard?tab=ALPHA',
+        href: '/dashboard?tab=ALPHA_FEED&feed=ALPHA',
       },
     ]
     : [];
@@ -148,6 +148,12 @@ export interface CommandPaletteProps {
   onNavigate?: (href: string) => void;
 }
 
+const ITEM_CATEGORIES: CommandPaletteItem['category'][] = [
+  'Search Filter',
+  'Alpha Call',
+  'Navigation',
+];
+
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
   defaultOpen = false,
   initialAlphas,
@@ -157,7 +163,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const [isOpen, setIsOpen] = useState<boolean>(defaultOpen);
   const [localQuery, setLocalQuery] = useState<string>('');
-  const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const alphas = useMemo(
@@ -165,14 +170,26 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     [initialAlphas, genesis?.alphas]
   );
 
-  const items = useMemo(
-    () => filterCommandPaletteItems(localQuery, alphas, Boolean(genesis?.isAdmin)),
-    [localQuery, alphas, genesis?.isAdmin]
+  const verifiedAdmin = Boolean(
+    genesis?.authSession?.walletConnected &&
+      genesis?.authSession?.cryptoVerified &&
+      genesis?.authSession?.isAdmin
   );
+
+  const items = useMemo(
+    () => filterCommandPaletteItems(localQuery, alphas, verifiedAdmin),
+    [localQuery, alphas, verifiedAdmin]
+  );
+
+  const groupedItems = useMemo(() => {
+    return ITEM_CATEGORIES.map((category) => ({
+      category,
+      items: items.filter((item) => item.category === category),
+    })).filter((g) => g.items.length > 0);
+  }, [items]);
 
   const openPalette = useCallback(() => {
     setLocalQuery(genesis?.searchQuery ?? '');
-    setSelectedIndex(0);
     setIsOpen(true);
   }, [genesis?.searchQuery]);
 
@@ -192,25 +209,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         return;
       }
 
-      if (!isOpen) return;
-
-      if (e.key === 'Escape') {
+      if (isOpen && e.key === 'Escape') {
         e.preventDefault();
         closePalette();
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setSelectedIndex((prev) => (items.length > 0 ? (prev + 1) % items.length : 0));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setSelectedIndex((prev) =>
-          items.length > 0 ? (prev - 1 + items.length) % items.length : 0
-        );
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, items.length, openPalette, closePalette]);
+  }, [isOpen, openPalette, closePalette]);
 
   useEffect(() => {
     if (isOpen) {
@@ -244,13 +251,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     [genesis, closePalette, onNavigate]
   );
 
-  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && items[selectedIndex]) {
-      e.preventDefault();
-      handleSelectItem(items[selectedIndex]);
-    }
-  };
-
   return (
     <>
       {/* Screen-reader / focusable quick-launch trigger (visual trigger lives in TerminalHeader without overlapping content) */}
@@ -262,11 +262,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           onClick={openPalette}
           data-testid="command-palette-trigger"
           aria-label="Open command palette (Ctrl+K or Command+K)"
-          className="h-9 px-3 rounded-lg bg-surface-card border border-border-default hover:border-brand text-muted hover:text-white font-mono text-xs inline-flex items-center gap-2 shadow-sm"
+          className="h-10 px-3 rounded-input bg-surface border border-default hover:border-accent text-text-secondary hover:text-text-primary font-mono text-xs inline-flex items-center gap-2"
         >
-          <Command className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
+          <Command className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
           <span>Search &amp; jump</span>
-          <kbd className="px-1.5 py-0.5 rounded bg-surface border border-border-default text-[10px] text-white font-mono">
+          <kbd className="px-1.5 py-0.5 rounded-badge bg-input border border-default text-[10px] text-text-primary font-mono">
             ⌘K
           </kbd>
         </Button>
@@ -278,37 +278,41 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Command palette"
-          className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-canvas/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-canvas/80"
         >
-          <div className="w-full max-w-xl rounded-xl bg-surface border border-brand/40 shadow-lg overflow-hidden">
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Dismiss command palette"
+            onClick={closePalette}
+            className="fixed inset-0 cursor-default focus:ring-2 focus:ring-focus focus:ring-offset-2"
+          />
+          <Cmdk
+            label="Command palette"
+            shouldFilter={false}
+            loop
+            className="relative z-10 w-full max-w-xl rounded-card bg-surface border border-default overflow-hidden"
+          >
             {/* Search Input Header */}
-            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-border-default bg-surface-card">
-              <Search className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
-              <input
+            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-default bg-input">
+              <Search className="w-4 h-4 text-mint-400 shrink-0" aria-hidden="true" />
+              <Cmdk.Input
                 ref={inputRef}
-                type="text"
                 value={localQuery}
-                onChange={(e) => {
-                  setLocalQuery(e.target.value);
-                  setSelectedIndex(0);
-                }}
-                onKeyDown={handleInputKeyDown}
+                onValueChange={setLocalQuery}
                 placeholder="Search calls (token, CA, chain) or jump to page..."
                 aria-label="Command palette search"
                 data-testid="command-palette-input"
-                className="flex-1 bg-transparent text-xs sm:text-sm text-white placeholder:text-dim focus:outline-none font-sans"
+                className="flex-1 bg-transparent text-xs sm:text-sm text-text-primary placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2 rounded-input font-sans"
               />
               {localQuery && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => {
-                    setLocalQuery('');
-                    setSelectedIndex(0);
-                  }}
+                  onClick={() => setLocalQuery('')}
                   aria-label="Clear palette query"
-                  className="h-7 w-7 p-0 text-muted hover:text-white"
+                  className="h-10 w-10 p-0 text-text-secondary hover:text-text-primary"
                 >
                   <X className="w-3.5 h-3.5" />
                 </Button>
@@ -320,72 +324,69 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 onClick={closePalette}
                 aria-label="Close command palette"
                 data-testid="command-palette-close"
-                className="h-7 px-2 font-mono text-[11px] text-muted hover:text-white border border-border-default rounded"
+                className="h-10 px-2 font-mono text-[11px] text-text-secondary hover:text-text-primary border border-default rounded-input"
               >
                 ESC
               </Button>
             </div>
 
-            {/* Results List */}
-            <div className="max-h-80 overflow-y-auto p-2 space-y-1" role="listbox" aria-label="Command results">
-              {items.length === 0 ? (
-                <div className="py-8 text-center font-mono text-xs text-muted">
-                  No matching calls or destinations found.
-                </div>
-              ) : (
-                items.map((item, idx) => {
-                  const isSelected = idx === selectedIndex;
-                  return (
-                    <Button
+            {/* Results List via cmdk */}
+            <Cmdk.List
+              aria-label="Command results"
+              className="max-h-80 overflow-y-auto p-2 space-y-2"
+            >
+              <Cmdk.Empty className="py-8 text-center font-mono text-xs text-text-tertiary">
+                No matching calls or destinations found.
+              </Cmdk.Empty>
+
+              {groupedItems.map(({ category, items: groupItems }) => (
+                <Cmdk.Group
+                  key={category}
+                  heading={category}
+                  className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-text-tertiary"
+                >
+                  {groupItems.map((item) => (
+                    <Cmdk.Item
                       key={item.id}
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      role="option"
-                      aria-selected={isSelected}
-                      onClick={() => handleSelectItem(item)}
-                      className={cn(
-                        'w-full h-auto py-2.5 px-3 rounded-lg flex items-center justify-between gap-3 text-left transition-colors',
-                        isSelected
-                          ? 'bg-surface-card border border-brand/40 text-white'
-                          : 'border border-transparent hover:bg-surface-card text-muted hover:text-white'
-                      )}
+                      value={item.id}
+                      onSelect={() => handleSelectItem(item)}
+                      className="w-full py-2.5 px-3 rounded-input flex items-center justify-between gap-3 text-left transition-colors cursor-pointer border border-transparent text-text-secondary hover:bg-elevated hover:text-text-primary aria-selected:bg-elevated aria-selected:border-accent aria-selected:text-text-primary focus:ring-2 focus:ring-focus focus:ring-offset-2"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         {item.category === 'Alpha Call' ? (
-                          <Flame className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                          <Flame className="w-4 h-4 text-mint-400 shrink-0" aria-hidden="true" />
                         ) : item.category === 'Search Filter' ? (
-                          <Search className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                          <Search className="w-4 h-4 text-mint-400 shrink-0" aria-hidden="true" />
                         ) : (
-                          <Compass className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+                          <Compass className="w-4 h-4 text-text-tertiary shrink-0" aria-hidden="true" />
                         )}
                         <div className="min-w-0">
-                          <div className="font-sans text-xs font-bold text-white truncate">
+                          <div className="font-sans text-xs font-bold text-text-primary truncate">
                             {item.label}
                           </div>
-                          <div className="font-mono text-[11px] text-muted truncate">
+                          <div className="font-mono text-[11px] text-text-secondary truncate">
                             {item.subtitle}
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px] text-muted">
-                        <span className="px-1.5 py-0.5 rounded bg-surface border border-border-default">
+                      <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px] text-text-tertiary">
+                        <span className="px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 text-text-secondary font-semibold uppercase tracking-[0.05em]">
                           {item.category}
                         </span>
-                        <ArrowRight className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
+                        <ArrowRight className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
                       </div>
-                    </Button>
-                  );
-                })
-              )}
-            </div>
+                    </Cmdk.Item>
+                  ))}
+                </Cmdk.Group>
+              ))}
+            </Cmdk.List>
 
             {/* Footer hint */}
-            <div className="px-4 py-2 border-t border-border-default bg-surface-card flex items-center justify-between font-mono text-[11px] text-muted">
+            <div className="px-4 py-2 border-t border-default bg-surface flex items-center justify-between font-mono text-[11px] text-text-tertiary">
               <span>Use ↑↓ arrows to navigate, Enter to select</span>
               <span>ESC to dismiss</span>
             </div>
-          </div>
+          </Cmdk>
         </div>
       )}
     </>

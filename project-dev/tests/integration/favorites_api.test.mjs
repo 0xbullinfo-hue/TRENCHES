@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NextRequest } from 'next/server';
 import { Keypair } from '@solana/web3.js';
+import { createLiveStakeRpcMock } from '../helpers/stakepoint-fixtures.mjs';
+
+const favStakeMock = createLiveStakeRpcMock();
+favStakeMock.applyEnv();
 
 process.env.UPSTASH_REDIS_REST_URL = 'https://mock-redis-favorites.io';
 process.env.UPSTASH_REDIS_REST_TOKEN = 'mock-redis-favorites-token';
@@ -15,7 +19,11 @@ const originalFetch = globalThis.fetch;
 globalThis.fetch = async (url, options = {}) => {
   const urlStr = String(url);
 
-  // Solana JSON-RPC mock for balance lookup
+  // Solana JSON-RPC mock for live StakePoint PDA check & balance lookup
+  if (options?.body && String(options.body).includes('getAccountInfo')) {
+    const stakeResp = favStakeMock.handleRpc(JSON.parse(String(options.body)));
+    if (stakeResp) return stakeResp;
+  }
   if (options?.body && String(options.body).includes('getTokenAccountsByOwner')) {
     const rpcBody = JSON.parse(String(options.body));
     const owner = rpcBody?.params?.[0] || '';
@@ -143,6 +151,7 @@ globalThis.fetch = async (url, options = {}) => {
 };
 
 const { signSession, SESSION_COOKIE_NAME } = await import('../../src/server/auth.ts');
+const favDb = await import('../../src/server/db.ts');
 const { GET, POST, DELETE } = await import('../../src/app/api/favorites/route.ts');
 
 function authedReq(url, method, wallet, body) {
@@ -245,22 +254,69 @@ test('POST/GET/DELETE /api/favorites enforce membership gates, wallet isolation,
     ['alpha-100', 'raid-open-1']
   );
 
-  // 5. ADMIN/PRO wallet can favorite MAX_ALPHA cleanly and delete cleanly
-  const adminMax = await POST(
+  // 5. Free ADMIN_WALLET (no holding/stake) retains full access to every tier
+  const adminFreeMax = await POST(
     authedReq('http://localhost/api/favorites', 'POST', ADMIN_WALLET, {
+      id: 'max-secret-denied',
+      kind: 'MAX_ALPHA',
+      active: true,
+    })
+  );
+  assert.equal(adminFreeMax.status, 200);
+
+  const adminFreeAlpha = await POST(
+    authedReq('http://localhost/api/favorites', 'POST', ADMIN_WALLET, {
+      id: 'alpha-denied',
+      kind: 'ALPHA',
+      active: true,
+    })
+  );
+  assert.equal(adminFreeAlpha.status, 200);
+
+  // 6. Ordinary PRO wallet (90-day StakePoint stake >= $100) can favorite MAX_ALPHA cleanly and delete cleanly
+  const proWallet = Keypair.generate().publicKey.toBase58();
+  await favStakeMock.seedStake(favDb, {
+    wallet: proWallet,
+    amountRaw: String(BigInt(15_000_000) * BigInt(10 ** TOKEN_DECIMALS)), // $300 at $0.00002
+    lockDays: 90,
+    priceUsd: 0.00002,
+  });
+
+  const proMax = await POST(
+    authedReq('http://localhost/api/favorites', 'POST', proWallet, {
       id: 'max-secret-1',
       kind: 'MAX_ALPHA',
       active: true,
     })
   );
-  assert.equal(adminMax.status, 200);
-  const adminMaxJson = await adminMax.json();
-  assert.ok(adminMaxJson.favorites.some((f) => f.id === 'max-secret-1' && f.kind === 'MAX_ALPHA'));
+  assert.equal(proMax.status, 200);
+  const proMaxJson = await proMax.json();
+  assert.ok(proMaxJson.favorites.some((f) => f.id === 'max-secret-1' && f.kind === 'MAX_ALPHA'));
 
   const delRes = await DELETE(
-    authedReq('http://localhost/api/favorites?id=max-secret-1&kind=MAX_ALPHA', 'DELETE', ADMIN_WALLET)
+    authedReq('http://localhost/api/favorites?id=max-secret-1&kind=MAX_ALPHA', 'DELETE', proWallet)
   );
   assert.equal(delRes.status, 200);
   const delJson = await delRes.json();
   assert.equal(delJson.favorites.some((f) => f.id === 'max-secret-1'), false);
+
+  // 7. Admin wallet WITH real PRO stake can favorite & delete MAX_ALPHA (D1)
+  await favStakeMock.seedStake(favDb, {
+    wallet: ADMIN_WALLET,
+    amountRaw: String(BigInt(15_000_000) * BigInt(10 ** TOKEN_DECIMALS)),
+    lockDays: 90,
+    priceUsd: 0.00002,
+  });
+  const adminStakedMax = await POST(
+    authedReq('http://localhost/api/favorites', 'POST', ADMIN_WALLET, {
+      id: 'max-admin-pro-1',
+      kind: 'MAX_ALPHA',
+      active: true,
+    })
+  );
+  assert.equal(adminStakedMax.status, 200);
+  const adminDelRes = await DELETE(
+    authedReq('http://localhost/api/favorites?id=max-admin-pro-1&kind=MAX_ALPHA', 'DELETE', ADMIN_WALLET)
+  );
+  assert.equal(adminDelRes.status, 200);
 });

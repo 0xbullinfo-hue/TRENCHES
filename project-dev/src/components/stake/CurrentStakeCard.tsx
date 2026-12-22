@@ -36,34 +36,37 @@ export function CurrentStakeCard({
     : null;
 
   return (
-    <div className="rounded-xl bg-surface border border-border-default p-6 shadow-none space-y-2">
+    <div
+      data-testid="current-stake-card"
+      className="rounded-card bg-surface border border-default p-5 space-y-2"
+    >
       <div className="flex items-center justify-between gap-2">
-        <div className="font-sans text-xs font-bold uppercase tracking-wider text-muted">
+        <div className="font-mono text-xs font-bold uppercase tracking-wider text-text-secondary">
           CURRENT STAKE
         </div>
         <MarketDataBadge item={toGenesisProvenanceItem(provenance)} />
       </div>
-      <div className="font-sans text-3xl font-extrabold text-white tracking-tight tnum">
+      <div className="font-mono text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight tabular-nums">
         {formatUsd(amountUsd)}
       </div>
 
       {status === 'active' && formattedDate ? (
         <div className="space-y-2 pt-1">
-          <p className="font-sans text-sm text-brand font-medium leading-relaxed">
+          <p className="font-sans text-sm text-mint-400 font-medium leading-relaxed">
             Your Pro access is active until {formattedDate}. {daysRemaining} days remaining.
           </p>
           {showStakeAdditionalLink && onStakeAdditional && (
             <button
               onClick={onStakeAdditional}
               type="button"
-              className="font-sans text-xs text-muted hover:text-brand underline underline-offset-4 transition-colors"
+              className="font-mono text-xs text-text-secondary hover:text-mint-400 underline underline-offset-4 transition-colors rounded tl-focus-ring"
             >
               Stake additional $H42 →
             </button>
           )}
         </div>
       ) : (
-        <p className="font-sans text-sm text-muted">No active stake</p>
+        <p className="font-sans text-sm text-text-secondary">No active stake</p>
       )}
     </div>
   );

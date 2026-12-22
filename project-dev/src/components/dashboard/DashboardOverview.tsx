@@ -1,10 +1,41 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Button } from '@/components/ui/Button';
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  Gift,
+  KeyRound,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  Wallet,
+  X,
+  Zap,
+} from 'lucide-react';
+import { Button, getButtonClass } from '@/components/ui/Button';
 import { LaunchLockedButton } from '@/components/LaunchLockedButton';
+import { OnboardingChecklist } from '@/components/dashboard/OnboardingChecklist';
+import { ProProgressBar } from '@/components/dashboard/ProProgressBar';
+import { useOptionalAccountDrawer } from '@/context/AccountDrawerContext';
+import { GenesisContext, useOptionalVerificationDismissal } from '@/context/GenesisContext';
 import { BUY_LINKS, BUY_LOCK } from '@/lib/config';
+import { formatTokenTicker } from '@/lib/format-token-ticker';
+import { DISCONNECTED_AUTH_SESSION, type AuthSessionState } from '@/lib/auth/sessionState';
+import {
+  buildOverviewModel,
+  formatAlphaPublishedTime,
+  formatMembershipCountdown,
+  formatRaidTiming,
+  getRaidParticipationLabel,
+  persistDismissedOverviewNoticeId,
+  readDismissedOverviewNoticeIds,
+  type OverviewContextualNotice,
+  type OverviewSubmissionEvent,
+} from '@/lib/dashboard/overviewModel';
 import type {
   AlphaItem,
   Campaign,
@@ -12,50 +43,39 @@ import type {
   FavoritePostRecord,
   Portfolio,
 } from '@/lib/types';
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Flame,
-  Gift,
-  KeyRound,
-  Settings2,
-  ShieldCheck,
-  Sparkles,
-  Star,
-  Target,
-  Wallet,
-} from 'lucide-react';
-import { ProProgressBar } from './ProProgressBar';
-import { OnboardingChecklist } from './OnboardingChecklist';
-import { WeeklyPerformanceDigest } from './WeeklyPerformanceDigest';
-import { MyPinnedPosts } from './MyPinnedPosts';
-import { UserCallHistoryPanel } from './UserCallHistoryPanel';
-import { TelegramVerificationCard } from '@/components/telegram/TelegramVerificationCard';
 
 export interface DashboardOverviewProps {
   connected: boolean;
   walletAddress?: string | null;
   shortAddress: string;
   tier: { id: string; label?: string; multiplier?: number };
-  formattedBalance: string;
-  alphasCount: number;
-  newCallsCount: number;
-  raidsCount: number;
+  formattedBalance?: string;
+  alphasCount?: number;
+  newCallsCount?: number;
+  raidsCount?: number;
   isUnlocked: boolean;
   isAdmin?: boolean;
   isVerified?: boolean;
   needsVerification?: boolean;
+  isVerifying?: boolean;
+  verificationError?: string | null;
+  isVerificationDismissed?: boolean;
+  onDismissVerification?: () => void;
+  hasExpiredProStake?: boolean;
+  hasPublishedAlpha?: boolean;
+  submissionNotifications?: OverviewSubmissionEvent[];
+  pendingSubmissionCount?: number;
+  customNotice?: OverviewContextualNotice | null;
+  dismissedNoticeIds?: readonly string[];
+  onDismissNotice?: (eventId: string) => void;
+  authSession?: AuthSessionState;
   telegramConnected?: boolean | null;
   favorites?: FavoritePostRecord[];
   alphas?: AlphaItem[];
   campaigns?: Campaign[];
   portfolio?: Portfolio | null;
-  onCopyGenesisCa: (e: React.MouseEvent) => void;
-  copiedGenesisCa: boolean;
+  onCopyGenesisCa?: (e: React.MouseEvent) => void;
+  copiedGenesisCa?: boolean;
   onConnectWallet?: () => void;
   onVerifyWallet?: () => void;
   onTelegramStatusChange?: (connected: boolean) => void;
@@ -63,18 +83,19 @@ export interface DashboardOverviewProps {
   onOpenRaid?: (campaignId: string) => void;
   onUnpinPost?: (kind: FavoritePostKind, id: string) => void;
   onSelectFilter?: (filter: 'all' | 'new') => void;
-  onSelectTab?: (tab: 'ALPHA' | 'SOCIAL' | 'MAX_ALPHA' | 'STAKE') => void;
-  /** Additional Connected Services panel (e.g. Multi-Chain EVM Binding) displayed beside Telegram Verification. */
+  onSelectTab?: (
+    tab:
+      | 'ALPHA_FEED'
+      | 'RAIDS'
+      | 'STAKE'
+      | 'SUBMIT_ALPHA'
+      | 'REVIEW_QUEUE'
+      | 'ALPHA'
+      | 'SOCIAL'
+      | 'MAX_ALPHA',
+    feed?: 'ALPHA' | 'MAX_ALPHA'
+  ) => void;
   children?: React.ReactNode;
-}
-
-interface OverviewAlertItem {
-  id: string;
-  title: string;
-  description: string;
-  actionLabel: string;
-  tone: 'brand' | 'amber' | 'danger';
-  onAction: () => void;
 }
 
 export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
@@ -82,488 +103,742 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   walletAddress,
   shortAddress,
   tier,
-  formattedBalance,
-  alphasCount,
-  newCallsCount,
-  raidsCount,
-  isUnlocked,
   isAdmin = false,
   isVerified = false,
   needsVerification = false,
-  favorites = [],
+  isVerifying = false,
+  verificationError = null,
+  isVerificationDismissed,
+  onDismissVerification,
+  hasExpiredProStake,
+  hasPublishedAlpha,
+  submissionNotifications = [],
+  pendingSubmissionCount = 0,
+  customNotice = null,
+  dismissedNoticeIds: dismissedNoticeIdsProp,
+  onDismissNotice,
+  authSession: authSessionProp,
   alphas = [],
   campaigns = [],
-  portfolio = null,
-  onCopyGenesisCa,
-  copiedGenesisCa,
   onConnectWallet,
   onVerifyWallet,
-  onTelegramStatusChange,
   onOpenAlpha,
-  onOpenRaid,
-  onUnpinPost,
-  onSelectFilter,
   onSelectTab,
-  children,
 }) => {
-  // Secondary analytics, setup checklist & Telegram/EVM forms are collapsed by default to keep Overview compact (Section 12.2 F)
-  const [secondaryExpanded, setSecondaryExpanded] = useState(false);
+  const genesis = React.useContext(GenesisContext);
+  const drawer = useOptionalAccountDrawer();
+  const dismissalCtx = useOptionalVerificationDismissal();
 
-  const isPro = isAdmin || tier.id === 'PRO';
-  const isMember = !isPro && (tier.id === 'MEMBER' || tier.id === 'LAB_MEMBER');
-  const membershipTier: 'FREE' | 'MEMBER' | 'PRO' = isPro ? 'PRO' : isMember ? 'MEMBER' : 'FREE';
-  const tierDisplayName = isPro ? 'PRO TIER' : isMember ? 'MEMBER TIER' : 'FREE TIER';
+  const contextAuthSession = genesis?.authSession;
+  const resolvedWallet = walletAddress ?? genesis?.publicKeyBase58 ?? null;
+  const resolvedHasExpiredStake =
+    hasExpiredProStake ?? genesis?.hasExpiredProStake ?? false;
+  const resolvedHasPublishedAlpha =
+    hasPublishedAlpha ?? genesis?.hasPublishedAlpha ?? false;
 
-  // Compute accessible pinned count consistently with MyPinnedPosts rules
-  const accessiblePinnedCount = useMemo(() => {
-    const alphaIds = new Map(alphas.map((a) => [a.id, a]));
-    const campaignIds = new Set(campaigns.map((c) => c.id));
-    const seen = new Set<string>();
-    for (const fav of favorites) {
-      if (fav.kind === 'RAID') {
-        if (campaignIds.has(fav.id)) seen.add(`RAID:${fav.id}`);
-        continue;
-      }
-      const alpha = alphaIds.get(fav.id);
-      if (!alpha || alpha.callType === 'WATCHLIST') continue;
-      if (membershipTier === 'FREE' && !isAdmin) continue;
-      const isMax =
-        alpha.callType === 'MAX_ALPHA' ||
-        Boolean(alpha.isMaxAlpha) ||
-        (Boolean(alpha.destinations?.includes('MAX_ALPHA')) && !alpha.destinations?.includes('ALPHA'));
-      if (isMax && !isPro) continue;
-      seen.add(`CALL:${fav.id}`);
+  const [storedDismissedMap, setStoredDismissedMap] = useState<Record<string, string[]>>({});
+  const walletDismissalScope = resolvedWallet?.trim().toLowerCase() || 'guest';
+
+  useEffect(() => {
+    if (dismissedNoticeIdsProp !== undefined) return;
+    const ids = readDismissedOverviewNoticeIds(resolvedWallet);
+    queueMicrotask(() => {
+      setStoredDismissedMap((prev) => ({ ...prev, [walletDismissalScope]: ids }));
+    });
+  }, [dismissedNoticeIdsProp, resolvedWallet, walletDismissalScope]);
+
+  const effectiveDismissedNoticeIds = useMemo(() => {
+    if (dismissedNoticeIdsProp !== undefined) return dismissedNoticeIdsProp;
+    if (storedDismissedMap[walletDismissalScope] !== undefined) {
+      return storedDismissedMap[walletDismissalScope];
     }
-    return seen.size;
-  }, [favorites, alphas, campaigns, membershipTier, isAdmin, isPro]);
+    return readDismissedOverviewNoticeIds(resolvedWallet);
+  }, [dismissedNoticeIdsProp, resolvedWallet, storedDismissedMap, walletDismissalScope]);
 
-  // Actionable alerts — only shown when action is actually required (Section 12.2 C & 12.3)
-  const alerts = useMemo<OverviewAlertItem[]>(() => {
-    const list: OverviewAlertItem[] = [];
-    if (!connected) return list;
+  const effectiveAuthSession: AuthSessionState = useMemo(() => {
+    if (authSessionProp) return authSessionProp;
+    if (contextAuthSession) return contextAuthSession;
+    if (!connected) return DISCONNECTED_AUTH_SESSION;
 
-    if (needsVerification && onVerifyWallet) {
-      list.push({
-        id: 'verify-wallet',
-        title: 'Wallet Signature Required',
-        description: `Sign a one-time verification message in ${shortAddress} to load gated Alpha calls and confirm stakes.`,
-        actionLabel: 'Verify Wallet',
-        tone: 'brand',
-        onAction: onVerifyWallet,
-      });
-    } else if (membershipTier === 'FREE') {
-      list.push({
-        id: 'upgrade-member',
-        title: 'Insufficient Membership Balance',
-        description: 'Hold ~$20 in $H42 for Alpha Calls or stake $250 on StakePoint for full Pro access.',
-        actionLabel: 'Stake for Access',
-        tone: 'amber',
-        onAction: () => onSelectTab?.('STAKE'),
-      });
-    } else if (membershipTier === 'MEMBER' && !isPro) {
-      list.push({
-        id: 'upgrade-pro',
-        title: 'Unlock Max Alpha & Pro Alerts',
-        description: 'Stake $250 in $H42 via StakePoint (90d lock) to access Max Alpha setups and private Pro Telegram channels.',
-        actionLabel: 'Upgrade to Pro',
-        tone: 'brand',
-        onAction: () => onSelectTab?.('STAKE'),
-      });
+    const verified = Boolean(isVerified && !needsVerification);
+    return {
+      walletAddress: resolvedWallet || shortAddress || 'connected-wallet',
+      walletConnected: true,
+      cryptoVerified: verified,
+      tier: verified
+        ? tier.id === 'PRO'
+          ? 'pro'
+          : tier.id === 'LAB_MEMBER' || tier.id === 'MEMBER'
+          ? 'member'
+          : 'guest'
+        : 'guest',
+      membershipTier: verified
+        ? tier.id === 'PRO'
+          ? 'pro'
+          : tier.id === 'LAB_MEMBER' || tier.id === 'MEMBER'
+          ? 'member'
+          : 'free'
+        : 'free',
+      isAdmin: Boolean(verified && isAdmin),
+      stakedAmount: null,
+      tokenSymbol: null,
+      tierExpiresAt: null,
+      telegramConnected: false,
+      onboardingComplete: false,
+      expiresAt: null,
+    };
+  }, [
+    authSessionProp,
+    connected,
+    contextAuthSession,
+    isAdmin,
+    isVerified,
+    needsVerification,
+    resolvedWallet,
+    shortAddress,
+    tier.id,
+  ]);
+
+  const isDismissed =
+    isVerificationDismissed ??
+    (resolvedWallet ? dismissalCtx?.isWalletDismissed(resolvedWallet) ?? false : false);
+
+  const model = useMemo(
+    () =>
+      buildOverviewModel({
+        authSession: effectiveAuthSession,
+        hasExpiredProStake: resolvedHasExpiredStake,
+        isVerificationDismissed: isDismissed,
+        hasPublishedAlpha: resolvedHasPublishedAlpha,
+        alphas,
+        campaigns,
+        submissionNotifications,
+        pendingSubmissionCount,
+        customNotice,
+        dismissedNoticeIds: effectiveDismissedNoticeIds,
+      }),
+    [
+      effectiveAuthSession,
+      resolvedHasExpiredStake,
+      isDismissed,
+      resolvedHasPublishedAlpha,
+      alphas,
+      campaigns,
+      submissionNotifications,
+      pendingSubmissionCount,
+      customNotice,
+      effectiveDismissedNoticeIds,
+    ]
+  );
+
+  const handleDismissVerify = () => {
+    if (onDismissVerification) {
+      onDismissVerification();
+    } else if (resolvedWallet) {
+      dismissalCtx?.dismissWallet(resolvedWallet);
     }
+  };
 
-    return list;
-  }, [connected, needsVerification, onVerifyWallet, shortAddress, membershipTier, isPro, onSelectTab]);
+  const handleDismissContextualNotice = (eventId: string) => {
+    if (onDismissNotice) {
+      onDismissNotice(eventId);
+      return;
+    }
+    const next = persistDismissedOverviewNoticeId(resolvedWallet, eventId);
+    setStoredDismissedMap((prev) => ({ ...prev, [walletDismissalScope]: next }));
+  };
+
+  const featuredIsMax = Boolean(
+    model.latestAlpha &&
+      (model.latestAlpha.callType === 'MAX_ALPHA' ||
+        model.latestAlpha.isMaxAlpha ||
+        (model.latestAlpha.destinations?.includes('MAX_ALPHA') &&
+          !model.latestAlpha.destinations?.includes('ALPHA')))
+  );
+
+  const showVerifyBanner = model.showVerificationBanner && Boolean(onVerifyWallet);
+  const isVerifiedEntitled =
+    effectiveAuthSession.walletConnected &&
+    effectiveAuthSession.cryptoVerified &&
+    (effectiveAuthSession.tier === 'member' || effectiveAuthSession.tier === 'pro');
+  const isVerifiedPro = isVerifiedEntitled && effectiveAuthSession.tier === 'pro';
+  const isVerifiedAdmin = Boolean(
+    effectiveAuthSession.walletConnected &&
+      effectiveAuthSession.cryptoVerified &&
+      effectiveAuthSession.isAdmin
+  );
+  const expiryCountdown = effectiveAuthSession.cryptoVerified
+    ? formatMembershipCountdown(effectiveAuthSession.tierExpiresAt)
+    : null;
+  const showCompactOnboarding = Boolean(
+    effectiveAuthSession.walletConnected &&
+      resolvedWallet &&
+      (drawer ? drawer.showGettingStartedTab && !drawer.onboardingDismissed : true)
+  );
+  const raidParticipation = model.raidsTeaser
+    ? getRaidParticipationLabel(model.raidsTeaser.featuredRaid)
+    : null;
+  const pendingActivityCount = drawer
+    ? drawer.actionableNotifications.filter((n) => !n.acknowledged).length
+    : pendingSubmissionCount;
+
+  const overviewPrimaryCta:
+    | { label: string; kind: 'verify' | 'buy' | 'stake' | 'alpha' | 'max_alpha' | 'admin' }
+    | null = !effectiveAuthSession.walletConnected
+    ? null
+    : !effectiveAuthSession.cryptoVerified
+    ? onVerifyWallet
+      ? { label: 'Verify Wallet', kind: 'verify' }
+      : null
+    : isVerifiedAdmin && effectiveAuthSession.tier !== 'pro' && onSelectTab
+    ? { label: 'Open Admin Workspace', kind: 'admin' }
+    : isVerifiedPro && onSelectTab
+    ? { label: 'Open MAX Alpha', kind: 'max_alpha' }
+    : effectiveAuthSession.tier === 'member' && onSelectTab
+    ? { label: 'Explore Alpha Calls', kind: 'alpha' }
+    : !BUY_LOCK
+    ? { label: 'Get $H42', kind: 'buy' }
+    : onSelectTab
+    ? { label: 'Stake for PRO', kind: 'stake' }
+    : null;
 
   return (
     <div className="space-y-4">
-      {/* 1. Compact Welcome Header + Unified Account Summary (Sections 12.2 A & B) */}
-      <section
-        data-testid="overview-account-summary"
-        className="rounded-xl bg-surface border border-border-default p-4 sm:p-5 space-y-4"
-      >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 pb-4 border-b border-border-default">
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-surface-card border border-border-default flex items-center justify-center text-brand shrink-0">
-              <Flame className="w-5 h-5" />
-            </div>
-            <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-sans text-lg sm:text-xl font-black text-white uppercase tracking-tight">
-                  Welcome to the Lab
-                </h1>
-                <span
-                  data-testid="overview-tier-badge"
-                  className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-black uppercase ${
-                    isPro
-                      ? 'bg-alpha-strong text-white border border-alpha-border'
-                      : isMember
-                      ? 'bg-brand-bg text-brand border border-brand-border'
-                      : 'bg-surface-card text-muted border border-border-default'
-                  }`}
+      {/* Block 0: Overview-only wallet verification banner (Part 4.7 / 5.1) */}
+      {showVerifyBanner && onVerifyWallet && (
+        <section
+          data-testid="overview-account-alerts"
+          aria-label="Wallet verification required"
+        >
+          <div
+            data-testid="overview-alert-verify-wallet"
+            className={`bg-surface border rounded-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              verificationError
+                ? 'border-status-error/30 border-l-[3px]'
+                : 'border-accent border-l-[3px]'
+            }`}
+          >
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <div
+                className={`w-9 h-9 rounded-input flex items-center justify-center shrink-0 ${
+                  verificationError
+                    ? 'bg-status-error/10 text-status-error'
+                    : 'bg-graphite-850 text-mint-400'
+                }`}
+              >
+                <KeyRound className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 space-y-1.5">
+                <div className="font-sans text-xs font-semibold uppercase tracking-wide text-text-primary">
+                  {verificationError
+                    ? 'Verification Incomplete'
+                    : isVerifying
+                      ? 'Verification In Progress'
+                      : 'Wallet Signature Required'}
+                </div>
+                <p className="font-sans text-xs text-text-secondary leading-snug">
+                  Sign a free, read-only verification message in {shortAddress} to check your $H42 balance and load gated research. Signing does not submit a transaction or transfer funds.
+                </p>
+                <div
+                  data-testid="overview-verification-steps"
+                  className="flex flex-wrap items-center gap-1.5 pt-0.5 font-mono text-[10px] text-text-secondary"
                 >
-                  {tierDisplayName}
+                  <span className="px-1.5 py-0.5 rounded bg-mint-900/40 border border-mint-700 text-mint-300">
+                    1. Wallet Connected
+                  </span>
+                  <span aria-hidden="true">→</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded border ${
+                      isVerifying
+                        ? 'bg-status-info/10 border-status-info/40 text-status-info'
+                        : 'bg-graphite-850 border-default text-text-primary'
+                    }`}
+                  >
+                    2. {isVerifying ? 'Signing & Checking $H42...' : 'Sign Free Message'}
+                  </span>
+                  <span aria-hidden="true">→</span>
+                  <span className="px-1.5 py-0.5 rounded bg-graphite-850 border border-default">
+                    3. Verify $H42 &amp; Unlock Access
+                  </span>
+                </div>
+                {verificationError && (
+                  <p
+                    data-testid="overview-verification-error"
+                    role="alert"
+                    className="font-mono text-xs text-status-error font-semibold pt-1"
+                  >
+                    {verificationError}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                theme="ink"
+                variant="primary"
+                size="sm"
+                data-testid="overview-verify-wallet-btn"
+                disabled={isVerifying}
+                loading={isVerifying}
+                onClick={onVerifyWallet}
+                className="uppercase tracking-wide shrink-0"
+              >
+                {verificationError ? 'Retry' : 'Verify Wallet'}
+              </Button>
+              <button
+                type="button"
+                data-testid="dismiss-verification-banner"
+                aria-label="Dismiss verification banner"
+                onClick={handleDismissVerify}
+                className="h-10 w-10 rounded-input bg-transparent hover:bg-elevated text-text-secondary hover:text-text-primary inline-flex items-center justify-center transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Persistent Overview Blocks (Dynamic count: 1..3 per Part 2.7 & 5.1) */}
+      <div
+        data-testid="overview-persistent-blocks"
+        data-block-count={model.persistentBlockCount}
+        className="space-y-4"
+      >
+        {/* Block 1: Welcome, Personalized Account Summary & Compact Onboarding */}
+        <section
+          data-testid="overview-block-membership"
+          aria-label="Membership status"
+          className="bg-surface border border-default rounded-card p-5 space-y-4"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+                  <ShieldCheck className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
+                  <span>Welcome to the Lab</span>
                 </span>
-                {connected && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-card border border-border-default font-mono text-[11px] text-white tnum">
-                    <Wallet className="w-3 h-3 text-brand" />
+                {effectiveAuthSession.walletConnected && shortAddress && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-mint-300 tabular-nums">
+                    <Wallet className="w-3 h-3 text-mint-400" aria-hidden="true" />
                     <span>{shortAddress}</span>
                   </span>
                 )}
-                {connected && (
+                <span
+                  data-testid="overview-verification-pill"
+                  className={`inline-flex items-center px-2 py-0.5 rounded-badge border font-mono text-[10px] font-semibold uppercase tracking-[0.05em] ${
+                    !effectiveAuthSession.walletConnected
+                      ? 'border-graphite-600 bg-graphite-750 text-text-secondary'
+                      : effectiveAuthSession.cryptoVerified
+                      ? 'border-mint-700 bg-mint-900/40 text-mint-300'
+                      : 'border-status-warning/40 bg-status-warning/10 text-status-warning'
+                  }`}
+                >
+                  {!effectiveAuthSession.walletConnected
+                    ? 'GUEST'
+                    : effectiveAuthSession.cryptoVerified
+                    ? 'VERIFIED'
+                    : 'UNVERIFIED'}
+                </span>
+                {isVerifiedAdmin && (
                   <span
-                    data-testid="overview-verification-badge"
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-mono text-[11px] font-bold uppercase ${
-                      needsVerification
-                        ? 'bg-amber/10 border-amber/40 text-amber'
-                        : isVerified
-                        ? 'bg-brand-bg border-brand-border text-brand'
-                        : 'bg-surface-card border-border-default text-muted'
-                    }`}
+                    data-testid="overview-admin-pill"
+                    className="inline-flex items-center px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary"
                   >
-                    <ShieldCheck className="w-3 h-3" />
-                    <span>{needsVerification ? 'Signature Pending' : isVerified ? 'Verified' : 'Connected'}</span>
+                    ADMIN
                   </span>
                 )}
               </div>
-              <p className="font-sans text-xs text-muted">
-                Holdings, membership status, pinned calls, and personal account activity at a glance.
+
+              <h1
+                data-testid="overview-membership-status"
+                className="font-mono text-sm sm:text-base font-bold text-text-primary tracking-wide uppercase tabular-nums"
+              >
+                {model.membershipLabel}
+              </h1>
+
+              {effectiveAuthSession.walletConnected && effectiveAuthSession.cryptoVerified && (
+                <div
+                  data-testid="overview-account-details"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-text-secondary tabular-nums"
+                >
+                  <span>
+                    Stake:{' '}
+                    {effectiveAuthSession.stakedAmount && effectiveAuthSession.stakedAmount > 0
+                      ? `${effectiveAuthSession.stakedAmount.toLocaleString()} $H42`
+                      : 'No active stake'}
+                  </span>
+                  {expiryCountdown && (
+                    <span data-testid="overview-expiry-countdown">{expiryCountdown}</span>
+                  )}
+                  <span>
+                    Telegram: {drawer?.telegramConnected || effectiveAuthSession.telegramConnected ? 'Connected' : 'Not linked'}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {!effectiveAuthSession.walletConnected && onConnectWallet && (
+                <Button
+                  type="button"
+                  theme="ink"
+                  variant="primary"
+                  size="sm"
+                  data-testid="overview-connect-wallet-btn"
+                  onClick={onConnectWallet}
+                  className="uppercase tracking-wide"
+                >
+                  Connect Wallet
+                </Button>
+              )}
+
+              {overviewPrimaryCta && !showVerifyBanner && (
+                overviewPrimaryCta.kind === 'buy' ? (
+                  <a
+                    href={BUY_LINKS.pump}
+                    target="_blank"
+                    rel="noreferrer"
+                    data-testid="overview-primary-action"
+                    className={getButtonClass({
+                      theme: 'ink',
+                      variant: 'primary',
+                      size: 'sm',
+                      className: 'uppercase tracking-wide',
+                    })}
+                  >
+                    <span>{overviewPrimaryCta.label}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </a>
+                ) : (
+                  <Button
+                    type="button"
+                    theme="ink"
+                    variant={showVerifyBanner ? 'secondary' : 'primary'}
+                    size="sm"
+                    data-testid="overview-primary-action"
+                    onClick={() => {
+                      if (overviewPrimaryCta.kind === 'verify') onVerifyWallet?.();
+                      else if (overviewPrimaryCta.kind === 'admin') onSelectTab?.('REVIEW_QUEUE');
+                      else if (overviewPrimaryCta.kind === 'max_alpha')
+                        onSelectTab?.('ALPHA_FEED', 'MAX_ALPHA');
+                      else if (overviewPrimaryCta.kind === 'alpha') {
+                        drawer?.markAlphaExplored(resolvedWallet);
+                        onSelectTab?.('ALPHA_FEED', 'ALPHA');
+                      } else if (overviewPrimaryCta.kind === 'stake') {
+                        onSelectTab?.('STAKE');
+                      }
+                    }}
+                    className="uppercase tracking-wide"
+                  >
+                    <span>{overviewPrimaryCta.label}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Button>
+                )
+              )}
+
+              {effectiveAuthSession.walletConnected &&
+                effectiveAuthSession.cryptoVerified &&
+                effectiveAuthSession.tier === 'member' &&
+                overviewPrimaryCta?.kind !== 'stake' &&
+                onSelectTab && (
+                  <Button
+                    type="button"
+                    theme="ink"
+                    variant="secondary"
+                    size="sm"
+                    data-testid="overview-stake-nav-btn"
+                    onClick={() => onSelectTab('STAKE')}
+                    className="font-mono uppercase tracking-wide"
+                  >
+                    <span>Stake for PRO</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Button>
+                )}
+
+              {BUY_LOCK ? (
+                <LaunchLockedButton
+                  theme="ink"
+                  className="h-10 px-3.5 rounded-input font-sans text-xs font-semibold uppercase tracking-wide inline-flex items-center gap-1.5"
+                >
+                  <span>Buy $H42</span>
+                </LaunchLockedButton>
+              ) : (
+                overviewPrimaryCta?.kind !== 'buy' && (
+                  <a
+                    href={BUY_LINKS.pump}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={getButtonClass({
+                      theme: 'ink',
+                      variant: 'secondary',
+                      size: 'sm',
+                      className: 'uppercase tracking-wide',
+                    })}
+                  >
+                    <span>Buy $H42</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </a>
+                )
+              )}
+            </div>
+          </div>
+
+          {genesis && effectiveAuthSession.walletConnected && effectiveAuthSession.cryptoVerified && !isVerifiedPro && (
+            <ProProgressBar isPro={isVerifiedPro} className="p-4 bg-graphite-850" />
+          )}
+
+          {showCompactOnboarding && (
+            <OnboardingChecklist
+              compact
+              walletAddress={resolvedWallet ?? undefined}
+              isWalletConnected={effectiveAuthSession.walletConnected}
+              isVerified={effectiveAuthSession.cryptoVerified}
+              isUnlockedOverride={isVerifiedEntitled}
+              telegramConnectedOverride={
+                drawer?.telegramConnected ?? effectiveAuthSession.telegramConnected
+              }
+              onVerifyWallet={showVerifyBanner ? undefined : onVerifyWallet}
+              onConnectTelegram={() => drawer?.openDrawer('NOTIFICATIONS')}
+              onOpenStake={onSelectTab ? () => onSelectTab('STAKE') : undefined}
+              onExploreCalls={() => {
+                drawer?.markAlphaExplored(resolvedWallet);
+                onSelectTab?.('ALPHA_FEED', 'ALPHA');
+              }}
+              onDismissComplete={() => drawer?.markOnboardingDismissed(resolvedWallet)}
+            />
+          )}
+        </section>
+
+        {/* Block 2: Latest Alpha Teaser (Entitled OR concise unentitled availability notice; collapsed when empty) */}
+        {(model.latestAlpha || model.showUnentitledAlphaTeaser) && (
+          <section
+            data-testid="overview-block-latest-alpha"
+            aria-label="Latest Alpha teaser"
+            className="bg-surface border border-default rounded-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            {model.latestAlpha ? (
+              <>
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-mint-300">
+                      {featuredIsMax ? (
+                        <Zap className="w-3 h-3 text-mint-300" aria-hidden="true" />
+                      ) : (
+                        <Target className="w-3 h-3 text-mint-300" aria-hidden="true" />
+                      )}
+                      <span>{featuredIsMax ? 'Latest Max Alpha' : 'Latest Alpha'}</span>
+                    </span>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
+                      {model.latestAlpha.chain}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-mono text-xs text-text-tertiary tabular-nums">
+                      <Clock className="w-3 h-3" aria-hidden="true" />
+                      <span>{formatAlphaPublishedTime(model.latestAlpha)}</span>
+                    </span>
+                  </div>
+                  <div className="font-sans text-section-title text-text-primary truncate">
+                    {model.latestAlpha.ticker} — {model.latestAlpha.name}
+                  </div>
+                  <p className="font-sans text-research-body text-text-secondary line-clamp-1">
+                    {model.latestAlpha.summary}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    type="button"
+                    theme="ink"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      const dest = featuredIsMax ? 'MAX_ALPHA' : 'ALPHA';
+                      if (onOpenAlpha && model.latestAlpha) {
+                        onOpenAlpha(model.latestAlpha, dest);
+                      } else {
+                        onSelectTab?.('ALPHA_FEED', dest);
+                      }
+                    }}
+                    className="font-mono uppercase tracking-wide"
+                  >
+                    <span>{featuredIsMax ? 'Open Max Alpha' : 'Open Alpha Calls'}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <div
+                data-testid="overview-latest-alpha-unentitled"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full"
+              >
+                <div className="space-y-1">
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-mint-300">
+                    <Target className="w-3 h-3 text-mint-300" aria-hidden="true" />
+                    <span>Latest Alpha</span>
+                  </span>
+                  <p className="font-sans text-research-body text-text-primary">
+                    New research has been published.
+                  </p>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Block 3: Raids Available Teaser (derived from live active eligible campaigns; neutral Graphite × Mint styling) */}
+        {model.raidsTeaser && (
+          <section
+            data-testid="overview-block-raids-available"
+            aria-label="Raids available teaser"
+            className="bg-surface border border-default rounded-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
+                  <Gift className="w-3 h-3 text-text-secondary" aria-hidden="true" />
+                  <span>Raids Available ({model.raidsTeaser.activeCount})</span>
+                </span>
+                {raidParticipation && (
+                  <span
+                    data-testid="overview-raid-participation"
+                    className={`inline-flex items-center px-2 py-0.5 rounded-badge border font-mono text-[10px] font-semibold uppercase tracking-[0.05em] ${
+                      raidParticipation === 'APPROVED'
+                        ? 'border-mint-700 bg-mint-900/40 text-mint-300'
+                        : raidParticipation === 'PENDING REVIEW'
+                        ? 'border-status-warning/40 bg-status-warning/10 text-status-warning'
+                        : raidParticipation === 'REJECTED'
+                        ? 'border-status-error/40 bg-status-error/10 text-status-error'
+                        : 'border-graphite-600 bg-graphite-750 text-text-secondary'
+                    }`}
+                  >
+                    {raidParticipation}
+                  </span>
+                )}
+                <span className="font-mono text-xs font-semibold text-text-primary tabular-nums">
+                  Reward {formatTokenTicker(model.raidsTeaser.featuredRaid.rewardAmount)}
+                </span>
+                <span
+                  data-testid="overview-raid-timing"
+                  className="inline-flex items-center gap-1 font-mono text-xs text-text-tertiary tabular-nums"
+                >
+                  <Clock className="w-3 h-3" aria-hidden="true" />
+                  <span>{formatRaidTiming(model.raidsTeaser.featuredRaid)}</span>
+                </span>
+              </div>
+              <div className="font-sans text-section-title text-text-primary truncate">
+                {model.raidsTeaser.featuredRaid.title}
+              </div>
+              <p className="font-sans text-research-body text-text-secondary line-clamp-1">
+                {model.raidsTeaser.featuredRaid.description}
+              </p>
+            </div>
+
+            <Link
+              href="/dashboard?tab=RAIDS"
+              onClick={(e) => {
+                if (onSelectTab) {
+                  e.preventDefault();
+                  onSelectTab('RAIDS');
+                }
+              }}
+              className={getButtonClass({
+                theme: 'ink',
+                variant: 'secondary',
+                size: 'sm',
+                className: 'font-mono uppercase tracking-wide shrink-0',
+              })}
+            >
+              <span>Open Raids</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </section>
+        )}
+      </div>
+
+      {/* Block 4: Optional Contextual Notice & Activity Summary */}
+      {model.contextualNotice ? (
+        <section
+          data-testid="overview-block-contextual-notice"
+          data-event-id={model.contextualNotice.id}
+          aria-label="Contextual notice"
+          className="bg-surface border border-default rounded-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-input bg-graphite-850 flex items-center justify-center shrink-0">
+              {model.contextualNotice.tone === 'amber' ? (
+                <AlertTriangle className="w-4 h-4 text-status-warning" aria-hidden="true" />
+              ) : model.contextualNotice.tone === 'brand' ? (
+                <CheckCircle2 className="w-4 h-4 text-mint-400" aria-hidden="true" />
+              ) : (
+                <Sparkles className="w-4 h-4 text-status-info" aria-hidden="true" />
+              )}
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="font-sans text-xs font-semibold uppercase tracking-wide text-text-primary">
+                {model.contextualNotice.title}
+              </div>
+              <p className="font-sans text-xs text-text-secondary leading-snug">
+                {model.contextualNotice.message}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setSecondaryExpanded((v) => !v)}
-              className="h-9 px-3 gap-1.5 font-mono text-xs"
-              title="Toggle Telegram alerts, EVM binding & weekly analytics"
-            >
-              <Settings2 className="w-3.5 h-3.5 text-brand" />
-              <span>Account Tools</span>
-            </Button>
-
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={onCopyGenesisCa}
-              className="h-9 px-3 gap-1.5 font-mono text-xs"
-              title="Copy $H42 token contract address"
-            >
-              {copiedGenesisCa ? (
-                <Check className="w-3.5 h-3.5 text-brand" />
-              ) : (
-                <Copy className="w-3.5 h-3.5 text-brand" />
-              )}
-              <span>{copiedGenesisCa ? 'Copied CA' : 'Copy $H42 CA'}</span>
-            </Button>
-
-            {BUY_LOCK ? (
-              <LaunchLockedButton className="h-9 px-3.5 rounded-lg font-sans text-xs font-black uppercase inline-flex items-center gap-1.5">
-                <span>Buy $H42</span>
-              </LaunchLockedButton>
-            ) : (
-              <a
-                href={BUY_LINKS.pump}
-                target="_blank"
-                rel="noreferrer"
-                className="h-9 px-3.5 rounded-lg bg-brand hover:bg-brand-bright text-canvas font-sans text-xs font-black uppercase inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <span>Buy $H42</span>
-                <ArrowUpRight className="w-3.5 h-3.5 stroke-[2.5]" />
-              </a>
-            )}
-          </div>
-        </div>
-
-        {/* Unified 4-Tile Account Telemetry */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
-          <div className="p-3 rounded-lg bg-surface-card border border-border-default space-y-1">
-            <div className="text-[11px] text-muted uppercase font-bold tracking-wider flex items-center justify-between">
-              <span>Verified Holdings</span>
-              <span className="text-brand font-mono text-[11px]">$H42</span>
-            </div>
-            <div className="text-white font-black text-sm tnum">
-              {formattedBalance} $H42
-            </div>
-          </div>
-
-          <div className="p-3 rounded-lg bg-surface-card border border-border-default space-y-1">
-            <div className="text-[11px] text-muted uppercase font-bold tracking-wider flex items-center justify-between">
-              <span>Membership Tier</span>
-              <ShieldCheck className="w-3.5 h-3.5 text-brand" />
-            </div>
-            <div className="text-white font-bold text-sm">
-              {isPro ? 'Pro (Max Alpha)' : isMember ? 'Member (Standard)' : 'Free (Raids Only)'}
-            </div>
-          </div>
-
-          <div className="p-3 rounded-lg bg-surface-card border border-border-default space-y-1">
-            <div className="text-[11px] text-muted uppercase font-bold tracking-wider flex items-center justify-between">
-              <span>Research Access</span>
-              <Target className="w-3.5 h-3.5 text-alpha-primary" />
-            </div>
-            <div className="text-white font-bold text-sm">
-              {isUnlocked ? 'Unlocked (Live Feeds)' : 'Locked (~$20 Required)'}
-            </div>
-          </div>
-
-          <Link
-            href="/dashboard?tab=STAKE"
-            onClick={(e) => {
-              if (onSelectTab) {
-                e.preventDefault();
-                onSelectTab('STAKE');
-              }
-            }}
-            className="p-3 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default hover:border-brand space-y-1 transition-colors cursor-pointer block group focus:outline-none focus-visible:ring-1 focus-visible:ring-brand"
-            title="Open Stake $H42 workspace"
-          >
-            <div className="text-[11px] text-muted group-hover:text-brand uppercase font-bold tracking-wider flex items-center justify-between">
-              <span>Pro Staking</span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-brand" />
-            </div>
-            <div className="text-brand-bright font-black text-sm">
-              {isPro ? 'Pro Eligible · Manage' : 'Stake $250 on StakePoint'}
-            </div>
-          </Link>
-        </div>
-
-        {/* Compact Workspace Shortcuts Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1 font-mono text-xs">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              onSelectTab?.('ALPHA');
-              onSelectFilter?.('all');
-            }}
-            className="p-2.5 h-auto w-full bg-surface-card/60 hover:bg-surface-card border border-border-default/60 hover:border-alpha-border flex items-center justify-between text-left font-normal"
-          >
-            <div>
-              <div className="text-[10px] text-muted uppercase font-bold">Active Calls</div>
-              <div className="text-sm font-black text-white tnum">{alphasCount}</div>
-            </div>
-            <Target className="w-4 h-4 text-alpha-primary shrink-0" />
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              onSelectTab?.('ALPHA');
-              onSelectFilter?.('new');
-            }}
-            className="p-2.5 h-auto w-full bg-surface-card/60 hover:bg-surface-card border border-border-default/60 hover:border-brand flex items-center justify-between text-left font-normal"
-          >
-            <div>
-              <div className="text-[10px] text-muted uppercase font-bold">New Calls</div>
-              <div className="text-sm font-black text-brand tnum">{newCallsCount}</div>
-            </div>
-            <Sparkles className="w-4 h-4 text-brand shrink-0" />
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => onSelectTab?.('SOCIAL')}
-            className="p-2.5 h-auto w-full bg-surface-card/60 hover:bg-surface-card border border-border-default/60 hover:border-raid-border flex items-center justify-between text-left font-normal"
-          >
-            <div>
-              <div className="text-[10px] text-muted uppercase font-bold">Active Raids</div>
-              <div className="text-sm font-black text-raid-primary tnum">{raidsCount}</div>
-            </div>
-            <Gift className="w-4 h-4 text-raid-primary shrink-0" />
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              document.getElementById('pinned-posts')?.scrollIntoView({ behavior: 'smooth' });
-            }}
-            className="p-2.5 h-auto w-full bg-surface-card/60 hover:bg-surface-card border border-border-default/60 hover:border-amber flex items-center justify-between text-left font-normal"
-          >
-            <div>
-              <div className="text-[10px] text-muted uppercase font-bold">My Pinned Posts</div>
-              <div className="text-sm font-black text-amber tnum">{accessiblePinnedCount}</div>
-            </div>
-            <Star className="w-4 h-4 text-amber shrink-0" />
-          </Button>
-        </div>
-      </section>
-
-      {/* 2. Important Account Alerts — Only shown when action is required (Section 12.2 C) */}
-      {alerts.length > 0 && (
-        <section
-          data-testid="overview-account-alerts"
-          aria-label="Important account alerts"
-          className="space-y-2.5"
-        >
-          {alerts.map((alert) => (
-            <div
-              key={alert.id}
-              data-testid={`overview-alert-${alert.id}`}
-              className={`rounded-xl bg-surface border p-3.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                alert.tone === 'brand'
-                  ? 'border-brand/60'
-                  : alert.tone === 'danger'
-                  ? 'border-danger/60'
-                  : 'border-amber/50'
-              }`}
-            >
-              <div className="flex items-start sm:items-center gap-3 min-w-0">
-                <div
-                  className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${
-                    alert.tone === 'brand'
-                      ? 'bg-brand-bg border-brand-border text-brand'
-                      : 'bg-amber/10 border-amber/40 text-amber'
-                  }`}
-                >
-                  {alert.id === 'verify-wallet' ? (
-                    <KeyRound className="w-4 h-4" />
-                  ) : (
-                    <AlertTriangle className="w-4 h-4" />
-                  )}
-                </div>
-                <div className="min-w-0 space-y-0.5">
-                  <div className="font-sans text-xs font-black uppercase tracking-wide text-white">
-                    {alert.title}
-                  </div>
-                  <p className="font-sans text-xs text-muted leading-snug">
-                    {alert.description}
-                  </p>
-                </div>
-              </div>
-
+          <div className="flex items-center gap-2 shrink-0">
+            {model.contextualNotice.actionLabel && model.contextualNotice.targetTab && (
               <Button
                 type="button"
-                variant={alert.tone === 'brand' ? 'primary' : 'secondary'}
+                theme="ink"
+                variant="secondary"
                 size="sm"
-                onClick={alert.onAction}
-                className="h-9 px-4 text-xs font-black uppercase shrink-0"
+                onClick={() =>
+                  onSelectTab?.(
+                    model.contextualNotice!.targetTab!,
+                    model.contextualNotice!.targetFeed
+                  )
+                }
+                className="font-mono uppercase tracking-wide shrink-0"
               >
-                {alert.actionLabel}
+                {model.contextualNotice.actionLabel}
               </Button>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {/* 3. Account Verification & Connected Services — Visible by default (Section 21.3) */}
-      <section
-        id="overview-verification"
-        data-testid="overview-connected-services"
-        aria-label="Account verification and connected services"
-        className="space-y-2.5"
-      >
-        <div className="flex items-center justify-between px-0.5">
-          <div>
-            <h2 className="font-sans text-sm font-extrabold uppercase tracking-wider text-white">
-              Account Verification &amp; Connected Services
-            </h2>
-            <p className="font-sans text-xs text-muted">
-              Verify Telegram group alerts and optional multi-chain EVM notifications
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-          <div id="overview-telegram" className="flex flex-col">
-            <TelegramVerificationCard
-              connected={connected}
-              isPro={isPro}
-              isVerified={isVerified}
-              needsVerification={needsVerification}
-              walletAddress={walletAddress}
-              onVerifyWallet={onVerifyWallet}
-              onConnectWallet={onConnectWallet}
-              onStatusChange={onTelegramStatusChange}
-            />
-          </div>
-          {children}
-        </div>
-      </section>
-
-      {/* 4. Primary Overview Panels: Unified My Pinned Posts + Personal Account Call History (Sections 12.2 D & E) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
-        <div className="xl:col-span-7 flex flex-col">
-          <MyPinnedPosts
-            favorites={favorites}
-            alphas={alphas}
-            campaigns={campaigns}
-            membershipTier={membershipTier}
-            isAdmin={isAdmin}
-            onOpenAlpha={(coin, dest) => onOpenAlpha?.(coin, dest)}
-            onOpenRaid={(id) => onOpenRaid?.(id)}
-            onUnpin={(kind, id) => onUnpinPost?.(kind, id)}
-            onBrowseWorkspace={(ws) => onSelectTab?.(ws)}
-          />
-        </div>
-
-        <div className="xl:col-span-5 flex flex-col">
-          <UserCallHistoryPanel
-            portfolio={portfolio}
-            connected={connected}
-            onExploreAlpha={isUnlocked ? () => onSelectTab?.('ALPHA') : undefined}
-          />
-        </div>
-      </div>
-
-      {/* 5. Secondary Analytics & Onboarding — Collapsed by Default (Section 12.2 F) */}
-      <section
-        data-testid="overview-secondary-tools"
-        className="rounded-xl bg-surface border border-border-default overflow-hidden"
-      >
-        <button
-          type="button"
-          data-testid="toggle-secondary-tools"
-          aria-expanded={secondaryExpanded}
-          onClick={() => setSecondaryExpanded((v) => !v)}
-          className="w-full px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left hover:bg-surface-card/60 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <Settings2 className="w-4 h-4 text-brand shrink-0" />
-              <span className="font-sans text-sm font-extrabold text-white">
-                Account Tools &amp; Weekly Analytics
-              </span>
-            </div>
-            <p className="font-sans text-xs text-muted">
-              Pro unlock progress tracker, 7-day performance digest, and onboarding checklist
-            </p>
-          </div>
-
-          <div className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-brand shrink-0">
-            <span>{secondaryExpanded ? 'Collapse' : 'Expand tools'}</span>
-            {secondaryExpanded ? (
-              <ChevronUp className="w-4 h-4" />
-            ) : (
-              <ChevronDown className="w-4 h-4" />
             )}
+            <button
+              type="button"
+              data-testid="dismiss-contextual-notice"
+              aria-label="Dismiss contextual notice"
+              onClick={() => handleDismissContextualNotice(model.contextualNotice!.id)}
+              className="h-10 w-10 rounded-input bg-transparent hover:bg-elevated text-text-secondary hover:text-text-primary inline-flex items-center justify-center transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-        </button>
-
-        {secondaryExpanded && (
-          <div
-            data-testid="overview-secondary-content"
-            className="p-4 sm:p-5 border-t border-border-default space-y-5 bg-surface/50"
+        </section>
+      ) : (
+        pendingActivityCount > 0 &&
+        drawer && (
+          <section
+            data-testid="overview-activity-summary"
+            aria-label="Account activity summary"
+            className="bg-surface border border-default rounded-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
-            <OnboardingChecklist onExploreCalls={() => onSelectTab?.('ALPHA')} />
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-              <ProProgressBar isPro={isPro} />
-              <WeeklyPerformanceDigest tierId={tier.id} isUnlocked={isUnlocked} />
+            <div className="font-mono text-xs text-text-secondary">
+              {pendingActivityCount} unacknowledged account{' '}
+              {pendingActivityCount === 1 ? 'notification' : 'notifications'} in History.
             </div>
-          </div>
-        )}
-      </section>
+            <Button
+              type="button"
+              theme="ink"
+              variant="secondary"
+              size="sm"
+              onClick={() => drawer.openDrawer('HISTORY')}
+              className="font-mono text-xs uppercase tracking-wide shrink-0"
+            >
+              Review Activity
+            </Button>
+          </section>
+        )
+      )}
     </div>
   );
 };

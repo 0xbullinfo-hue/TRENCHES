@@ -31,10 +31,10 @@ function normalizeKind(raw: unknown): FavoritePostKind | null {
 function canAccessFavoriteKind(
   kind: FavoritePostKind,
   tier: string,
-  isAdmin: boolean
+  isAdmin = false
 ): boolean {
-  if (isAdmin) return true;
   if (kind === 'RAID') return true;
+  if (isAdmin) return kind === 'ALPHA' || kind === 'MAX_ALPHA';
   if (kind === 'ALPHA') return tier === 'member' || tier === 'pro';
   if (kind === 'MAX_ALPHA') return tier === 'pro';
   return false;

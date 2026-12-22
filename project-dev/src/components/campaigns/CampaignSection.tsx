@@ -1,7 +1,31 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Campaign, CampaignSubmission } from '@/lib/types';
+
+export type RaidStatusFilter = 'ALL' | 'AVAILABLE' | 'COMPLETED';
+
+export function isRaidCampaignCompleted(campaign: Campaign, nowMs = Date.now()): boolean {
+  if (campaign.status === 'COMPLETED') return true;
+  if (campaign.userSubmission?.status === 'AIRDROPPED') return true;
+  if (campaign.status !== 'PAUSED' && campaign.expiresAt) {
+    const endMs = Date.parse(campaign.expiresAt);
+    if (Number.isFinite(endMs) && endMs <= nowMs) return true;
+  }
+  return false;
+}
+
+export function filterRaidsByStatus(
+  campaigns: Campaign[],
+  filter: RaidStatusFilter,
+  nowMs = Date.now()
+): Campaign[] {
+  if (filter === 'ALL') return campaigns;
+  if (filter === 'COMPLETED') {
+    return campaigns.filter((c) => isRaidCampaignCompleted(c, nowMs));
+  }
+  return campaigns.filter((c) => c.status !== 'PAUSED' && !isRaidCampaignCompleted(c, nowMs));
+}
 import { GenesisContext } from '@/context/GenesisContext';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { CampaignCard } from './CampaignCard';
@@ -17,11 +41,14 @@ interface CampaignSectionProps {
   isAdmin?: boolean;
   campaigns?: Campaign[];
   loading?: boolean;
+  selectedRaidId?: string | null;
   onRefresh?: () => void;
   onTogglePin?: (campaignId: string, pinned: boolean) => void;
   onToggleFavorite?: (campaignId: string) => void;
   favoritedIds?: string[];
   onSubmissionSuccess?: (submission: CampaignSubmission) => void;
+  onGuestSubmitProof?: (campaignId: string) => void;
+  onRequireVerificationRedirect?: (campaignId: string) => void;
 }
 
 export const CampaignSection: React.FC<CampaignSectionProps> = ({
@@ -29,13 +56,17 @@ export const CampaignSection: React.FC<CampaignSectionProps> = ({
   isAdmin,
   campaigns: externalCampaigns,
   loading: externalLoading,
+  selectedRaidId = null,
   onRefresh,
   onTogglePin,
   onToggleFavorite,
   favoritedIds,
   onSubmissionSuccess,
+  onGuestSubmitProof,
+  onRequireVerificationRedirect,
 }) => {
   const genesis = React.useContext(GenesisContext);
+  const [statusFilter, setStatusFilter] = useState<RaidStatusFilter>('ALL');
   const [internalCampaigns, setInternalCampaigns] = useState<Campaign[]>([]);
   const [internalLoading, setInternalLoading] = useState(true);
   const [initiationRecord, setInitiationRecord] = useState<InitiationRecord | null>(() => {
@@ -62,8 +93,25 @@ export const CampaignSection: React.FC<CampaignSectionProps> = ({
   }, []);
 
   const isControlled = externalCampaigns !== undefined;
-  const campaigns = isControlled ? externalCampaigns : internalCampaigns;
+  const campaigns = useMemo(
+    () => (isControlled ? externalCampaigns : internalCampaigns),
+    [isControlled, externalCampaigns, internalCampaigns]
+  );
   const loading = isControlled ? Boolean(externalLoading) : internalLoading;
+
+  const filterCounts = useMemo(
+    () => ({
+      ALL: campaigns.length,
+      AVAILABLE: filterRaidsByStatus(campaigns, 'AVAILABLE').length,
+      COMPLETED: filterRaidsByStatus(campaigns, 'COMPLETED').length,
+    }),
+    [campaigns]
+  );
+
+  const visibleCampaigns = useMemo(
+    () => filterRaidsByStatus(campaigns, statusFilter),
+    [campaigns, statusFilter]
+  );
 
   const fetchInternalCampaigns = useCallback(async () => {
     try {
@@ -145,12 +193,12 @@ export const CampaignSection: React.FC<CampaignSectionProps> = ({
       />
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <span className="px-3 py-1 rounded-md bg-raid-bg border border-raid-border text-raid-text font-mono text-xs font-black uppercase inline-flex items-center gap-1.5 shadow-none">
-            <Gift className="w-3.5 h-3.5 text-raid-primary" />
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-secondary font-mono text-[10px] font-semibold uppercase tracking-[0.05em] inline-flex items-center gap-1.5">
+            <Gift className="w-3.5 h-3.5 text-text-secondary" />
             <span>COMMUNITY REWARD RAIDS ({campaigns.length})</span>
           </span>
-          <span className="font-sans text-xs text-muted hidden sm:inline">
+          <span className="font-sans text-xs text-text-secondary hidden sm:inline">
             Run X campaigns, retweet official announcements, and claim verified airdrops (Open to all Free, Member &amp; Pro holders)
           </span>
         </div>
@@ -158,7 +206,7 @@ export const CampaignSection: React.FC<CampaignSectionProps> = ({
         <button
           type="button"
           onClick={handleRefresh}
-          className="inline-flex items-center gap-1 text-xs font-mono text-raid-primary hover:text-raid-strong self-start sm:self-auto cursor-pointer transition-colors"
+          className="inline-flex items-center gap-1 text-xs font-mono text-mint-400 hover:text-mint-300 self-start sm:self-auto cursor-pointer transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 rounded"
           title="Refresh campaigns"
         >
           <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
@@ -166,39 +214,79 @@ export const CampaignSection: React.FC<CampaignSectionProps> = ({
         </button>
       </div>
 
+      {/* ALL | AVAILABLE | COMPLETED Filter Bar */}
+      <div
+        role="group"
+        aria-label="Filter raid campaigns"
+        className="flex flex-wrap items-center gap-1.5"
+      >
+        {(
+          [
+            { id: 'ALL', label: 'All' },
+            { id: 'AVAILABLE', label: 'Available' },
+            { id: 'COMPLETED', label: 'Completed' },
+          ] as const
+        ).map((tab) => {
+          const active = statusFilter === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              aria-pressed={active}
+              data-testid={`raids-filter-${tab.id.toLowerCase()}`}
+              onClick={() => setStatusFilter(tab.id)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-mono text-xs font-bold uppercase tracking-wider transition-colors focus:outline-none focus:ring-2 focus:ring-focus ${active
+                ? 'bg-mint-400/15 border-mint-400/50 text-mint-300'
+                : 'bg-surface border-default text-text-secondary hover:text-text-primary'
+                }`}
+            >
+              <span>{tab.label}</span>
+              <span className="text-[10px] opacity-80 tnum">({filterCounts[tab.id]})</span>
+            </button>
+          );
+        })}
+      </div>
+
       {loading && campaigns.length === 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {[1, 2, 3].map((i) => (
             <div
               key={i}
-              className="rounded-xl bg-surface border border-border-default p-5 space-y-4 min-h-[320px]"
+              className="rounded-card bg-surface border border-default p-5 space-y-4 min-h-[320px]"
             >
               <div className="flex justify-between items-center">
-                <Skeleton className="w-24 h-5 rounded-md" />
-                <Skeleton className="w-16 h-5 rounded-md" />
+                <Skeleton className="w-24 h-5 rounded-badge" />
+                <Skeleton className="w-16 h-5 rounded-badge" />
               </div>
               <div className="space-y-2">
-                <Skeleton className="w-3/4 h-5 rounded-md" />
-                <Skeleton className="w-full h-12 rounded-md" />
+                <Skeleton className="w-3/4 h-5 rounded-input" />
+                <Skeleton className="w-full h-12 rounded-input" />
               </div>
-              <Skeleton className="w-full h-10 rounded-lg" />
-              <Skeleton className="w-full h-20 rounded-lg" />
+              <Skeleton className="w-full h-10 rounded-input" />
+              <Skeleton className="w-full h-20 rounded-input" />
             </div>
           ))}
         </div>
-      ) : campaigns.length === 0 ? (
-        <div className="rounded-xl bg-surface border border-border-default p-8 text-center space-y-2">
-          <Sparkles className="w-6 h-6 text-raid-primary mx-auto" />
-          <h4 className="font-sans font-bold text-sm text-white uppercase">
-            No Active Raid Campaigns
+      ) : visibleCampaigns.length === 0 ? (
+        <div
+          data-testid="raids-empty-state"
+          className="rounded-card bg-surface border border-default p-5 text-center space-y-2"
+        >
+          <Sparkles className="w-6 h-6 text-mint-400 mx-auto" />
+          <h4 className="font-sans font-bold text-sm text-text-primary uppercase">
+            {statusFilter === 'ALL'
+              ? 'No Active Raid Campaigns'
+              : `No ${statusFilter.toLowerCase()} Raid Campaigns`}
           </h4>
-          <p className="font-sans text-xs text-muted max-w-sm mx-auto">
-            Check back soon for upcoming viral X raids, retweets, and community $H42 airdrops.
+          <p className="font-sans text-xs text-text-secondary max-w-sm mx-auto">
+            {statusFilter === 'ALL'
+              ? 'Check back soon for upcoming viral X raids, retweets, and community $H42 airdrops.'
+              : 'Try switching filters to view other community raid campaigns.'}
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
-          {campaigns.map((c) => {
+          {visibleCampaigns.map((c) => {
             const isFav = favoritedIds
               ? favoritedIds.includes(c.id)
               : Boolean(genesis?.isFavorited?.('RAID', c.id));
@@ -214,20 +302,26 @@ export const CampaignSection: React.FC<CampaignSectionProps> = ({
                 campaign={c}
                 userWallet={userWallet}
                 isAdmin={isAdmin}
+                isSelected={selectedRaidId === c.id}
                 isFavorited={isFav}
                 onToggleFavorite={handleFav}
                 onTogglePin={onTogglePin}
                 onSubmissionSuccess={handleInternalSubmissionSuccess}
+                onGuestSubmitProof={onGuestSubmitProof}
+                onRequireVerificationRedirect={onRequireVerificationRedirect}
               />
             ) : (
               <div
                 key={c.id}
                 data-testid="locked-social-card-gate"
-                className="relative rounded-xl overflow-hidden h-full"
+                className="relative rounded-card overflow-hidden h-full"
               >
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none select-none opacity-35 blur-[1.5px] h-full"
+                  ref={(el) => {
+                    if (el) el.setAttribute('inert', '');
+                  }}
+                  className="pointer-events-none select-none opacity-35 h-full"
                 >
                   <CampaignCard
                     campaign={c}
@@ -237,14 +331,14 @@ export const CampaignSection: React.FC<CampaignSectionProps> = ({
                     onSubmissionSuccess={handleInternalSubmissionSuccess}
                   />
                 </div>
-                <div className="absolute inset-0 bg-canvas/75 flex flex-col items-center justify-center p-6 text-center rounded-xl border border-raid-border space-y-2.5">
-                  <div className="w-10 h-10 rounded-lg bg-raid-bg border border-raid-border flex items-center justify-center text-raid-primary">
+                <div className="absolute inset-0 bg-canvas/85 flex flex-col items-center justify-center p-6 text-center rounded-card border border-default space-y-2.5">
+                  <div className="w-10 h-10 rounded-input bg-graphite-850 flex items-center justify-center text-mint-400">
                     <Lock className="w-5 h-5" />
                   </div>
-                  <h4 className="font-sans text-sm font-extrabold uppercase text-white tracking-tight">
+                  <h4 className="font-sans text-sm font-extrabold uppercase text-text-primary tracking-tight">
                     Complete Assistant Initiation First
                   </h4>
-                  <p className="font-sans text-xs text-muted max-w-xs leading-relaxed">
+                  <p className="font-sans text-xs text-text-secondary max-w-xs leading-relaxed">
                     Carry out the permanent Official TrenchLabs Assistant share task above to activate this live social card.
                   </p>
                 </div>

@@ -34,10 +34,15 @@ test('Oracle outage: non-admin wallet resolves to unknown (no wrong demotion, no
   assert.equal(ent.permissions.canAccessProSignals, false);
 });
 
-test('Oracle outage: admin keeps Pro access', async () => {
+test('Oracle outage: D1 preserves isAdmin while membership tier fails closed to unknown', async () => {
   const { ADMIN_WALLET } = await import('../../src/lib/config.ts');
   const ent = await resolveWalletEntitlement(ADMIN_WALLET, { mockHoldingTokens: 0, mockStakedTokens: 0 });
-  assert.equal(ent.tier, 'pro');
+  assert.equal(ent.isAdmin, true);
+  assert.equal(ent.tier, 'unknown');
+  assert.equal(ent.membershipTier, 'unknown');
+  assert.equal(ent.permissions.canAccessAdmin, true);
+  assert.equal(ent.permissions.canAccessTerminal, true);
+  assert.equal(ent.permissions.canAccessProSignals, true);
 });
 
 test('Oracle outage: /api/tiers/current returns 503 price_unavailable with no price or thresholds', async () => {

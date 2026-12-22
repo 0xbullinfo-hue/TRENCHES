@@ -454,13 +454,13 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
   return (
     <div className="p-5 space-y-6">
       {/* Top action row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border-default">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-default">
         <div>
-          <div className="font-sans text-xs font-black uppercase tracking-widest text-raid-primary flex items-center gap-2">
-            <Gift className="w-4 h-4 text-raid-primary" />
+          <div className="font-sans text-xs font-black uppercase tracking-widest text-mint-400 flex items-center gap-2">
+            <Gift className="w-4 h-4 text-mint-400" />
             <span>X RAID CAMPAIGNS &amp; AIRDROP REWARD DESK</span>
           </div>
-          <p className="font-sans text-xs text-muted mt-0.5">
+          <p className="font-sans text-xs text-text-secondary mt-0.5">
             Post raid missions, verify completed user tweets, and distribute token rewards.
           </p>
         </div>
@@ -469,9 +469,9 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
           <Button
             type="button"
             variant="secondary"
-            size="sm"
+            size="md"
             onClick={fetchCampaigns}
-            className="h-9 px-3.5 rounded-lg bg-surface border border-border-default hover:border-raid-primary font-sans text-xs text-muted hover:text-white inline-flex items-center gap-1.5"
+            className="h-10 px-3.5 rounded-input bg-surface border border-default hover:border-accent font-sans text-xs text-text-secondary hover:text-text-primary inline-flex items-center gap-1.5"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -479,10 +479,10 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
 
           <Button
             type="button"
-            variant="primary"
-            size="sm"
+            variant={showCreateForm ? 'secondary' : 'primary'}
+            size="md"
             onClick={() => setShowCreateForm(!showCreateForm)}
-            className="h-9 px-4 rounded-lg bg-raid-strong hover:bg-raid-primary text-white font-sans text-xs font-black uppercase inline-flex items-center gap-1.5 shadow-none"
+            className="h-10 px-4 rounded-input font-sans text-xs font-black uppercase inline-flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>{showCreateForm ? 'Hide Form' : '+ Post New Raid Campaign'}</span>
@@ -494,15 +494,15 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
       {showCreateForm && (
         <form
           onSubmit={handleCreateCampaign}
-          className="p-5 rounded-xl bg-surface-card border border-raid-border/60 space-y-4 shadow-none"
+          className="p-5 rounded-card bg-surface border border-default space-y-4"
         >
-          <div className="font-sans text-xs font-extrabold text-white flex items-center justify-between">
+          <div className="font-sans text-xs font-extrabold text-text-primary flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5 text-raid-primary" />
+              <Sparkles className="w-3.5 h-3.5 text-mint-400" />
               <span>{editingCampaign ? `EDIT RAID: ${editingCampaign.title}` : 'CREATE NEW X RAID CAMPAIGN'}</span>
             </div>
             {editingCampaign && (
-              <span className="px-2 py-0.5 rounded-md bg-raid-bg text-raid-text border border-raid-border text-xs font-mono">
+              <span className="px-2 py-0.5 rounded-badge bg-mint-900/40 text-mint-300 border border-mint-700 text-[10px] font-semibold uppercase tracking-[0.05em] font-mono">
                 EDITING MODE
               </span>
             )}
@@ -510,7 +510,7 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
             <div className="md:col-span-6 space-y-1">
-              <label htmlFor="campaign-form-title" className="block font-sans text-xs font-bold text-muted uppercase">
+              <label htmlFor="campaign-form-title" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                 Campaign Title *
               </label>
               <input
@@ -519,13 +519,13 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
                 placeholder="e.g. X RAID: TrenchLabs v2 & $H42 Ecosystem Announcement"
-                className="w-full h-10 px-3 rounded-lg bg-surface border border-border-default focus:border-raid-primary font-sans text-xs text-white placeholder:text-dim focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-sans text-xs text-text-primary placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 required
               />
             </div>
 
             <div className="md:col-span-6 space-y-1">
-              <label htmlFor="campaign-form-tweet-url" className="block font-sans text-xs font-bold text-muted uppercase">
+              <label htmlFor="campaign-form-tweet-url" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                 Target X / Twitter Post URL *
               </label>
               <input
@@ -534,7 +534,7 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                 value={formTweetUrl}
                 onChange={(e) => setFormTweetUrl(e.target.value)}
                 placeholder="https://x.com/TrenchLabsHQ/status/..."
-                className="w-full h-10 px-3 rounded-lg bg-surface border border-border-default focus:border-raid-primary font-mono text-xs text-white placeholder:text-dim focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 required
               />
             </div>
@@ -542,7 +542,7 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
 
           <div className="grid grid-cols-1 sm:row sm:items-center sm:grid-cols-2 md:grid-cols-12 gap-3">
             <div className="md:col-span-4 space-y-1">
-              <label htmlFor="campaign-form-reward-amount" className="block font-sans text-xs font-bold text-muted uppercase">
+              <label htmlFor="campaign-form-reward-amount" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                 Airdrop Reward Per User *
               </label>
               <input
@@ -551,13 +551,13 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                 value={formRewardAmount}
                 onChange={(e) => setFormRewardAmount(e.target.value)}
                 placeholder="e.g. 50,000 $H42 or 0.25 SOL"
-                className="w-full h-10 px-3 rounded-lg bg-surface border border-border-default focus:border-raid-primary font-mono text-xs text-raid-text focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-mint-300 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 required
               />
             </div>
 
             <div className="md:col-span-4 space-y-1">
-              <label htmlFor="campaign-form-total-pool" className="block font-sans text-xs font-bold text-muted uppercase">
+              <label htmlFor="campaign-form-total-pool" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                 Total Reward Pool (Optional)
               </label>
               <input
@@ -566,20 +566,20 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                 value={formTotalPool}
                 onChange={(e) => setFormTotalPool(e.target.value)}
                 placeholder="e.g. 1,000,000 $H42 Pool"
-                className="w-full h-10 px-3 rounded-lg bg-surface border border-border-default focus:border-raid-primary font-mono text-xs text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary focus:ring-2 focus:ring-focus focus:ring-offset-2"
               />
             </div>
 
             <div className="md:col-span-4 space-y-1">
-              <label htmlFor="campaign-form-duration-hours" className="block font-sans text-xs font-bold text-muted uppercase flex items-center justify-between">
+              <label htmlFor="campaign-form-duration-hours" className="block font-sans text-xs font-bold text-text-secondary uppercase flex items-center justify-between">
                 <span>Raid Duration</span>
-                <span className="text-raid-primary font-mono text-xs">{formDurationHours}h window</span>
+                <span className="text-mint-400 font-mono text-xs">{formDurationHours}h window</span>
               </label>
               <select
                 id="campaign-form-duration-hours"
                 value={formDurationHours}
                 onChange={(e) => setFormDurationHours(e.target.value)}
-                className="w-full h-10 px-2.5 rounded-lg bg-surface border border-border-default focus:border-raid-primary font-mono text-xs text-raid-text focus:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer"
+                className="w-full h-10 px-2.5 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary focus:ring-2 focus:ring-focus focus:ring-offset-2 cursor-pointer"
               >
                 {formDurationHours &&
                   !['12', '24', '48', '72', '168', '336'].includes(formDurationHours) && (
@@ -596,7 +596,7 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="campaign-form-description" className="block font-sans text-xs font-bold text-muted uppercase">
+            <label htmlFor="campaign-form-description" className="block font-sans text-xs font-bold text-text-secondary uppercase">
               Raid Instructions / Mission Thesis
             </label>
             <input
@@ -605,19 +605,19 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
               value={formDescription}
               onChange={(e) => setFormDescription(e.target.value)}
               placeholder="Like, Retweet, and Quote tweet with your bullish take on TrenchLabs..."
-              className="w-full h-10 px-3 rounded-lg bg-surface border border-border-default focus:border-raid-primary font-sans text-xs text-white placeholder:text-dim focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-sans text-xs text-text-primary placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2"
             />
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-            <label className="inline-flex items-center gap-2 font-sans text-xs font-bold text-raid-text cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2 font-sans text-xs font-bold text-text-primary cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={formPinned}
                 onChange={(e) => setFormPinned(e.target.checked)}
-                className="accent-raid-strong w-4 h-4 cursor-pointer"
+                className="w-4 h-4 cursor-pointer"
               />
-              <Pin className="w-3.5 h-3.5 text-raid-primary" />
+              <Pin className="w-3.5 h-3.5 text-mint-400" />
               <span>Pin Priority Raid (Show in Pinned Priority section)</span>
             </label>
 
@@ -627,7 +627,7 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                 variant="secondary"
                 size="md"
                 onClick={handleCancelCampaignForm}
-                className="h-10 px-4 rounded-lg bg-surface border border-border-default text-xs font-sans text-muted hover:text-white"
+                className="h-10 px-4 rounded-input bg-surface border border-default text-xs font-sans text-text-secondary hover:text-text-primary"
               >
                 Cancel
               </Button>
@@ -637,7 +637,7 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                 size="md"
                 disabled={submittingCampaign}
                 loading={submittingCampaign}
-                className="h-10 px-5 rounded-lg bg-raid-strong hover:bg-raid-primary text-white font-sans text-xs font-black uppercase shadow-none inline-flex items-center gap-1.5"
+                className="h-10 px-5 rounded-input font-sans text-xs font-black uppercase inline-flex items-center gap-1.5"
               >
                 {editingCampaign ? (
                   <>
@@ -664,22 +664,22 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
             <Button
               key={camp.id}
               type="button"
-              variant={selectedCampaignId === camp.id ? 'primary' : 'secondary'}
+              variant="secondary"
               size="sm"
               onClick={() => selectCampaign(camp.id)}
-              className={`h-auto px-3.5 py-2 rounded-lg border font-sans text-xs font-bold shrink-0 transition-colors inline-flex items-center gap-2 ${
+              className={`h-10 px-3.5 rounded-input border font-sans text-xs font-bold shrink-0 transition-colors inline-flex items-center gap-2 ${
                 selectedCampaignId === camp.id
-                  ? 'bg-raid-bg border-raid-border text-raid-text hover:bg-raid-bg'
-                  : 'bg-surface-card border-border-default text-muted hover:text-white'
+                  ? 'bg-elevated border-accent text-mint-400'
+                  : 'bg-graphite-850 border-default text-text-secondary hover:text-text-primary'
               }`}
             >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  camp.status === 'ACTIVE' ? 'bg-brand' : 'bg-idle'
+                  camp.status === 'ACTIVE' ? 'bg-status-success' : 'bg-graphite-500'
                 }`}
               />
               <span className="truncate max-w-[200px]">{camp.title}</span>
-              <span className="px-1.5 py-0.5 rounded-md bg-surface border border-border-default font-mono text-xs text-raid-primary">
+              <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold text-text-secondary">
                 {camp.submissionsCount || 0}
               </span>
             </Button>
@@ -687,26 +687,26 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
         </div>
 
         {currentCamp && (
-          <div className="rounded-xl bg-surface border border-raid-border/40 overflow-hidden shadow-none">
+          <div className="rounded-card bg-surface border border-default overflow-hidden">
             {/* Header: Selected Campaign Summary */}
-            <div className="p-4 bg-surface-card border-b border-border-default flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="p-4 bg-surface border-b border-default flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-black text-raid-primary">
+                  <span className="font-mono text-xs font-black text-mint-400">
                     {currentCamp.rewardAmount}
                   </span>
-                  <span className="text-muted">•</span>
+                  <span className="text-text-tertiary">•</span>
                   <a
                     href={currentCamp.tweetUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-mono text-xs text-muted hover:text-raid-primary inline-flex items-center gap-1 transition-colors"
+                    className="font-mono text-xs text-text-secondary hover:text-mint-400 inline-flex items-center gap-1 transition-colors"
                   >
                     <span>View Tweet</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
-                <h4 className="font-sans text-base font-extrabold text-white mt-0.5">
+                <h4 className="font-sans text-base font-extrabold text-text-primary mt-0.5">
                   {currentCamp.title}
                 </h4>
               </div>
@@ -714,13 +714,13 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
               <div className="flex items-center gap-2 shrink-0">
                 <Button
                   type="button"
-                  variant={currentCamp.pinned ? 'primary' : 'secondary'}
+                  variant="secondary"
                   size="sm"
                   onClick={() => handleTogglePin(currentCamp)}
-                  className={`h-9 px-3 rounded-lg font-mono text-xs font-bold border inline-flex items-center gap-1 ${
+                  className={`h-10 px-3 rounded-input font-mono text-xs font-bold border inline-flex items-center gap-1 ${
                     currentCamp.pinned
-                      ? 'bg-raid-strong text-white border-raid-border font-black hover:bg-raid-strong'
-                      : 'bg-surface border-border-default text-muted hover:text-white'
+                      ? 'bg-mint-900/40 text-mint-300 border-mint-700 font-black'
+                      : 'bg-surface border-default text-text-secondary hover:text-text-primary'
                   }`}
                   title={currentCamp.pinned ? 'Unpin Priority Raid' : 'Pin Raid as Priority'}
                 >
@@ -733,7 +733,7 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                   variant="secondary"
                   size="sm"
                   onClick={() => handleStartEditCampaign(currentCamp)}
-                  className="h-9 px-3 rounded-lg font-mono text-xs font-bold border border-raid-border/60 bg-raid-bg text-raid-text hover:bg-surface-3 inline-flex items-center gap-1"
+                  className="h-10 px-3 rounded-input font-mono text-xs font-bold border border-accent bg-transparent text-mint-400 hover:bg-mint-900/40 inline-flex items-center gap-1"
                   title="Edit Raid Campaign"
                 >
                   <Pencil className="w-3.5 h-3.5 mr-1" />
@@ -745,10 +745,10 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                   variant="secondary"
                   size="sm"
                   onClick={() => handleToggleStatus(currentCamp)}
-                  className={`h-9 px-3 rounded-lg font-mono text-xs font-bold border ${
+                  className={`h-10 px-3 rounded-input font-mono text-xs font-bold border ${
                     currentCamp.status === 'ACTIVE'
-                      ? 'bg-brand-bg text-brand border-brand-border hover:bg-brand-bg'
-                      : 'bg-surface text-muted border-border-default hover:bg-surface'
+                      ? 'bg-mint-900/40 text-mint-300 border-mint-700'
+                      : 'bg-surface text-text-secondary border-default'
                   }`}
                 >
                   {currentCamp.status === 'ACTIVE' ? 'STATUS: ACTIVE' : 'STATUS: COMPLETED'}
@@ -760,7 +760,7 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                   size="sm"
                   aria-label="Delete Campaign"
                   onClick={() => handleDeleteCampaign(currentCamp)}
-                  className="h-9 w-9 p-0 rounded-lg bg-surface border border-border-default hover:border-danger text-muted hover:text-danger flex items-center justify-center hover:bg-surface"
+                  className="h-10 w-10 p-0 rounded-input bg-surface border border-default hover:border-status-error/30 text-text-secondary hover:text-status-error flex items-center justify-center"
                   title="Delete Campaign"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -769,15 +769,15 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
             </div>
 
             {/* Campaign Metrics & Batch Action Bar */}
-            <div className="p-4 bg-surface flex flex-wrap items-center justify-between gap-3 border-b border-border-default">
+            <div className="p-4 bg-surface flex flex-wrap items-center justify-between gap-3 border-b border-default">
               <div className="flex items-center gap-4 text-xs font-mono">
-                <div className="text-white">
-                  Total Submissions: <strong className="text-raid-primary">{submissions.length}</strong>
+                <div className="text-text-primary">
+                  Total Submissions: <strong className="text-mint-400">{submissions.length}</strong>
                 </div>
-                <div className="text-amber">
+                <div className="text-status-warning">
                   Pending Airdrop: <strong>{pendingCount}</strong>
                 </div>
-                <div className="text-brand">
+                <div className="text-mint-400">
                   Airdropped: <strong>{airdroppedCount}</strong>
                 </div>
               </div>
@@ -787,13 +787,13 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                 variant="secondary"
                 size="sm"
                 onClick={handleCopyPendingWallets}
-                className="h-9 px-3.5 rounded-lg bg-surface-card hover:bg-surface-3 border border-raid-border/60 text-raid-text font-sans text-xs font-bold inline-flex items-center gap-1.5"
+                className="h-10 px-3.5 rounded-input bg-graphite-850 hover:bg-elevated border border-default text-text-primary font-sans text-xs font-bold inline-flex items-center gap-1.5"
                 title="Copies list of all pending Solana wallet addresses separated by newline"
               >
                 {copiedWallets ? (
-                  <Check className="w-3.5 h-3.5 text-brand" />
+                  <Check className="w-3.5 h-3.5 text-mint-400" />
                 ) : (
-                  <Copy className="w-3.5 h-3.5 text-raid-primary" />
+                  <Copy className="w-3.5 h-3.5 text-mint-400" />
                 )}
                 <span>
                   {copiedWallets ? 'Copied to Clipboard!' : `Copy All Unpaid Wallets (${pendingCount})`}
@@ -804,12 +804,12 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
             {/* Submissions Table */}
             <div className="overflow-x-auto">
               {loadingSubmissions ? (
-                <div className="py-12 text-center text-xs font-mono text-muted">
+                <div className="py-12 text-center text-xs font-mono text-text-secondary">
                   Loading submissions...
                 </div>
               ) : submissionsError ? (
                 <div className="py-12 px-4 text-center space-y-3">
-                  <div className="inline-flex items-center gap-2 text-xs font-mono text-red-400">
+                  <div className="inline-flex items-center gap-2 text-xs font-mono text-status-error">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>{submissionsError}</span>
                   </div>
@@ -819,20 +819,20 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                       variant="secondary"
                       size="sm"
                       onClick={() => selectedCampaignId && void fetchSubmissions(selectedCampaignId)}
-                      className="px-3 py-1.5 rounded-lg bg-surface border border-border-default hover:border-raid-primary/50 text-xs font-mono text-foreground"
+                      className="px-3 py-1.5 rounded-input bg-surface border border-default hover:border-accent text-xs font-mono text-text-primary"
                     >
                       Retry
                     </Button>
                   </div>
                 </div>
               ) : submissions.length === 0 ? (
-                <div className="py-12 text-center text-xs font-mono text-muted">
+                <div className="py-12 text-center text-xs font-mono text-text-secondary">
                   No user submissions yet for this campaign.
                 </div>
               ) : (
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-border-default bg-surface-card font-sans text-xs text-muted uppercase">
+                    <tr className="border-b border-default bg-surface font-sans text-xs text-text-secondary uppercase">
                       <th className="py-3 px-4">User Wallet</th>
                       <th className="py-3 px-4">X Handle</th>
                       <th className="py-3 px-4">Retweet Proof</th>
@@ -841,12 +841,12 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                       <th className="py-3 px-4 text-right">Airdrop Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border-default font-mono text-xs">
+                  <tbody className="divide-y divide-default font-mono text-xs">
                     {submissions.map((sub) => (
-                      <tr key={sub.id} className="hover:bg-surface-card transition-colors">
+                      <tr key={sub.id} className="hover:bg-elevated transition-colors">
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-semibold text-white">
+                            <span className="font-semibold text-text-primary">
                               {sub.walletAddress.slice(0, 6)}...{sub.walletAddress.slice(-4)}
                             </span>
                             <Button
@@ -855,11 +855,11 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                               size="sm"
                               aria-label="Copy wallet"
                               onClick={() => handleCopySingleWallet(sub.walletAddress)}
-                              className="h-6 w-6 p-0 rounded-md hover:bg-surface-card text-muted hover:text-raid-primary"
+                              className="h-8 w-8 p-0 rounded-input hover:bg-elevated text-text-secondary hover:text-mint-400"
                               title="Copy wallet"
                             >
                               {copiedSingleWallet === sub.walletAddress ? (
-                                <Check className="w-3 h-3 text-brand" />
+                                <Check className="w-3 h-3 text-mint-400" />
                               ) : (
                                 <Copy className="w-3 h-3" />
                               )}
@@ -868,7 +868,7 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                               href={`https://solscan.io/account/${sub.walletAddress}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-muted hover:text-raid-primary transition-colors"
+                              className="text-text-secondary hover:text-mint-400 transition-colors"
                               title="View on Solscan"
                             >
                               <ExternalLink className="w-3 h-3" />
@@ -881,10 +881,10 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                             href={`https://x.com/${sub.xHandle.replace(/^@/, '')}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-raid-primary hover:underline font-bold inline-flex items-center gap-1"
+                            className="text-mint-400 hover:underline font-bold inline-flex items-center gap-1"
                           >
                             <span>{sub.xHandle}</span>
-                            <ExternalLink className="w-2.5 h-2.5 text-muted" />
+                            <ExternalLink className="w-2.5 h-2.5 text-text-secondary" />
                           </a>
                         </td>
 
@@ -893,22 +893,22 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                             href={sub.xRetweetLink}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="h-8 px-2.5 rounded-md bg-surface-card hover:bg-surface-3 border border-border-default text-white hover:text-raid-primary inline-flex items-center gap-1 transition-colors"
+                            className="h-8 px-2.5 rounded-input bg-graphite-850 hover:bg-elevated border border-default text-text-primary hover:text-mint-400 inline-flex items-center gap-1 transition-colors"
                           >
                             <span>Inspect Retweet ↗</span>
                           </a>
                         </td>
 
-                        <td className="py-3 px-4 text-muted text-xs">
+                        <td className="py-3 px-4 text-text-secondary text-xs">
                           {new Date(sub.submittedAt).toLocaleString()}
                         </td>
 
                         <td className="py-3 px-4">
                           <span
-                            className={`px-2.5 py-1 rounded-md text-xs font-black uppercase inline-flex items-center gap-1 ${
+                            className={`px-2 py-0.5 rounded-badge text-[10px] font-semibold uppercase tracking-[0.05em] inline-flex items-center gap-1 ${
                               sub.status === 'AIRDROPPED'
-                                ? 'bg-brand-bg text-brand border border-brand-border'
-                                : 'bg-amber/15 text-amber border border-amber/40'
+                                ? 'bg-mint-900/40 text-mint-300 border border-mint-700'
+                                : 'bg-status-warning/10 text-status-warning border border-status-warning/40'
                             }`}
                           >
                             {sub.status === 'AIRDROPPED' ? (
@@ -928,15 +928,15 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                         <td className="py-3 px-4 text-right">
                           <Button
                             type="button"
-                            variant={sub.status === 'AIRDROPPED' ? 'secondary' : 'primary'}
+                            variant="secondary"
                             size="sm"
                             disabled={updatingSubId === sub.id}
                             loading={updatingSubId === sub.id}
                             onClick={() => handleMarkAirdropped(sub)}
-                            className={`h-8 px-3 rounded-md text-xs font-sans font-bold ${
+                            className={`h-8 px-3 rounded-input text-xs font-sans font-bold ${
                               sub.status === 'AIRDROPPED'
-                                ? 'bg-surface-card hover:bg-surface-3 text-muted hover:text-white border border-border-default'
-                                : 'bg-raid-strong hover:bg-raid-primary text-white shadow-none'
+                                ? 'bg-graphite-850 hover:bg-elevated text-text-secondary hover:text-text-primary border border-default'
+                                : 'bg-transparent border border-accent hover:bg-mint-900/40 text-mint-400'
                             }`}
                           >
                             {sub.status === 'AIRDROPPED' ? 'Revert to Pending' : 'Mark Airdropped ✓'}

@@ -1,56 +1,64 @@
 import React from 'react';
-import { Clock, ShieldCheck, Zap } from 'lucide-react';
-import { MEMBER_USD_TARGET, PRO_USD_TARGET } from '@/lib/tiers';
+import { Layers, ShieldCheck, Zap } from 'lucide-react';
+import { MEMBER_USD_TARGET, PRO_STAKE_MIN_LOCK_DAYS, PRO_USD_TARGET } from '@/lib/tiers';
 import { cn } from '@/components/ui/cn';
 
-export interface TierTimingWindow {
+export interface TierAccessWindow {
   tierId: 'FREE' | 'LAB_MEMBER' | 'PRO';
   tierLabel: string;
   costRequirement: string;
-  dispatchDelaySeconds: number | null;
-  dispatchLabel: string;
-  callCoverage: string;
-  sanitizedExampleEntry: string;
+  cohortBadge: string;
+  standardAlphaCoverage: string;
+  maxAlphaAccess: string;
+  submitAlphaAccess: string;
+  scannerAccess: string;
   executionNote: string;
 }
 
-export const MEMBER_SIGNAL_DELAY_SECONDS = 300; // 5 minutes (matches MEMBER_DELAY_MS in telegram.ts)
-export const PRO_SIGNAL_DELAY_SECONDS = 0;
+export const MEMBER_COHORT_COVERAGE_LABEL = 'First & last of each 5-post cohort (40%)';
+export const PRO_COVERAGE_LABEL = 'All standard Alpha Calls (100%)';
 
-export function getTierTimingComparison(
+export function getTierAccessComparison(
   memberUsdTarget = MEMBER_USD_TARGET,
-  proUsdTarget = PRO_USD_TARGET
-): TierTimingWindow[] {
+  proUsdTarget = PRO_USD_TARGET,
+  proMinLockDays = PRO_STAKE_MIN_LOCK_DAYS
+): TierAccessWindow[] {
   return [
     {
       tierId: 'PRO',
       tierLabel: 'Pro',
-      costRequirement: `~$${proUsdTarget} $H42 staked (90d)`,
-      dispatchDelaySeconds: PRO_SIGNAL_DELAY_SECONDS,
-      dispatchLabel: 'T+0s (Instant)',
-      callCoverage: 'Standard + Max Alpha + TP/SL Push',
-      sanitizedExampleEntry: '$A*** @ T+0s dispatch',
-      executionNote: 'Immediate Telegram push at the moment the call is recorded on-chain.',
+      costRequirement: `Stake $${proUsdTarget} $H42 for ${proMinLockDays} days`,
+      cohortBadge: '100% + MAX Alpha',
+      standardAlphaCoverage: 'All standard Alpha Calls',
+      maxAlphaAccess: 'Included',
+      submitAlphaAccess: 'Included',
+      scannerAccess: 'Free (no membership required)',
+      executionNote:
+        'Full access to every published Alpha Call, all MAX Alpha calls, Submit Alpha, and matching Telegram alerts.',
     },
     {
       tierId: 'LAB_MEMBER',
       tierLabel: 'Member',
-      costRequirement: `~$${memberUsdTarget} $H42 held in wallet`,
-      dispatchDelaySeconds: MEMBER_SIGNAL_DELAY_SECONDS,
-      dispatchLabel: 'T+300s (5m delay)',
-      callCoverage: 'Standard calls only',
-      sanitizedExampleEntry: '$A*** @ T+5m queue release',
-      executionNote: 'Queued in the delayed outbox for 5 minutes after Pro dispatch; excludes Pro-only Max Alpha calls.',
+      costRequirement: `Hold $${memberUsdTarget} $H42`,
+      cohortBadge: '40% Cohort Access',
+      standardAlphaCoverage: MEMBER_COHORT_COVERAGE_LABEL,
+      maxAlphaAccess: 'Locked',
+      submitAlphaAccess: 'Not included',
+      scannerAccess: 'Free (no membership required)',
+      executionNote:
+        'No holding-time requirement. Feed visibility and Telegram notifications follow the exact same first-and-last rule in each consecutive 5-post cohort (e.g., positions 1 and 5).',
     },
     {
       tierId: 'FREE',
       tierLabel: 'Free',
       costRequirement: '$0 (Public access)',
-      dispatchDelaySeconds: null,
-      dispatchLabel: 'Post-resolution',
-      callCoverage: 'Closed ledger archive only',
-      sanitizedExampleEntry: '$A*** after trade closes',
-      executionNote: 'Visible on live social raids to earn rewards.',
+      cohortBadge: 'Public Access',
+      standardAlphaCoverage: 'Closed ledger archive only',
+      maxAlphaAccess: 'Locked',
+      submitAlphaAccess: 'Not included',
+      scannerAccess: 'Free (no wallet or $H42 required)',
+      executionNote:
+        'Use the Public CA Scanner freely without connecting a wallet, holding $H42, staking, or registering. Also includes the public ledger and Social Raids.',
     },
   ];
 }
@@ -60,53 +68,69 @@ interface SignalDelayComparisonProps {
 }
 
 export const SignalDelayComparison: React.FC<SignalDelayComparisonProps> = ({ className }) => {
-  const tiers = getTierTimingComparison();
+  const tiers = getTierAccessComparison();
 
   return (
     <div
-      data-testid="signal-delay-comparison"
-      aria-labelledby="signal-delay-heading"
+      data-testid="access-coverage-comparison"
+      aria-labelledby="access-coverage-heading"
       className={cn(
-        'rounded-xl bg-surface border border-border-default p-5 sm:p-6 space-y-5',
+        'rounded-card bg-surface border border-default p-6 space-y-5',
         className
       )}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border-default">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-default">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-surface-card border border-border-default flex items-center justify-center text-brand shrink-0">
-            <Clock className="w-4 h-4" aria-hidden="true" />
+          <div className="w-8 h-8 rounded-input bg-graphite-850 flex items-center justify-center text-mint-400 shrink-0">
+            <Layers className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
-            <h3 id="signal-delay-heading" className="font-sans text-base sm:text-lg font-extrabold text-white">
-              Signal dispatch timing &amp; cost comparison
+            <h3 id="access-coverage-heading" className="font-sans text-base sm:text-lg font-extrabold text-text-primary">
+              Access &amp; Alpha coverage comparison
             </h3>
-            <p className="font-sans text-xs text-muted">
-              How holding vs. staking $H42 affects Telegram alert latency and call coverage (sanitized preview).
+            <p className="font-sans text-xs text-text-secondary">
+              Clear comparison of Member vs. PRO eligibility, 5-post cohort Alpha coverage, and free Public CA Scanner access.
             </p>
           </div>
         </div>
-        <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-surface-card border border-border-default text-muted self-start sm:self-auto">
-          5m member queue window
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.05em] px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-secondary self-start sm:self-auto">
+          Public Scanner: Always Free
         </span>
       </div>
 
-      {/* Visual Dispatch Timeline */}
-      <div className="p-3.5 sm:p-4 rounded-lg bg-surface-card border border-border-default space-y-2.5">
-        <div className="flex items-center justify-between font-mono text-xs">
-          <span className="text-brand font-bold">T+0s: Pro instant dispatch</span>
-          <span className="text-white font-semibold">T+5m: Member queue release</span>
-          <span className="text-muted">Closed: Public ledger</span>
+      {/* 5-Post Cohort Visual Rule */}
+      <div className="p-3.5 sm:p-4 rounded-input bg-graphite-850 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+          <span className="text-mint-400 font-bold">PRO: A1 · A2 · A3 · A4 · A5 (100%)</span>
+          <span className="text-text-primary font-semibold">Member: A1 · — · — · — · A5 (40%)</span>
         </div>
-        <div className="relative h-2 w-full rounded-full bg-canvas overflow-hidden border border-border-default">
-          <div className="absolute inset-y-0 left-0 w-1/2 bg-brand rounded-l-full" />
-          <div className="absolute inset-y-0 left-1/2 w-1/4 bg-brand/40" />
+        <div className="grid grid-cols-5 gap-1.5" aria-label="Five-post Alpha cohort example">
+          {[1, 2, 3, 4, 5].map((pos) => {
+            const memberIncluded = pos === 1 || pos === 5;
+            return (
+              <div
+                key={pos}
+                className={cn(
+                  'px-2 py-1.5 rounded-input border text-center font-mono text-[11px] font-semibold',
+                  memberIncluded
+                    ? 'bg-mint-900/40 border-mint-700 text-mint-300'
+                    : 'bg-canvas border-default text-text-secondary'
+                )}
+              >
+                Post {pos}
+                <div className="text-[9px] uppercase font-bold mt-0.5">
+                  {memberIncluded ? 'Member + PRO' : 'PRO only'}
+                </div>
+              </div>
+            );
+          })}
         </div>
-        <p className="font-sans text-xs text-muted">
-          In fast-moving on-chain markets, the 300-second queue window separates immediate execution from delayed confirmation. Active tickers are masked (`$A***`) in public previews.
+        <p className="font-sans text-xs text-text-secondary">
+          Incomplete cohorts never prematurely select their final position (for example, A1–A4 selects only A1 for Members; A5 unlocks when published). MAX Alpha is excluded from cohort counts.
         </p>
       </div>
 
-      {/* Tier Timing Cards */}
+      {/* Tier Access Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {tiers.map((tier) => {
           const isPro = tier.tierId === 'PRO';
@@ -114,53 +138,61 @@ export const SignalDelayComparison: React.FC<SignalDelayComparisonProps> = ({ cl
           return (
             <div
               key={tier.tierId}
-              data-testid={`signal-delay-tier-${tier.tierId.toLowerCase()}`}
+              data-testid={`access-tier-${tier.tierId.toLowerCase()}`}
               className={cn(
-                'p-4 rounded-xl bg-surface-card border flex flex-col justify-between space-y-3',
-                isPro ? 'border-brand' : 'border-border-default'
+                'p-5 rounded-card bg-surface border flex flex-col justify-between space-y-3',
+                isPro ? 'border-accent' : 'border-default'
               )}
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-sans text-xs font-bold text-white inline-flex items-center gap-1.5">
+                  <span className="font-sans text-xs font-bold text-text-primary inline-flex items-center gap-1.5">
                     {isPro ? (
-                      <Zap className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
+                      <Zap className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
                     ) : isMember ? (
-                      <Clock className="w-3.5 h-3.5 text-white" aria-hidden="true" />
+                      <Layers className="w-3.5 h-3.5 text-text-primary" aria-hidden="true" />
                     ) : (
-                      <ShieldCheck className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
+                      <ShieldCheck className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />
                     )}
                     {tier.tierLabel}
                   </span>
                   <span
                     className={cn(
-                      'font-mono text-xs px-2 py-0.5 rounded font-bold tnum',
+                      'font-mono text-[10px] px-2 py-0.5 rounded-badge font-semibold uppercase tracking-[0.05em] tnum',
                       isPro
-                        ? 'bg-brand-bg text-brand border border-brand-border'
-                        : 'bg-surface text-muted border border-border-default'
+                        ? 'bg-mint-900/40 text-mint-300 border border-mint-700'
+                        : 'bg-graphite-750 text-text-secondary border border-graphite-600'
                     )}
                   >
-                    {tier.dispatchLabel}
+                    {tier.cohortBadge}
                   </span>
                 </div>
 
-                <div className="font-mono text-xs text-brand font-semibold tnum">
+                <div className="font-mono text-xs text-mint-400 font-semibold tnum">
                   {tier.costRequirement}
                 </div>
 
-                <p className="font-sans text-xs text-muted leading-relaxed">
+                <p className="font-sans text-xs text-text-secondary leading-relaxed">
                   {tier.executionNote}
                 </p>
               </div>
 
-              <div className="pt-2.5 border-t border-border-default space-y-1 font-mono text-xs">
+              <div className="pt-2.5 border-t border-default space-y-1 font-mono text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted">Coverage:</span>
-                  <span className="text-white truncate">{tier.callCoverage}</span>
+                  <span className="text-text-secondary">Standard Alpha:</span>
+                  <span className="text-text-primary text-right">{tier.standardAlphaCoverage}</span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted">Feed sample:</span>
-                  <span className="text-brand">{tier.sanitizedExampleEntry}</span>
+                  <span className="text-text-secondary">MAX Alpha:</span>
+                  <span className={isPro ? 'text-mint-400 font-bold' : 'text-text-secondary'}>
+                    {tier.maxAlphaAccess}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-text-secondary">Submit Alpha:</span>
+                  <span className={isPro ? 'text-mint-400 font-bold' : 'text-text-secondary'}>
+                    {tier.submitAlphaAccess}
+                  </span>
                 </div>
               </div>
             </div>

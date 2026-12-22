@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import { NextRequest } from 'next/server';
+import { useIsolatedDataDir } from '../helpers/isolated-data-dir.mjs';
+const TEST_DATA_DIR = useIsolatedDataDir('trench-v29-notif-');
 import {
   defaultCampaignNotificationDispatcher,
   runCampaignRecoveryWorker,

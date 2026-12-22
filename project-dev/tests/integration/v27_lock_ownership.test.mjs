@@ -4,6 +4,8 @@ import fs from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
 import crypto from 'crypto';
+import { useIsolatedDataDir } from '../helpers/isolated-data-dir.mjs';
+const TEST_DATA_DIR = useIsolatedDataDir('trench-v27-lock-');
 import {
   acquireFileLock,
   isPidDead,
@@ -18,7 +20,7 @@ import {
   CAMPAIGNS_FILE_LOCK_PATH,
 } from '../../src/server/campaigns-data.ts';
 
-const TEST_LOCK_PATH = path.join(process.cwd(), 'data', 'v27_test.lock');
+const TEST_LOCK_PATH = path.join(TEST_DATA_DIR, 'v27_test.lock');
 
 function cleanup(lockPath = TEST_LOCK_PATH) {
   try {
@@ -51,10 +53,10 @@ test('V2.7 Lock: Two simultaneous acquisition attempts by independent OS process
     }
   `;
   const w1 = spawn(process.execPath, ['--import', 'tsx', '-e', workerScript], {
-    env: { ...process.env, TEST_LOCK_PATH },
+    env: { ...process.env, TEST_LOCK_PATH, TRENCH_DATA_DIR: TEST_DATA_DIR },
   });
   const w2 = spawn(process.execPath, ['--import', 'tsx', '-e', workerScript], {
-    env: { ...process.env, TEST_LOCK_PATH },
+    env: { ...process.env, TEST_LOCK_PATH, TRENCH_DATA_DIR: TEST_DATA_DIR },
   });
 
   const runWorker = (proc) =>
@@ -220,7 +222,7 @@ test('V2.7 Fencing: Stale worker with lost ownership cannot perform protected wr
     if (ctx.lockType === 'file') {
       // Overwrite lock with another token
       fs.writeFileSync(
-        CAMPAIGNS_FILE_LOCK_PATH,
+        path.join(TEST_DATA_DIR, 'campaigns.lock'),
         JSON.stringify({ pid: process.pid, token: 'other-token-stolen', fencingGeneration: 99, createdAt: Date.now() }),
         'utf8'
       );

@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
         return fail(503, 'ENTITLEMENT_UNAVAILABLE', 'On-chain eligibility check is temporarily unavailable. Retry shortly.');
       }
       if (entitlement.tier === 'free') {
-        return fail(403, 'ACCESS_DENIED_ZERO_BALANCE', 'Holding at least $20 worth of $H42 or staking $250 on StakePoint is required for alerts.');
+        return fail(403, 'ACCESS_DENIED_ZERO_BALANCE', 'Holding at least $25 worth of $H42 or staking $100 on StakePoint for 60 days is required for alerts.');
       }
     }
     const { url } = await createLinkCode(a.wallet);

@@ -3,10 +3,10 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 export function LedgerTableSkeleton({ rowCount = 6 }: { rowCount?: number }) {
   return (
-    <div className="w-full overflow-x-auto rounded-xl border border-border-default bg-surface-card shadow-none">
+    <div className="w-full overflow-x-auto rounded-card border border-default bg-surface">
       <table className="w-full min-w-[680px] border-collapse text-sm">
         <thead>
-          <tr className="border-b border-border-default/60 bg-surface/70">
+          <tr className="border-b border-default bg-canvas">
             <th scope="col" className="px-4 py-3 text-left">
               <Skeleton className="h-3.5 w-16" />
             </th>

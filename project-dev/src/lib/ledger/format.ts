@@ -10,6 +10,9 @@ export const LEDGER_CHAINS: { value: SupportedLedgerChain; label: string }[] = [
   { value: 'other', label: 'Other' },
 ];
 
+/** Canonical 4-chain filter set displayed on the public performance ledger. */
+export const PUBLIC_LEDGER_CHAINS = LEDGER_CHAINS.filter((c) => c.value !== 'other');
+
 export function validateContractAddress(chain: string, ca: string): { valid: boolean; error?: string } {
   const trimmed = ca.trim();
   const c = chain.toLowerCase();

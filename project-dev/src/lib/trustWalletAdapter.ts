@@ -88,8 +88,8 @@ const TRUST_WALLET_ICON =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-      <rect width="64" height="64" rx="14" fill="#0500FF"/>
-      <path d="M32 12C38.4 17.3 46.2 17.8 49 17.8C49 34.6 45.2 44.5 32 52C18.8 44.5 15 34.6 15 17.8C17.8 17.8 25.6 17.3 32 12Z" stroke="#00F5A0" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect width="64" height="64" rx="14" fill="rgb(5, 0, 255)"/>
+      <path d="M32 12C38.4 17.3 46.2 17.8 49 17.8C49 34.6 45.2 44.5 32 52C18.8 44.5 15 34.6 15 17.8C17.8 17.8 25.6 17.3 32 12Z" stroke="rgb(0, 245, 160)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`
   );
 

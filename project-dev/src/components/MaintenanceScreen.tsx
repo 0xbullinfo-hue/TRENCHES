@@ -25,38 +25,38 @@ export const MaintenanceScreen: React.FC = () => {
         {/* Brand Logo */}
         <div className="flex items-center justify-center gap-3">
           <HexCubeLogo size={44} />
-          <span className="font-sans font-extrabold text-2xl sm:text-3xl tracking-tight text-white">
-            Trench<span className="text-brand">Labs</span>HQ
+          <span className="font-sans font-extrabold text-2xl sm:text-3xl tracking-tight text-text-primary">
+            Trench<span className="text-mint-400">Labs</span>HQ
           </span>
         </div>
 
         {/* Maintenance Box */}
-        <div className="rounded bg-surface border border-brand-border p-6 sm:p-8 space-y-5 shadow-none">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-brand-bg border border-brand-border text-brand font-mono text-xs font-bold uppercase tracking-wider">
-            <ShieldAlert className="w-4 h-4 text-brand" />
+        <div className="rounded-card bg-surface border border-default p-6 space-y-5">
+          <div className="inline-flex items-center gap-2 px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
+            <ShieldAlert className="w-3.5 h-3.5 text-mint-400" />
             <span>{MAINTENANCE_CONFIG.title}</span>
           </div>
 
-          <h1 className="font-sans font-black text-2xl sm:text-3xl text-white uppercase tracking-tight">
+          <h1 className="font-sans font-black text-2xl sm:text-3xl text-text-primary uppercase tracking-tight">
             {MAINTENANCE_CONFIG.headline}
           </h1>
 
-          <p className="font-sans text-sm text-muted leading-relaxed">
+          <p className="font-sans text-sm text-text-secondary leading-relaxed">
             {MAINTENANCE_CONFIG.message}
           </p>
 
-          <div className="pt-2 flex items-center justify-center gap-2 font-mono text-xs text-brand">
-            <Clock className="w-3.5 h-3.5 text-brand" />
+          <div className="pt-2 flex items-center justify-center gap-2 font-mono text-xs text-mint-400">
+            <Clock className="w-3.5 h-3.5 text-mint-400" />
             <span>ESTIMATED DURATION: {MAINTENANCE_CONFIG.estimatedDuration}</span>
           </div>
 
           {/* Social Update Channels */}
-          <div className="pt-3 border-t border-brand-border/60 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <div className="pt-3 border-t border-default flex flex-col sm:flex-row items-center justify-center gap-3">
             <a
               href={SOCIAL_LINKS.telegram}
               target="_blank"
               rel="noreferrer"
-              className="w-full sm:w-auto h-11 px-5 rounded-lg bg-brand hover:bg-brand-bright text-canvas font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors"
+              className="w-full sm:w-auto h-10 px-5 rounded-input bg-transparent hover:bg-mint-900/40 text-mint-400 border border-accent hover:border-mint-500 font-sans font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors tl-focus-ring"
             >
               <Send className="w-4 h-4 stroke-[2.5]" />
               <span>LIVE TELEGRAM ALERTS</span>
@@ -67,15 +67,15 @@ export const MaintenanceScreen: React.FC = () => {
               href={SOCIAL_LINKS.x}
               target="_blank"
               rel="noreferrer"
-              className="w-full sm:w-auto h-11 px-5 rounded-lg bg-surface-card hover:bg-surface-3 border border-brand-border hover:border-brand text-white font-sans font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors"
+              className="w-full sm:w-auto h-10 px-5 rounded-input bg-transparent hover:bg-elevated border border-default hover:border-strong text-text-primary font-sans font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors tl-focus-ring"
             >
-              <XIcon className="w-4 h-4 text-brand" />
+              <XIcon className="w-4 h-4 text-mint-400" />
               <span>UPDATES ON X</span>
             </a>
           </div>
         </div>
 
-        <div className="text-center font-mono text-[11px] text-muted">
+        <div className="text-center font-mono text-[11px] text-text-secondary">
           TRENCHLABS INCUBATOR // SYSTEM TELEMETRY V2.0
         </div>
       </div>

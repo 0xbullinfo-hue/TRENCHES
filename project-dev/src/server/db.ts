@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { KV_CONFIGURED, kvGet, kvSet, kvLock, kvUnlock, kvRenewLock, kvSetLocked } from '@/server/kv';
+import { resolveDataPath } from '@/server/data-dir';
 import { readGenesisBalanceCached } from '@/server/genesis';
 import { ADMIN_WALLET, isAdminWallet, TOKEN_DECIMALS, TOKEN_SYMBOL } from '@/lib/config';
 import { resolveStakePointConfig } from '@/lib/stakepoint/config';
@@ -9,13 +10,23 @@ import { getGenesisPrice } from '@/server/price';
 import { DEFAULT_GENESIS_USD_PRICE } from '@/lib/tiers';
 import type { FavoritePostKind, FavoritePostRecord } from '@/lib/types';
 import type {
-  GroupStatus,
-  NotificationStatus,
-  TelegramIdentityStatus,
-  TelegramMemberRecord,
-  UserTier,
-  VerificationSessionStatus,
-  WebhookEventStatus,
+  AlphaSubmissionIdempotencyRecord,
+  AlphaSubmissionRecord,
+} from '@/lib/alpha-submissions';
+import {
+  isEligiblePublicLedgerEntry,
+  normalizeLedgerChain,
+} from '@/lib/ledger/eligibility';
+import {
+  normalizeNotificationPreferences,
+  type GroupStatus,
+  type NotificationPreferences,
+  type NotificationStatus,
+  type TelegramIdentityStatus,
+  type TelegramMemberRecord,
+  type UserTier,
+  type VerificationSessionStatus,
+  type WebhookEventStatus,
 } from '@/lib/telegram-types';
 
 export { TOKEN_DECIMALS, TOKEN_SYMBOL };
@@ -34,12 +45,33 @@ export interface TierThresholdRow {
 export interface StakeRow {
   id: string; // uuid pk
   wallet_address: string;
-  amount_raw: string; // raw u64 as decimal string
-  staked_at: string; // timestamptz ISO
-  unlocks_at: string; // timestamptz ISO
+  amount_raw: string; // net verified raw u64 deposited into staking_vault
+  staked_at: string; // authoritative on-chain ISO timestamp
+  unlocks_at: string; // authoritative on-chain ISO timestamp (staked_at + lockup_seconds)
   status: 'active' | 'expired' | 'withdrawn';
-  tx_signature: string | null; // unique
-  staking_provider: string; // default 'stakepoint'
+  tx_signature: string | null; // canonical 64-byte base58 unique signature
+  staking_provider: string; // 'stakepoint'
+  // SP-03 / SP-05 auditable deposit-time & on-chain provenance fields
+  token_mint?: string;
+  decoded_ix_amount_raw?: string;
+  fee_amount_raw?: string;
+  transfer_fee_withheld_raw?: string;
+  verified_vault_delta_raw?: string;
+  tx_slot?: number;
+  tx_block_time?: number;
+  deposit_price_usd?: number;
+  deposit_price_usd_str?: string;
+  deposit_price_source?: string;
+  deposit_price_timestamp?: string;
+  deposit_price_distance_seconds?: number;
+  deposit_price_confidence?: 'high' | 'medium' | 'unverified';
+  deposit_usd_micros?: string; // exact floor micro-USD (1 USD = 1_000_000)
+  deposit_usd?: number;
+  pool_address?: string;
+  stake_pda?: string;
+  lockup_seconds?: string; // exact BigInt decimal string
+  verification_commitment?: 'finalized';
+  verified_at?: string;
 }
 
 export interface VerificationSessionRow {
@@ -75,6 +107,8 @@ export interface TelegramWebhookEventRow {
   lease_token: string | null;
   lease_expires_at: number | null;
   last_error: string | null;
+  last_deferred_action?: string | null;
+  deferred_payload?: Record<string, unknown> | null;
   created_at: string;
   updated_at: string;
   completed_at: string | null;
@@ -150,9 +184,24 @@ export interface TrenchDatabaseSchema {
   audit_logs: AuditLogRow[];
   raid_challenges?: RaidChallengeRow[];
   user_favorites?: Record<string, FavoritePostRecord[]>;
+  alpha_submissions?: AlphaSubmissionRecord[];
+  alpha_submission_idempotency?: AlphaSubmissionIdempotencyRecord[];
+  alpha_submission_dedup_index?: Record<string, string>;
+  alpha_submission_reconcile_markers?: Record<
+    string,
+    {
+      submissionId: string;
+      callId: string;
+      attemptId?: string;
+      state?: 'INTENT_RECORDED' | 'ALPHA_PERSISTED' | 'FINALIZED';
+      recordedAt: string;
+    }
+  >;
 }
 
-const DATA_FILE_PATH = path.join(process.cwd(), 'data', 'db.json');
+const getDataFilePath = () => resolveDataPath('db.json');
+const getDbFileLockPath = () => resolveDataPath('db.lock');
+const getTelegramV2BackupFile = () => resolveDataPath('telegram_v2_migration_backup.json');
 
 /** Local-file persistence is only safe in dev or on a single persistent server (ALLOW_FILE_PERSISTENCE=true). */
 const FILE_PERSISTENCE_ALLOWED =
@@ -202,15 +251,16 @@ function buildInitialSeed(): TrenchDatabaseSchema {
   const now = new Date().toISOString();
   const validUntil = getNextMondayUtc();
 
-  const memberRaw = computeRawTokenAmount(20, PLACEHOLDER_TWAP_PRICE, TOKEN_DECIMALS);
-  const proRaw = computeRawTokenAmount(250, PLACEHOLDER_TWAP_PRICE, TOKEN_DECIMALS);
+  // Seed defaults match canonical thresholds in src/server/entitlements.ts (Member $25, PRO $100).
+  const memberRaw = computeRawTokenAmount(25, PLACEHOLDER_TWAP_PRICE, TOKEN_DECIMALS);
+  const proRaw = computeRawTokenAmount(100, PLACEHOLDER_TWAP_PRICE, TOKEN_DECIMALS);
 
   return {
     tier_thresholds: [
       {
         id: safeRandomUUID(),
         tier: 'member',
-        usd_target: 20,
+        usd_target: 25,
         token_amount: memberRaw,
         twap_price_usd: PLACEHOLDER_TWAP_PRICE,
         valid_from: now,
@@ -220,7 +270,7 @@ function buildInitialSeed(): TrenchDatabaseSchema {
       {
         id: safeRandomUUID(),
         tier: 'pro',
-        usd_target: 250,
+        usd_target: 100,
         token_amount: proRaw,
         twap_price_usd: PLACEHOLDER_TWAP_PRICE,
         valid_from: now,
@@ -237,15 +287,20 @@ function buildInitialSeed(): TrenchDatabaseSchema {
     audit_logs: [],
     raid_challenges: [],
     user_favorites: {},
+    alpha_submissions: [],
+    alpha_submission_idempotency: [],
+    alpha_submission_dedup_index: {},
+    alpha_submission_reconcile_markers: {},
   };
 }
 
 let inMemoryDb: TrenchDatabaseSchema = buildInitialSeed();
+let inMemoryDbPath: string | null = null;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let dbLockChain = Promise.resolve();
 
-export const DB_FILE_LOCK_PATH = path.join(process.cwd(), 'data', 'db.lock');
+export const DB_FILE_LOCK_PATH = resolveDataPath('db.lock');
 
 let _testFailNextLockMetadataWrite = false;
 let _testFailNextLockMetadataVerify = false;
@@ -322,7 +377,7 @@ export function getAndIncrementDurableGeneration(lockFilePath: string, minGen = 
  *   (kvLock with token ownership, fencing, and lease renewals).
  */
 export async function acquireFileLock(
-  lockFilePath: string = DB_FILE_LOCK_PATH,
+  lockFilePath: string = getDbFileLockPath(),
   options?: { maxWaitMs?: number }
 ): Promise<FileLockRelease> {
   const maxWaitMs = options?.maxWaitMs ?? 5000;
@@ -658,7 +713,7 @@ export async function acquireFileLock(
   throw new Error('Database file lock acquisition timeout');
 }
 
-async function withDbLock<T>(fn: () => Promise<T> | T): Promise<T> {
+export async function withDbLock<T>(fn: () => Promise<T> | T): Promise<T> {
   const activeLock = dbLockStorage.getStore();
   if (activeLock) {
     return Promise.resolve(fn());
@@ -769,8 +824,9 @@ export function normalizeTelegramMemberRow(
     raw.identity_status ||
     (rawUserId !== null || raw.telegram_chat_id ? 'connected' : 'pending');
   const legacyTier: 'member' | 'pro' = raw.tier === 'pro' ? 'pro' : 'member';
+  const rawEntitlementTier = raw.entitlement_tier === 'admin' ? undefined : raw.entitlement_tier;
   const entitlementTier: UserTier =
-    raw.entitlement_tier ||
+    rawEntitlementTier ||
     (rawUserId !== null || legacyInGroup ? legacyTier : 'free');
   const notificationStatus: NotificationStatus = raw.notification_status || 'disabled';
   const lastSynced = raw.last_synced_at || now;
@@ -792,8 +848,10 @@ export function normalizeTelegramMemberRow(
     identity_status: identityStatus,
     group_status: groupStatus,
     group_id: raw.group_id ?? null,
+    previous_joined_group_id: raw.previous_joined_group_id ?? null,
     in_group: effectiveInGroup,
     notification_status: notificationStatus,
+    notification_preferences: normalizeNotificationPreferences(raw.notification_preferences),
     verified_at:
       raw.verified_at !== undefined
         ? raw.verified_at
@@ -813,6 +871,25 @@ export function normalizeTelegramMemberRow(
     revoked_at: raw.revoked_at ?? null,
     revoked_reason: raw.revoked_reason ?? null,
     entitlement_unknown_since: raw.entitlement_unknown_since ?? null,
+    verification_state:
+      raw.verification_state ||
+      (raw.entitlement_tier === 'unknown'
+        ? 'UNKNOWN'
+        : raw.entitlement_tier === 'member' || raw.entitlement_tier === 'pro'
+        ? 'ELIGIBLE'
+        : 'INELIGIBLE'),
+    last_authoritative_verified_at:
+      raw.last_authoritative_verified_at !== undefined
+        ? raw.last_authoritative_verified_at
+        : raw.verified_at ?? null,
+    consecutive_unknown_failures:
+      typeof raw.consecutive_unknown_failures === 'number' &&
+      Number.isFinite(raw.consecutive_unknown_failures) &&
+      raw.consecutive_unknown_failures >= 0
+        ? Math.floor(raw.consecutive_unknown_failures)
+        : 0,
+    uncertainty_alerted_at: raw.uncertainty_alerted_at ?? null,
+    uncertainty_suspended_at: raw.uncertainty_suspended_at ?? null,
     last_error: raw.last_error ?? null,
     last_synced_at: lastSynced,
     created_at: createdAt,
@@ -831,6 +908,17 @@ function hydrateSchema(parsed: TrenchDatabaseSchema): TrenchDatabaseSchema {
   if (!Array.isArray(parsed.audit_logs)) parsed.audit_logs = [];
   if (!Array.isArray(parsed.raid_challenges)) parsed.raid_challenges = [];
   if (!parsed.user_favorites || typeof parsed.user_favorites !== 'object') parsed.user_favorites = {};
+  if (!Array.isArray(parsed.alpha_submissions)) parsed.alpha_submissions = [];
+  if (!Array.isArray(parsed.alpha_submission_idempotency)) parsed.alpha_submission_idempotency = [];
+  if (!parsed.alpha_submission_dedup_index || typeof parsed.alpha_submission_dedup_index !== 'object') {
+    parsed.alpha_submission_dedup_index = {};
+  }
+  if (
+    !parsed.alpha_submission_reconcile_markers ||
+    typeof parsed.alpha_submission_reconcile_markers !== 'object'
+  ) {
+    parsed.alpha_submission_reconcile_markers = {};
+  }
 
   parsed.telegram_members = parsed.telegram_members
     .filter((m) => m && typeof m.wallet_address === 'string' && m.wallet_address.trim().length > 0)
@@ -857,20 +945,27 @@ export async function loadDb(): Promise<TrenchDatabaseSchema> {
     }
   }
 
-  if (fs.existsSync(DATA_FILE_PATH)) {
-    const rawContent = fs.readFileSync(DATA_FILE_PATH, 'utf-8');
+  const dataFilePath = getDataFilePath();
+  if (inMemoryDbPath !== dataFilePath) {
+    inMemoryDb = buildInitialSeed();
+    inMemoryDbPath = dataFilePath;
+  }
+
+  if (fs.existsSync(dataFilePath)) {
+    const rawContent = fs.readFileSync(dataFilePath, 'utf-8');
     if (rawContent && rawContent.trim().length > 0) {
       try {
         const parsed = JSON.parse(rawContent);
         if (parsed && typeof parsed === 'object') {
           inMemoryDb = hydrateSchema(parsed as TrenchDatabaseSchema);
+          inMemoryDbPath = dataFilePath;
           return inMemoryDb;
         }
       } catch (parseErr) {
         console.error('[TrenchLabs DB] Local db.json corrupted or unreadable. Preserving backup:', parseErr);
-        const backupPath = `${DATA_FILE_PATH}.corrupted.${Date.now()}`;
+        const backupPath = `${dataFilePath}.corrupted.${Date.now()}`;
         try {
-          fs.copyFileSync(DATA_FILE_PATH, backupPath);
+          fs.copyFileSync(dataFilePath, backupPath);
           console.error(`[TrenchLabs DB] Preserved corrupted db copy at ${backupPath}`);
         } catch {}
         throw new Error(`Database file is corrupted. Corrupted copy saved to ${backupPath}. Reseed aborted to prevent data loss.`);
@@ -880,8 +975,8 @@ export async function loadDb(): Promise<TrenchDatabaseSchema> {
 
   // Seed file
   try {
-    fs.mkdirSync(path.dirname(DATA_FILE_PATH), { recursive: true });
-    fs.writeFileSync(DATA_FILE_PATH, JSON.stringify(inMemoryDb, null, 2), 'utf-8');
+    fs.mkdirSync(path.dirname(dataFilePath), { recursive: true });
+    fs.writeFileSync(dataFilePath, JSON.stringify(inMemoryDb, null, 2), 'utf-8');
   } catch {
     // ignore
   }
@@ -916,7 +1011,9 @@ export async function saveDb(db: TrenchDatabaseSchema): Promise<void> {
     activeLock.assertOwned();
   }
   assertTelegramMemberConstraints(db.telegram_members || []);
+  const dataFilePath = getDataFilePath();
   inMemoryDb = db;
+  inMemoryDbPath = dataFilePath;
   if (KV_CONFIGURED) {
     if (activeLock) {
       const res = await kvSetLocked(
@@ -934,13 +1031,13 @@ export async function saveDb(db: TrenchDatabaseSchema): Promise<void> {
     throw new Error('Database write rejected: lock required for protected write in KV mode');
   }
   try {
-    fs.mkdirSync(path.dirname(DATA_FILE_PATH), { recursive: true });
-    const tmp = `${DATA_FILE_PATH}.${process.pid}.${Date.now()}.tmp`;
+    fs.mkdirSync(path.dirname(dataFilePath), { recursive: true });
+    const tmp = `${dataFilePath}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf-8');
     try {
-      fs.renameSync(tmp, DATA_FILE_PATH);
+      fs.renameSync(tmp, dataFilePath);
     } catch {
-      fs.writeFileSync(DATA_FILE_PATH, JSON.stringify(db, null, 2), 'utf-8');
+      fs.writeFileSync(dataFilePath, JSON.stringify(db, null, 2), 'utf-8');
       try {
         fs.unlinkSync(tmp);
       } catch {}
@@ -972,13 +1069,14 @@ export async function getTierThresholds(): Promise<{
   const now = new Date().toISOString();
   const validUntil = getNextMondayUtc();
 
-  const memberRaw = computeRawTokenAmount(20, livePrice, TOKEN_DECIMALS);
-  const proRaw = computeRawTokenAmount(250, livePrice, TOKEN_DECIMALS);
+  const { MEMBER_USD_THRESHOLD, PRO_STAKE_USD_THRESHOLD } = await import('@/server/entitlements');
+  const memberRaw = computeRawTokenAmount(MEMBER_USD_THRESHOLD, livePrice, TOKEN_DECIMALS);
+  const proRaw = computeRawTokenAmount(PRO_STAKE_USD_THRESHOLD, livePrice, TOKEN_DECIMALS);
 
   const member: TierThresholdRow = {
     id: 'threshold-member',
     tier: 'member',
-    usd_target: 20,
+    usd_target: MEMBER_USD_THRESHOLD,
     token_amount: memberRaw,
     twap_price_usd: livePrice,
     valid_from: now,
@@ -989,7 +1087,7 @@ export async function getTierThresholds(): Promise<{
   const pro: TierThresholdRow = {
     id: 'threshold-pro',
     tier: 'pro',
-    usd_target: 250,
+    usd_target: PRO_STAKE_USD_THRESHOLD,
     token_amount: proRaw,
     twap_price_usd: livePrice,
     valid_from: now,
@@ -1006,73 +1104,69 @@ export async function getTierThresholds(): Promise<{
 
 export async function getActiveStakes(walletAddress: string): Promise<StakeRow[]> {
   const db = await loadDb();
-  const now = new Date().toISOString();
-  return db.stakes.filter(
-    (s) => s.wallet_address === walletAddress && s.status === 'active' && s.unlocks_at > now
-  );
+  const nowMs = Date.now();
+  return db.stakes.filter((s) => {
+    if (s.wallet_address !== walletAddress || s.status !== 'active') return false;
+    if (typeof s.unlocks_at !== 'string') return false;
+    const unlocksMs = Date.parse(s.unlocks_at);
+    return Number.isFinite(unlocksMs) && unlocksMs > nowMs;
+  });
 }
 
 export async function getStakeStatusForWallet(walletAddress: string) {
   const { member, pro, stale, priceSource } = await getTierThresholds();
-  const activeStakes = await getActiveStakes(walletAddress);
-  const now = Date.now();
+  const {
+    PRO_STAKE_MIN_LOCK_DAYS,
+    PRO_STAKE_USD_THRESHOLD,
+    resolveWalletEntitlement,
+  } = await import('@/server/entitlements');
+  const entitlement = await resolveWalletEntitlement(walletAddress);
+  const current_tier = entitlement.membershipTier;
+  const eligible_for_pro = entitlement.proEligibility.eligible;
+  const stakePointStatus = resolveStakePointConfig();
 
-  let stakeData: {
+  const hasActive = entitlement.proEligibility.activeStakeCount > 0 && entitlement.proEligibility.eligible;
+  const stakeData: {
     amount_raw: string;
     amount_genesis: number;
     amount_usd: number;
     staked_at: string | null;
     unlocks_at: string | null;
+    lockup_seconds: string | null;
     days_remaining: number;
     status: 'active' | 'expired' | 'none';
-  };
+  } = hasActive
+    ? {
+        amount_raw: entitlement.proEligibility.stakedRaw,
+        amount_genesis: +entitlement.proEligibility.stakedTokens.toFixed(2),
+        amount_usd: +entitlement.proEligibility.stakedUsd.toFixed(2),
+        staked_at: entitlement.proEligibility.stakedAt ?? null,
+        unlocks_at: entitlement.proEligibility.latestUnlockAt,
+        lockup_seconds: entitlement.proEligibility.lockupSeconds ?? null,
+        days_remaining: entitlement.proEligibility.daysRemaining,
+        status: 'active',
+      }
+    : {
+        amount_raw: entitlement.proEligibility.stakedRaw,
+        amount_genesis: +entitlement.proEligibility.stakedTokens.toFixed(2),
+        amount_usd: +entitlement.proEligibility.stakedUsd.toFixed(2),
+        staked_at: entitlement.proEligibility.stakedAt ?? null,
+        unlocks_at: entitlement.proEligibility.latestUnlockAt,
+        lockup_seconds: entitlement.proEligibility.lockupSeconds ?? null,
+        days_remaining: 0,
+        status: entitlement.proEligibility.isExpired ? 'expired' : 'none',
+      };
 
-  if (activeStakes.length === 0) {
-    stakeData = {
-      amount_raw: '0',
-      amount_genesis: 0,
-      amount_usd: 0,
-      staked_at: null,
-      unlocks_at: null,
-      days_remaining: 0,
-      status: 'none',
-    };
-  } else {
-    const totalRaw = activeStakes.reduce((acc, s) => acc + BigInt(s.amount_raw), BigInt(0));
-    const amountGenesis = Number(totalRaw) / Math.pow(10, TOKEN_DECIMALS);
-    const amountUsd = +(amountGenesis * pro.twap_price_usd).toFixed(2);
-    const earliestStaked = activeStakes.reduce(
-      (min, s) => (s.staked_at < min ? s.staked_at : min),
-      activeStakes[0].staked_at
-    );
-    const latestUnlock = activeStakes.reduce(
-      (max, s) => (s.unlocks_at > max ? s.unlocks_at : max),
-      activeStakes[0].unlocks_at
-    );
-    const daysRemaining = Math.max(
-      0,
-      Math.ceil((new Date(latestUnlock).getTime() - now) / (24 * 3600 * 1000))
-    );
-
-    stakeData = {
-      amount_raw: totalRaw.toString(),
-      amount_genesis: +amountGenesis.toFixed(2),
-      amount_usd: amountUsd,
-      staked_at: earliestStaked,
-      unlocks_at: latestUnlock,
-      days_remaining: daysRemaining,
-      status: 'active',
-    };
-  }
-
-  const current_tier = await resolveTier(walletAddress);
-  const eligible_for_pro = current_tier === 'pro' || stakeData.amount_usd >= 250;
-  const gap_to_pro_usd = Math.max(0, +(250 - stakeData.amount_usd).toFixed(2));
-  const stakePointStatus = resolveStakePointConfig();
+  const gap_to_pro_usd = Math.max(
+    0,
+    +(PRO_STAKE_USD_THRESHOLD - entitlement.proEligibility.stakedUsd).toFixed(2)
+  );
 
   return {
     wallet: walletAddress,
     current_tier,
+    stake_status: entitlement.stakeStatus,
+    is_admin: entitlement.isAdmin,
     stake: stakeData,
     stakepoint: {
       configured: stakePointStatus.configured,
@@ -1094,7 +1188,7 @@ export async function getStakeStatusForWallet(walletAddress: string) {
         token_symbol: TOKEN_SYMBOL,
         token_decimals: TOKEN_DECIMALS,
         genesis_usd_price: pro.twap_price_usd,
-        lock_days: 90,
+        lock_days: PRO_STAKE_MIN_LOCK_DAYS,
         valid_until: pro.valid_until,
       },
       twap_source: priceSource,
@@ -1106,61 +1200,112 @@ export async function getStakeStatusForWallet(walletAddress: string) {
   };
 }
 
-export async function createStake(params: {
+export interface AuthoritativeStakeInsertParams {
   wallet_address: string;
   amount_raw: string;
-  lock_days: number;
   tx_signature: string;
   staking_provider?: string;
-}): Promise<StakeRow> {
-  return withDbLock(async () => {
-    const db = await loadDb();
-    const now = new Date();
-    const unlock = new Date(now.getTime() + params.lock_days * 24 * 60 * 60 * 1000);
-
-    const newStake: StakeRow = {
-      id: safeRandomUUID(),
-      wallet_address: params.wallet_address,
-      amount_raw: params.amount_raw,
-      staked_at: now.toISOString(),
-      unlocks_at: unlock.toISOString(),
-      status: 'active',
-      tx_signature: params.tx_signature,
-      staking_provider: params.staking_provider || 'stakepoint',
-    };
-
-    db.stakes.push(newStake);
-    await saveDb(db);
-    return newStake;
-  });
+  staked_at: string;
+  unlocks_at: string;
+  token_mint: string;
+  decoded_ix_amount_raw?: string;
+  fee_amount_raw?: string;
+  transfer_fee_withheld_raw?: string;
+  verified_vault_delta_raw?: string;
+  tx_slot?: number;
+  tx_block_time?: number;
+  deposit_price_usd?: number;
+  deposit_price_usd_str?: string;
+  deposit_price_source?: string;
+  deposit_price_timestamp?: string;
+  deposit_price_distance_seconds?: number;
+  deposit_price_confidence?: 'high' | 'medium' | 'unverified';
+  deposit_usd_micros: string;
+  deposit_usd?: number;
+  pool_address: string;
+  stake_pda: string;
+  lockup_seconds: string;
+  verification_commitment: 'finalized';
+  verified_at?: string;
 }
 
-export async function createStakeIfAbsent(params: {
-  wallet_address: string;
-  amount_raw: string;
-  lock_days: number;
-  tx_signature: string;
-  staking_provider?: string;
-}): Promise<{ created: boolean; stake: StakeRow }> {
+/**
+ * Idempotently persists an authoritatively verified, finalized on-chain stake tranche.
+ * Rejects any record missing required on-chain timestamps, pool/PDA binding, finalized
+ * commitment, or deposit-time micro-USD valuation (no wall-clock fallback allowed).
+ */
+export async function createStakeIfAbsent(
+  params: AuthoritativeStakeInsertParams
+): Promise<{ created: boolean; stake: StakeRow }> {
+  const sig = typeof params.tx_signature === 'string' ? params.tx_signature.trim() : '';
+  if (!sig) throw new Error('tx_signature is required for stake persistence');
+  if (params.verification_commitment !== 'finalized') {
+    throw new Error('Only finalized on-chain verifications may be persisted');
+  }
+  if (!params.pool_address || !params.stake_pda || !params.token_mint) {
+    throw new Error('pool_address, stake_pda, and token_mint are required for stake persistence');
+  }
+
+  let amountRawBig: bigint;
+  let lockupSecBig: bigint;
+  let usdMicrosBig: bigint;
+  try {
+    amountRawBig = BigInt(params.amount_raw);
+    lockupSecBig = BigInt(params.lockup_seconds);
+    usdMicrosBig = BigInt(params.deposit_usd_micros);
+  } catch {
+    throw new Error('amount_raw, lockup_seconds, and deposit_usd_micros must be valid integer strings');
+  }
+  if (amountRawBig <= 0n || lockupSecBig <= 0n || usdMicrosBig <= 0n) {
+    throw new Error('amount_raw, lockup_seconds, and deposit_usd_micros must be strictly positive');
+  }
+
+  const parsedStakedMs = Date.parse(params.staked_at);
+  const parsedUnlocksMs = Date.parse(params.unlocks_at);
+  if (
+    !Number.isFinite(parsedStakedMs) ||
+    !Number.isFinite(parsedUnlocksMs) ||
+    parsedUnlocksMs <= parsedStakedMs
+  ) {
+    throw new Error('Authoritative staked_at and unlocks_at timestamps are required and unlocks_at must follow staked_at');
+  }
+
   return withDbLock(async () => {
     const db = await loadDb();
-    const existing = (db.stakes || []).find((s) => s.tx_signature === params.tx_signature);
+    const existing = (db.stakes || []).find((s) => s.tx_signature === sig);
     if (existing) {
       return { created: false, stake: existing };
     }
 
-    const now = new Date();
-    const unlock = new Date(now.getTime() + params.lock_days * 24 * 60 * 60 * 1000);
-
     const newStake: StakeRow = {
       id: safeRandomUUID(),
       wallet_address: params.wallet_address,
-      amount_raw: params.amount_raw,
-      staked_at: now.toISOString(),
-      unlocks_at: unlock.toISOString(),
+      amount_raw: amountRawBig.toString(),
+      staked_at: new Date(parsedStakedMs).toISOString(),
+      unlocks_at: new Date(parsedUnlocksMs).toISOString(),
       status: 'active',
-      tx_signature: params.tx_signature,
+      tx_signature: sig,
       staking_provider: params.staking_provider || 'stakepoint',
+      token_mint: params.token_mint,
+      decoded_ix_amount_raw: params.decoded_ix_amount_raw,
+      fee_amount_raw: params.fee_amount_raw,
+      transfer_fee_withheld_raw: params.transfer_fee_withheld_raw,
+      verified_vault_delta_raw: params.verified_vault_delta_raw,
+      tx_slot: params.tx_slot,
+      tx_block_time: params.tx_block_time,
+      deposit_price_usd: params.deposit_price_usd,
+      deposit_price_usd_str: params.deposit_price_usd_str,
+      deposit_price_source: params.deposit_price_source,
+      deposit_price_timestamp: params.deposit_price_timestamp,
+      deposit_price_distance_seconds: params.deposit_price_distance_seconds,
+      deposit_price_confidence: params.deposit_price_confidence,
+      deposit_usd_micros: usdMicrosBig.toString(),
+      deposit_usd: params.deposit_usd ?? Number(usdMicrosBig) / 1_000_000,
+      pool_address: params.pool_address,
+      stake_pda: params.stake_pda,
+      lockup_seconds: lockupSecBig.toString(),
+      verification_commitment: 'finalized',
+      verified_at: params.verified_at || new Date().toISOString(),
     };
 
     db.stakes.push(newStake);
@@ -1813,6 +1958,7 @@ export async function listTrackedTelegramMembers(): Promise<TelegramMemberRow[]>
         (m.in_group ||
           m.group_status === 'joined' ||
           m.group_status === 'invite_pending' ||
+          Boolean(m.uncertainty_suspended_at) ||
           m.tier === 'pro' ||
           m.entitlement_tier === 'pro' ||
           m.entitlement_tier === 'member')
@@ -2028,6 +2174,9 @@ export async function bindTelegramIdentityAndPendingInvite(params: {
       existing.verified_at = existing.verified_at || now;
       existing.entitlement_tier = params.entitlement_tier;
       existing.tier = params.target_tier;
+      if (existing.group_status === 'joined' && existing.group_id && existing.group_id !== params.group_id) {
+        existing.previous_joined_group_id = existing.group_id;
+      }
       existing.group_id = params.group_id;
       existing.group_status = alreadyJoinedSameGroup ? 'joined' : 'invite_pending';
       existing.in_group = Boolean(alreadyJoinedSameGroup);
@@ -2040,6 +2189,16 @@ export async function bindTelegramIdentityAndPendingInvite(params: {
       existing.revoked_at = null;
       existing.revoked_reason = null;
       existing.entitlement_unknown_since = null;
+      existing.verification_state =
+        params.entitlement_tier === 'unknown'
+          ? 'UNKNOWN'
+          : params.entitlement_tier === 'free'
+          ? 'INELIGIBLE'
+          : 'ELIGIBLE';
+      existing.last_authoritative_verified_at = now;
+      existing.consecutive_unknown_failures = 0;
+      existing.uncertainty_alerted_at = null;
+      existing.uncertainty_suspended_at = null;
       existing.last_error = null;
       existing.last_synced_at = now;
       existing.updated_at = now;
@@ -2120,12 +2279,15 @@ export async function updateTelegramGroupMembership(
       existing.revoked_at = null;
       existing.revoked_reason = null;
       existing.pending_invite_link = null;
+      existing.previous_joined_group_id = null;
     } else if (updates.group_status === 'revoked') {
       existing.revoked_at = now;
       existing.revoked_reason = updates.revoked_reason ?? existing.revoked_reason ?? 'Entitlement revoked';
       existing.pending_invite_link = null;
+      existing.previous_joined_group_id = null;
     } else if (updates.group_status === 'left' || updates.group_status === 'kicked') {
       existing.pending_invite_link = null;
+      existing.previous_joined_group_id = null;
     }
 
     if (updates.disable_notifications && existing.notification_status === 'enabled') {
@@ -2133,6 +2295,18 @@ export async function updateTelegramGroupMembership(
     }
 
     existing.entitlement_unknown_since = null;
+    existing.verification_state =
+      (updates.entitlement_tier ?? existing.entitlement_tier) === 'unknown'
+        ? 'UNKNOWN'
+        : (updates.entitlement_tier ?? existing.entitlement_tier) === 'free'
+        ? 'INELIGIBLE'
+        : 'ELIGIBLE';
+    existing.last_authoritative_verified_at = now;
+    existing.consecutive_unknown_failures = 0;
+    existing.uncertainty_alerted_at = null;
+    if (updates.group_status !== 'revoked') {
+      existing.uncertainty_suspended_at = null;
+    }
     existing.last_synced_at = now;
     existing.updated_at = now;
     await saveDb(db);
@@ -2142,17 +2316,104 @@ export async function updateTelegramGroupMembership(
 
 export async function recordUnknownEntitlementState(
   walletAddress: string,
-  errorReason?: string
+  errorReason?: string,
+  nowIsoOverride?: string
+): Promise<TelegramMemberRow | null> {
+  return withDbLock(async () => {
+    const db = await loadDb();
+    const existing = db.telegram_members.find((m) => m.wallet_address === walletAddress);
+    if (!existing) return null;
+    const now = nowIsoOverride || new Date().toISOString();
+    existing.entitlement_tier = 'unknown';
+    existing.verification_state = 'UNKNOWN';
+    existing.entitlement_unknown_since = existing.entitlement_unknown_since || now;
+    existing.consecutive_unknown_failures = (existing.consecutive_unknown_failures ?? 0) + 1;
+    existing.last_error = errorReason ?? 'Entitlement verification temporarily unavailable';
+    existing.last_synced_at = now;
+    existing.updated_at = now;
+    await saveDb(db);
+    return normalizeTelegramMemberRow(existing);
+  });
+}
+
+export async function recordAuthoritativeVerificationSuccess(
+  walletAddress: string,
+  entitlementTier: UserTier,
+  nowIsoOverride?: string
+): Promise<TelegramMemberRow | null> {
+  return withDbLock(async () => {
+    const db = await loadDb();
+    const existing = db.telegram_members.find((m) => m.wallet_address === walletAddress);
+    if (!existing) return null;
+    const now = nowIsoOverride || new Date().toISOString();
+    existing.entitlement_tier = entitlementTier;
+    existing.verification_state =
+      entitlementTier === 'member' || entitlementTier === 'pro' ? 'ELIGIBLE' : 'INELIGIBLE';
+    existing.last_authoritative_verified_at = now;
+    existing.entitlement_unknown_since = null;
+    existing.consecutive_unknown_failures = 0;
+    existing.uncertainty_alerted_at = null;
+    existing.last_error = null;
+    existing.last_synced_at = now;
+    existing.updated_at = now;
+    await saveDb(db);
+    return normalizeTelegramMemberRow(existing);
+  });
+}
+
+export async function markTelegramUncertaintyAlerted(
+  walletAddress: string,
+  nowIsoOverride?: string
 ): Promise<void> {
   await withDbLock(async () => {
     const db = await loadDb();
     const existing = db.telegram_members.find((m) => m.wallet_address === walletAddress);
     if (!existing) return;
-    const now = new Date().toISOString();
+    const now = nowIsoOverride || new Date().toISOString();
+    existing.uncertainty_alerted_at = existing.uncertainty_alerted_at || now;
+    existing.updated_at = now;
+    await saveDb(db);
+  });
+}
+
+export async function suspendTelegramMemberForExpiredUncertainty(
+  walletAddress: string,
+  opts: { reason: string; nowIso?: string }
+): Promise<TelegramMemberRow | null> {
+  return withDbLock(async () => {
+    const db = await loadDb();
+    const existing = db.telegram_members.find((m) => m.wallet_address === walletAddress);
+    if (!existing) return null;
+    const now = opts.nowIso || new Date().toISOString();
     existing.entitlement_tier = 'unknown';
-    existing.entitlement_unknown_since = existing.entitlement_unknown_since || now;
-    existing.last_error = errorReason ?? 'Entitlement verification temporarily unavailable';
+    existing.verification_state = 'UNKNOWN';
+    existing.group_status = 'revoked';
+    existing.in_group = false;
+    existing.pending_invite_link = null;
+    existing.revoked_at = now;
+    existing.revoked_reason = opts.reason;
+    existing.uncertainty_suspended_at = now;
+    if (existing.notification_status === 'enabled') {
+      existing.notification_status = 'disabled';
+    }
+    existing.last_error = opts.reason;
     existing.last_synced_at = now;
+    existing.updated_at = now;
+    await saveDb(db);
+    return normalizeTelegramMemberRow(existing);
+  });
+}
+
+export async function clearTelegramUncertaintySuspension(
+  walletAddress: string,
+  nowIsoOverride?: string
+): Promise<void> {
+  await withDbLock(async () => {
+    const db = await loadDb();
+    const existing = db.telegram_members.find((m) => m.wallet_address === walletAddress);
+    if (!existing) return;
+    const now = nowIsoOverride || new Date().toISOString();
+    existing.uncertainty_suspended_at = null;
     existing.updated_at = now;
     await saveDb(db);
   });
@@ -2200,7 +2461,7 @@ export async function setTelegramNotificationStatus(
       if (opts?.telegram_chat_id !== undefined) existing.telegram_chat_id = String(opts.telegram_chat_id);
       if (opts?.entitlement_tier !== undefined) {
         existing.entitlement_tier = opts.entitlement_tier;
-        if (opts.entitlement_tier === 'pro' || opts.entitlement_tier === 'admin') existing.tier = 'pro';
+        if (opts.entitlement_tier === 'pro') existing.tier = 'pro';
         else if (opts.entitlement_tier === 'member') existing.tier = 'member';
       }
       if (existing.telegram_chat_id && existing.identity_status !== 'blocked') {
@@ -2224,7 +2485,7 @@ export async function setTelegramNotificationStatus(
     }
 
     const legacyTier: 'member' | 'pro' =
-      opts?.entitlement_tier === 'pro' || opts?.entitlement_tier === 'admin' ? 'pro' : 'member';
+      opts?.entitlement_tier === 'pro' ? 'pro' : 'member';
     const created = normalizeTelegramMemberRow({
       wallet: walletAddress,
       wallet_address: walletAddress,
@@ -2278,6 +2539,41 @@ export async function disableTelegramNotificationsByChatId(
   });
 }
 
+export async function setTelegramNotificationPreferences(
+  walletAddress: string,
+  patch: Partial<NotificationPreferences>
+): Promise<
+  | { ok: true; member: TelegramMemberRow; preferences: NotificationPreferences }
+  | { ok: false; reason: string }
+> {
+  return withDbLock(async () => {
+    const db = await loadDb();
+    const existing = db.telegram_members.find(
+      (m) => m.wallet_address === walletAddress && m.identity_status !== 'disconnected'
+    );
+    if (!existing) {
+      return { ok: false, reason: 'telegram_not_connected' };
+    }
+    const current = normalizeNotificationPreferences(existing.notification_preferences);
+    const next = normalizeNotificationPreferences({
+      new_calls: patch.new_calls ?? current.new_calls,
+      tp_alerts: patch.tp_alerts ?? current.tp_alerts,
+      sl_alerts: patch.sl_alerts ?? current.sl_alerts,
+      chains: patch.chains !== undefined ? patch.chains : current.chains,
+    });
+    const now = new Date().toISOString();
+    existing.notification_preferences = next;
+    existing.last_synced_at = now;
+    existing.updated_at = now;
+    await saveDb(db);
+    return {
+      ok: true,
+      member: normalizeTelegramMemberRow(existing),
+      preferences: next,
+    };
+  });
+}
+
 // -------------------------------------------------------------
 // Database Operations: Hashed Telegram Link Codes & Durable Webhook Idempotency
 // -------------------------------------------------------------
@@ -2323,12 +2619,13 @@ export type WebhookClaimResult =
   | { claimed: true; leaseToken: string; attemptCount: number }
   | { claimed: false; duplicate: true; status: WebhookEventStatus };
 
-const MAX_WEBHOOK_ATTEMPTS = 5;
+export const MAX_WEBHOOK_ATTEMPTS = 5;
 
 export async function claimWebhookUpdate(
   updateId: number,
   eventType = 'unknown',
-  leaseMs = 30_000
+  leaseMs = 30_000,
+  payload?: Record<string, unknown> | null
 ): Promise<WebhookClaimResult> {
   return withDbLock(async () => {
     const db = await loadDb();
@@ -2362,6 +2659,8 @@ export async function claimWebhookUpdate(
         lease_token: leaseToken,
         lease_expires_at: nowMs + leaseMs,
         last_error: null,
+        last_deferred_action: null,
+        deferred_payload: payload ?? null,
         created_at: nowIso,
         updated_at: nowIso,
         completed_at: null,
@@ -2395,6 +2694,9 @@ export async function claimWebhookUpdate(
     existing.attempt_count += 1;
     existing.lease_token = leaseToken;
     existing.lease_expires_at = nowMs + leaseMs;
+    if (payload !== undefined) {
+      existing.deferred_payload = payload;
+    }
     existing.updated_at = nowIso;
     await saveDb(db);
     return { claimed: true, leaseToken, attemptCount: existing.attempt_count };
@@ -2409,12 +2711,14 @@ export async function markWebhookUpdateCompleted(
     const db = await loadDb();
     const ev = (db.telegram_webhook_events || []).find((e) => e.update_id === updateId);
     if (!ev) return;
-    if (leaseToken && ev.lease_token && ev.lease_token !== leaseToken && ev.status === 'completed') return;
+    if (leaseToken && ev.lease_token && ev.lease_token !== leaseToken) return;
     const nowIso = new Date().toISOString();
     ev.status = 'completed';
     ev.lease_token = null;
     ev.lease_expires_at = null;
     ev.last_error = null;
+    ev.last_deferred_action = null;
+    ev.deferred_payload = null;
     ev.completed_at = nowIso;
     ev.updated_at = nowIso;
     await saveDb(db);
@@ -2424,21 +2728,47 @@ export async function markWebhookUpdateCompleted(
 export async function markWebhookUpdateRetryable(
   updateId: number,
   errorMessage: string,
-  leaseToken?: string
-): Promise<void> {
-  await withDbLock(async () => {
+  leaseToken?: string,
+  deferredPayload?: Record<string, unknown> | null,
+  deferredAction?: string | null
+): Promise<{ status: WebhookEventStatus; attemptCount: number }> {
+  return withDbLock(async () => {
     const db = await loadDb();
     const ev = (db.telegram_webhook_events || []).find((e) => e.update_id === updateId);
-    if (!ev || ev.status === 'completed') return;
-    if (leaseToken && ev.lease_token && ev.lease_token !== leaseToken) return;
+    if (!ev) return { status: 'retryable_failed', attemptCount: 0 };
+    if (ev.status === 'completed') return { status: 'completed', attemptCount: ev.attempt_count };
+    if (leaseToken && ev.lease_token && ev.lease_token !== leaseToken) {
+      return { status: ev.status, attemptCount: ev.attempt_count };
+    }
     const nowIso = new Date().toISOString();
     ev.status = ev.attempt_count >= MAX_WEBHOOK_ATTEMPTS ? 'permanently_failed' : 'retryable_failed';
     ev.lease_token = null;
     ev.lease_expires_at = null;
     ev.last_error = errorMessage;
+    if (deferredPayload !== undefined) {
+      ev.deferred_payload = deferredPayload;
+    }
+    if (deferredAction !== undefined) {
+      ev.last_deferred_action = deferredAction;
+    }
     ev.updated_at = nowIso;
     await saveDb(db);
+    return { status: ev.status, attemptCount: ev.attempt_count };
   });
+}
+
+export async function listRetryableWebhookEvents(
+  eventType?: string
+): Promise<TelegramWebhookEventRow[]> {
+  const db = await loadDb();
+  return (db.telegram_webhook_events || [])
+    .filter(
+      (e) =>
+        e.status === 'retryable_failed' &&
+        e.attempt_count < MAX_WEBHOOK_ATTEMPTS &&
+        (!eventType || e.event_type === eventType)
+    )
+    .map((e) => ({ ...e }));
 }
 
 export async function markWebhookUpdatePermanentlyFailed(
@@ -2463,7 +2793,6 @@ export async function markWebhookUpdatePermanentlyFailed(
 // Idempotent Schema & Legacy Subscriber Migration (v2)
 // -------------------------------------------------------------
 
-const TELEGRAM_V2_BACKUP_FILE = path.join(process.cwd(), 'data', 'telegram_v2_migration_backup.json');
 const TELEGRAM_V2_BACKUP_KV_KEY = 'trench:db:telegram_v2_backup';
 
 export async function migrateTelegramSchemaAndSubscribers(options?: {
@@ -2478,11 +2807,12 @@ export async function migrateTelegramSchemaAndSubscribers(options?: {
     const db = await loadDb();
     const legacySubs = options?.legacySubscribers || {};
     const now = new Date().toISOString();
+    const backupFile = getTelegramV2BackupFile();
 
     // Persist an idempotent backup snapshot before modifying any records (for rollback safety)
     const rawBackupExists = KV_CONFIGURED
       ? Boolean(await kvGet(TELEGRAM_V2_BACKUP_KV_KEY).catch(() => null))
-      : fs.existsSync(TELEGRAM_V2_BACKUP_FILE);
+      : fs.existsSync(backupFile);
 
     if (!rawBackupExists) {
       const snapshot = JSON.stringify({
@@ -2494,8 +2824,8 @@ export async function migrateTelegramSchemaAndSubscribers(options?: {
         await kvSet(TELEGRAM_V2_BACKUP_KV_KEY, snapshot);
       } else {
         try {
-          fs.mkdirSync(path.dirname(TELEGRAM_V2_BACKUP_FILE), { recursive: true });
-          fs.writeFileSync(TELEGRAM_V2_BACKUP_FILE, snapshot, 'utf8');
+          fs.mkdirSync(path.dirname(backupFile), { recursive: true });
+          fs.writeFileSync(backupFile, snapshot, 'utf8');
         } catch {}
       }
     }
@@ -2589,10 +2919,11 @@ export async function migrateTelegramSchemaAndSubscribers(options?: {
 
 export async function rollbackTelegramMigration(): Promise<{ restored: boolean; memberCount: number }> {
   return withDbLock(async () => {
+    const backupFile = getTelegramV2BackupFile();
     const raw = KV_CONFIGURED
       ? await kvGet(TELEGRAM_V2_BACKUP_KV_KEY)
-      : fs.existsSync(TELEGRAM_V2_BACKUP_FILE)
-      ? fs.readFileSync(TELEGRAM_V2_BACKUP_FILE, 'utf8')
+      : fs.existsSync(backupFile)
+      ? fs.readFileSync(backupFile, 'utf8')
       : null;
 
     if (!raw) return { restored: false, memberCount: 0 };
@@ -2612,14 +2943,10 @@ export async function rollbackTelegramMigration(): Promise<{ restored: boolean; 
 // -------------------------------------------------------------
 
 export async function resolveTier(walletAddress: string): Promise<'free' | 'member' | 'pro' | 'unknown'> {
-  if (isAdminWallet(walletAddress)) {
-    return 'pro';
-  }
-
   try {
     const { resolveWalletEntitlement } = await import('@/server/entitlements');
     const ent = await resolveWalletEntitlement(walletAddress);
-    return ent.tier;
+    return ent.membershipTier;
   } catch (err) {
     console.error('[TrenchLabs DB] resolveTier error:', err);
     return 'unknown';
@@ -2680,36 +3007,34 @@ export async function getLedgerEntries(options?: {
   limit?: number;
   offset?: number;
 }): Promise<{ entries: LedgerEntryWithEdited[]; total: number; has_more: boolean }> {
-  return withDbLock(async () => {
-    const db = await loadDb();
-    let list = [...(db.ledger_entries || [])];
+  const db = await loadDb(); // Read-only snapshot; never block writes on DB_LOCK_KEY
+  let list = [...(db.ledger_entries || [])].filter((e) => isEligiblePublicLedgerEntry(e));
 
-    if (options?.chain && options.chain.toLowerCase() !== 'all') {
-      const c = options.chain.toLowerCase();
-      list = list.filter((e) => e.chain.toLowerCase() === c);
-    }
+  if (options?.chain && options.chain.toLowerCase() !== 'all') {
+    const c = normalizeLedgerChain(options.chain);
+    list = list.filter((e) => normalizeLedgerChain(e.chain) === c);
+  }
 
-    if (options?.sort === 'multi') {
-      list.sort((a, b) => Number(b.multiplier) - Number(a.multiplier));
-    } else {
-      list.sort((a, b) => new Date(b.closed_at).getTime() - new Date(a.closed_at).getTime());
-    }
+  if (options?.sort === 'multi') {
+    list.sort((a, b) => Number(b.multiplier) - Number(a.multiplier));
+  } else {
+    list.sort((a, b) => new Date(b.closed_at).getTime() - new Date(a.closed_at).getTime());
+  }
 
-    const total = list.length;
-    const offset = Math.max(0, options?.offset ?? 0);
-    const limit = Math.max(1, options?.limit ?? 12);
-    const slice = list.slice(offset, offset + limit);
-    const has_more = offset + limit < total;
+  const total = list.length;
+  const offset = Math.max(0, options?.offset ?? 0);
+  const limit = Math.max(1, options?.limit ?? 12);
+  const slice = list.slice(offset, offset + limit);
+  const has_more = offset + limit < total;
 
-    const entries: LedgerEntryWithEdited[] = slice.map((e) => ({
-      ...e,
-      verification_status:
-        e.verification_status || (e.proof_url?.trim() ? 'EVIDENCE_SUPPLIED' : 'REPORTED'),
-      edited: !!e.updated_at && new Date(e.updated_at).getTime() > new Date(e.posted_at).getTime(),
-    }));
+  const entries: LedgerEntryWithEdited[] = slice.map((e) => ({
+    ...e,
+    verification_status:
+      e.verification_status || (e.proof_url?.trim() ? 'EVIDENCE_SUPPLIED' : 'REPORTED'),
+    edited: !!e.updated_at && new Date(e.updated_at).getTime() > new Date(e.posted_at).getTime(),
+  }));
 
-    return { entries, total, has_more };
-  });
+  return { entries, total, has_more };
 }
 
 export async function getLedgerEntryById(id: string): Promise<LedgerEntryWithEdited | null> {

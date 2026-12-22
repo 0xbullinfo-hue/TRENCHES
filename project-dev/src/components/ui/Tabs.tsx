@@ -59,7 +59,7 @@ export const Tabs: React.FC<TabsProps> = ({
       role="tablist"
       aria-label={ariaLabel}
       id={id}
-      className={cn('flex items-center gap-1 border-b border-border-default', className)}
+      className={cn('flex items-center gap-1 border-b border-default', className)}
     >
       {tabs.map((tab, idx) => {
         const isActive = activeTab === tab.id;
@@ -83,8 +83,8 @@ export const Tabs: React.FC<TabsProps> = ({
             onClick={() => onTabChange(tab.id)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
             className={cn(
-              'group relative flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand',
-              isActive ? 'text-ink' : 'text-muted hover:text-ink'
+              'group relative flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-focus',
+              isActive ? 'text-mint-400' : 'text-text-secondary hover:text-text-primary'
             )}
           >
             <span>{tab.label}</span>
@@ -92,7 +92,7 @@ export const Tabs: React.FC<TabsProps> = ({
             {/* Fixed-width slot for lock icon so width never changes between locked states */}
             <span
               className={cn(
-                'inline-flex items-center justify-center w-3.5 h-3.5 text-dim shrink-0',
+                'inline-flex items-center justify-center w-3.5 h-3.5 text-text-tertiary shrink-0',
                 !tab.locked && 'invisible'
               )}
               aria-hidden="true"
@@ -113,7 +113,7 @@ export const Tabs: React.FC<TabsProps> = ({
             </span>
 
             {tab.count !== undefined && (
-              <span className="text-2xs sm:text-xs font-mono text-muted tabular-nums">
+              <span className="text-2xs sm:text-xs font-mono text-text-secondary tabular-nums">
                 ({tab.count})
               </span>
             )}
@@ -121,7 +121,7 @@ export const Tabs: React.FC<TabsProps> = ({
             {/* 2px bottom active indicator */}
             {isActive && (
               <span
-                className="absolute bottom-0 left-0 right-0 h-[2px] bg-brand"
+                className="absolute bottom-0 left-0 right-0 h-[2px] bg-status-success"
                 aria-hidden="true"
               />
             )}
@@ -156,7 +156,7 @@ export const TabPanel: React.FC<TabPanelProps> = ({
       id={panelId}
       aria-labelledby={labelledBy}
       tabIndex={0}
-      className={cn('focus:outline-none focus-visible:ring-2 focus-visible:ring-brand', className)}
+      className={cn('focus:outline-none focus:ring-2 focus:ring-focus', className)}
       {...props}
     >
       {children}

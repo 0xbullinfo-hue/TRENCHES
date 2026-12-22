@@ -12,6 +12,8 @@ const csp = [
   "font-src 'self' data:",
   "connect-src 'self' https: wss:",
   "frame-src https://connect.solflare.com",
+  "worker-src 'self'",
+  "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -23,6 +25,7 @@ const cspHeader =
 const nextConfig = {
   reactStrictMode: true,
   images: { unoptimized: true }, // disables /_next/image attack surface
+  ...(isDev ? { allowedDevOrigins: ['127.0.0.1'] } : {}),
   async headers() {
     return [
       {
@@ -34,6 +37,13 @@ const nextConfig = {
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+        ],
+      },
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Service-Worker-Allowed', value: '/' },
         ],
       },
     ];

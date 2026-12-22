@@ -37,6 +37,99 @@
 
   /* Status */
   --status-danger: #F6465D;
+
+  /* ── Definitive Master Patch v1.0 (Part 3.2): Ink Navy x Mint Green Additive Tokens ── */
+  --ink-950: #060D17;
+  --ink-900: #0A1628;
+  --ink-850: #0D1B30;
+  --ink-800: #101F38;
+  --ink-750: #142640;
+  --ink-700: #1A2E4D;
+  --ink-600: #243B5C;
+  --ink-500: #3A5170;
+
+  --mint-50: #E8FFF7;
+  --mint-100: #C4FFE9;
+  --mint-200: #9BFAD5;
+  --mint-300: #6FF0BE;
+  --mint-400: #4BE5A8;
+  --mint-500: #2BD696;
+  --mint-600: #1DB47C;
+  --mint-700: #169165;
+  --mint-800: #0F6E4D;
+  --mint-900: #094B34;
+
+  --tl-text-primary: #E0F5EC;
+  --tl-text-accent: #4BE5A8;
+  --tl-text-secondary: #8DB8A8;
+  --tl-text-tertiary: #6A9686;
+  --tl-text-disabled: #3F5A50;
+  --tl-text-inverse: #0A1628;
+
+  --tl-status-success: #4BE5A8;
+  --tl-status-warning: #F5B850;
+  --tl-status-error: #F87171;
+  --tl-status-info: #5BA9E8;
+
+  /* ══════════════════════════════════════════════════════
+     TRENCHLABS — GRAPHITE × MINT COLOR SYSTEM v1.0
+     Do not modify without a written decision.
+     ══════════════════════════════════════════════════════ */
+
+  /* ── GRAPHITE (backgrounds, borders, surfaces) ───────── */
+  --graphite-950: #09090C;   /* inputs, insets — deeper than canvas */
+  --graphite-900: #0E0E10;   /* CANVAS — every page background */
+  --graphite-850: #121216;   /* subtle lift (chips, inline badges) */
+  --graphite-800: #16161A;   /* CARD SURFACE — default */
+  --graphite-750: #1C1C22;   /* elevated — hover, active rows */
+  --graphite-700: #22222A;   /* BORDER DEFAULT — every border */
+  --graphite-600: #2E2E38;   /* border strong — selected, mascot body */
+  --graphite-500: #4A4A56;   /* disabled border, placeholder text */
+
+  /* ── MINT (accent) ───────────────────────────────────── */
+  --mint-50:  #E8FFF7;
+  --mint-100: #C4FFE9;
+  --mint-200: #9BFAD5;
+  --mint-300: #6FF0BE;
+  --mint-400: #4BE5A8;   /* PRIMARY ACCENT — buttons, links, active */
+  --mint-500: #2BD696;   /* hover fill */
+  --mint-600: #1DB47C;   /* active fill */
+  --mint-700: #169165;   /* accent border */
+  --mint-800: #0F6E4D;   /* disabled primary fill */
+  --mint-900: #094B34;   /* subtle accent background */
+
+  /* ── TEXT ────────────────────────────────────────────── */
+  --text-primary:   #E0F5EC;
+  --text-accent:    #4BE5A8;
+  --text-secondary: #8DB8A8;
+  --text-tertiary:  #6A9686;
+  --text-disabled:  #3F5A50;
+  --text-inverse:   #0E0E10;   /* text on mint fills */
+
+  /* ── STATUS ──────────────────────────────────────────── */
+  --status-success: #4BE5A8;
+  --status-warning: #F5B850;
+  --status-error:   #F87171;
+  --status-info:    #5BA9E8;
+
+  /* ── TRADING ─────────────────────────────────────────── */
+  --price-up:   #4BE5A8;
+  --price-down: #F87171;
+  --price-flat: #8DB8A8;
+  --chart-line: #4BE5A8;
+  --chart-grid: #22222A;
+
+  /* ── FOCUS ───────────────────────────────────────────── */
+  --focus-ring: rgba(75, 229, 168, 0.4);
+
+  /* ── SEMANTIC ASSIGNMENTS (use these in components) ──── */
+  --bg-canvas:      var(--graphite-900);
+  --bg-surface:     var(--graphite-800);
+  --bg-elevated:    var(--graphite-750);
+  --bg-input:       var(--graphite-950);
+  --border-default: var(--graphite-700);
+  --border-strong:  var(--graphite-600);
+  --border-accent:  var(--mint-700);
 }
 
 @layer base {
@@ -60,24 +153,34 @@
     }
   }
   body {
-    @apply bg-canvas text-ink font-sans antialiased;
+    @apply bg-canvas text-text-primary font-sans antialiased;
     overflow-x: clip;
     max-width: 100%;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
     font-feature-settings: 'cv11', 'ss01', 'tnum';
     font-variant-numeric: tabular-nums;
   }
+  @media (display-mode: standalone) {
+    html,
+    body {
+      overscroll-behavior-y: contain;
+    }
+  }
   ::selection {
-    background: #065F46;
-    color: #F8FAFC;
+    background: var(--mint-900);
+    color: var(--text-primary);
   }
   ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track { background: #0A0E13; }
-  ::-webkit-scrollbar-thumb { background: #252D38; }
-  ::-webkit-scrollbar-thumb:hover { background: #34D399; }
+  ::-webkit-scrollbar-track { background: var(--graphite-950); }
+  ::-webkit-scrollbar-thumb { background: var(--graphite-700); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--mint-400); }
 }
 
 @layer utilities {
   .tnum,
+  .tabular,
   [data-num],
   .font-mono {
     font-variant-numeric: tabular-nums;
@@ -87,11 +190,29 @@
 
 @layer components {
   .btn {
-    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
+    @apply focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2 focus:ring-offset-canvas;
   }
   .chip,
   .chip-active {
-    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-brand;
+    @apply focus:outline-none focus:ring-2 focus:ring-focus;
+  }
+  .tl-focus-ring {
+    @apply focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2 focus:ring-offset-canvas;
+  }
+  .tl-card {
+    @apply bg-surface border border-default rounded-card;
+  }
+  .tl-input {
+    @apply bg-input border border-default text-text-primary placeholder:text-graphite-500 rounded-input focus:border-accent focus:outline-none focus:ring-2 focus:ring-focus;
+  }
+  .tl-btn-primary {
+    /* button */ @apply bg-mint-400 text-text-inverse hover:bg-mint-500 active:bg-mint-600 font-semibold tl-focus-ring;
+  }
+  .tl-btn-secondary {
+    @apply bg-transparent border border-accent text-mint-400 hover:bg-mint-900/40 hover:border-mint-500 active:bg-mint-900/60 font-medium tl-focus-ring;
+  }
+  .tl-btn-ghost {
+    @apply bg-transparent text-text-secondary hover:bg-elevated hover:text-text-primary active:bg-elevated font-semibold tl-focus-ring;
   }
 }
 
@@ -106,13 +227,13 @@
   font-weight: 700 !important;
   letter-spacing: 0.04em;
   line-height: 36px !important;
-  background: #34D399 !important;
-  color: #0A0E13 !important;
+  background: var(--mint-400) !important;
+  color: var(--text-inverse) !important;
   box-shadow: none !important;
   transition: background-color 150ms;
 }
 .wallet-adapter-button:not([disabled]):hover {
-  background: #6EE7B7 !important;
+  background: var(--mint-500) !important;
 }
 .wallet-adapter-button-start-icon {
   width: 16px !important;
@@ -124,9 +245,9 @@
   height: 16px;
 }
 .wallet-adapter-dropdown-list {
-  background: #11161D !important;
-  border: 1px solid #252D38 !important;
-  border-radius: 12px !important;
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-default) !important;
+  border-radius: 10px !important;
   box-shadow: none !important;
   padding: 6px !important;
   font-family: var(--font-mono), monospace !important;
@@ -134,30 +255,30 @@
 .wallet-adapter-dropdown-list-item {
   height: 34px !important;
   padding: 0 10px !important;
-  border-radius: 6px !important;
+  border-radius: 8px !important;
   font-size: 11px !important;
   font-weight: 500 !important;
-  color: #F8FAFC !important;
+  color: var(--text-primary) !important;
 }
 .wallet-adapter-dropdown-list-item:not([disabled]):hover {
-  background: #161C24 !important;
-  color: #34D399 !important;
+  background: var(--bg-elevated) !important;
+  color: var(--mint-400) !important;
 }
 .wallet-adapter-modal-wrapper {
-  background: #11161D !important;
-  border: 1px solid #252D38 !important;
-  border-radius: 16px !important;
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-default) !important;
+  border-radius: 10px !important;
   box-shadow: none !important;
   font-family: var(--font-inter), sans-serif !important;
 }
 .wallet-adapter-modal-title {
   font-size: 18px !important;
   font-weight: 600 !important;
-  color: #F8FAFC !important;
+  color: var(--text-primary) !important;
 }
 .wallet-adapter-modal-list .wallet-adapter-button {
   background: transparent !important;
-  color: #F8FAFC !important;
+  color: var(--text-primary) !important;
   box-shadow: none !important;
   height: 44px !important;
   line-height: 44px !important;
@@ -165,22 +286,22 @@
   font-size: 13px !important;
 }
 .wallet-adapter-modal-list .wallet-adapter-button:not([disabled]):hover {
-  background: #161C24 !important;
-  color: #34D399 !important;
+  background: var(--bg-elevated) !important;
+  color: var(--mint-400) !important;
 }
 .wallet-adapter-modal-list li:not(:first-of-type) {
   margin-top: 4px !important;
 }
 .wallet-adapter-modal-overlay {
-  background: #0A0E13 !important;
+  background: var(--bg-canvas) !important;
   opacity: 0.9;
 }
 .wallet-adapter-modal-button-close {
-  background: #161C24 !important;
-  border-radius: 6px !important;
+  background: var(--bg-elevated) !important;
+  border-radius: 8px !important;
 }
 .wallet-adapter-modal-list-more {
-  color: #848E9C !important;
+  color: var(--text-secondary) !important;
   font-family: var(--font-mono), monospace !important;
   font-size: 11px !important;
 }

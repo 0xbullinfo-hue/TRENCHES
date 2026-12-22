@@ -100,9 +100,10 @@ test('Component [1/22]: Disconnected adapter with stale publicKeyBase58 blocks s
   try {
     assert.ok(mounted.container.textContent.includes('No wallet connected'));
     assert.ok(!mounted.container.textContent.includes('Wallet Authenticated & Ready'));
-    const btn = getSubmitButton(mounted.container);
-    assert.equal(btn.disabled, true);
-    assert.ok(btn.textContent.includes('Connect Wallet to Submit'));
+    const guestSubmitBtn = mounted.container.querySelector('[data-raid-submit-proof="true"]');
+    assert.ok(guestSubmitBtn, 'Guest SUBMIT PROOF button must be rendered');
+    assert.equal(guestSubmitBtn.disabled, false);
+    assert.ok(guestSubmitBtn.textContent.includes('SUBMIT PROOF'));
 
     fillValidFields(mounted.container, WALLET_A);
     dom.submitForm(getForm(mounted.container));
@@ -133,8 +134,9 @@ test('Component [2/22]: Connected adapter with missing public key blocks submiss
 
   try {
     assert.ok(mounted.container.textContent.includes('No wallet connected'));
-    const btn = getSubmitButton(mounted.container);
-    assert.equal(btn.disabled, true);
+    const guestSubmitBtn = mounted.container.querySelector('[data-raid-submit-proof="true"]');
+    assert.ok(guestSubmitBtn, 'Guest SUBMIT PROOF button must be rendered');
+    assert.ok(guestSubmitBtn.textContent.includes('SUBMIT PROOF'));
 
     fillValidFields(mounted.container, WALLET_A);
     dom.submitForm(getForm(mounted.container));
@@ -1965,10 +1967,11 @@ test('V1.2-UI [2/8]: Wallet disconnects during pending POST -> submit button rem
       }),
     });
 
-    const submitBtnDisconnected = getSubmitButton(mounted.container);
-    assert.equal(submitBtnDisconnected.disabled, true);
+    const disconnectedBtn = mounted.container.querySelector('[data-raid-submit-proof="true"]');
+    assert.ok(disconnectedBtn, 'Guest SUBMIT PROOF CTA should replace in-flight submitting state');
+    assert.equal(disconnectedBtn.getAttribute('type'), 'button');
     assert.ok(!mounted.container.textContent.includes('Submitting Proof...'));
-    assert.ok(mounted.container.textContent.includes('Connect Wallet to Submit'));
+    assert.ok(mounted.container.textContent.includes('No wallet connected'));
 
     submitDeferred.resolve(
       jsonResponse({
@@ -2051,7 +2054,9 @@ test('V1.2-UI [3/8]: Wallet reconnects after invalidation -> form becomes usable
         adapterPublicKey: null,
       }),
     });
-    assert.equal(getSubmitButton(mounted.container).disabled, true);
+    const disconnectedReconnectBtn = mounted.container.querySelector('[data-raid-submit-proof="true"]');
+    assert.ok(disconnectedReconnectBtn);
+    assert.equal(disconnectedReconnectBtn.getAttribute('type'), 'button');
 
     // Reconnect WALLET_A -> authenticated and usable again
     await mounted.update({

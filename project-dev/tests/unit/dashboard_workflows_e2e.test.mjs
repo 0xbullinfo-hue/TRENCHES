@@ -76,9 +76,9 @@ test('V1.5 Workflow 1 [1/6]: No qualifying balance or stake -> FREE', async () =
   assert.equal(ent.permissions.canAccessProSignals, false);
 });
 
-test('V1.5 Workflow 1 [2/6]: >= $20 liquid $H42 -> MEMBER only (not PRO)', async () => {
+test('V1.5 Workflow 1 [2/6]: >= $25 liquid $H42 -> MEMBER only (not PRO)', async () => {
   const ent = await resolveWalletEntitlement(WALLET_A, {
-    mockHoldingTokens: 1_500_000, // ~$24.60
+    mockHoldingTokens: 1_600_000, // ~$26.24
     mockStakedTokens: 0,
     mockPriceUsd: 0.0000164,
   });
@@ -87,7 +87,7 @@ test('V1.5 Workflow 1 [2/6]: >= $20 liquid $H42 -> MEMBER only (not PRO)', async
   assert.equal(ent.permissions.canAccessProSignals, false);
 });
 
-test('V1.5 Workflow 1 [3/6]: < $20 liquid, no qualifying stake -> FREE', async () => {
+test('V1.5 Workflow 1 [3/6]: < $25 liquid, no qualifying stake -> FREE', async () => {
   const ent = await resolveWalletEntitlement(WALLET_A, {
     mockHoldingTokens: 500_000, // ~$8.20
     mockStakedTokens: 0,
@@ -97,18 +97,19 @@ test('V1.5 Workflow 1 [3/6]: < $20 liquid, no qualifying stake -> FREE', async (
   assert.equal(ent.permissions.canAccessTerminal, false);
 });
 
-test('V1.5 Workflow 1 [4/6]: >= $250 StakePoint stake -> PRO', async () => {
+test('V1.5 Workflow 1 [4/6]: >= $100 StakePoint stake (60+ day lock) -> PRO', async () => {
   const ent = await resolveWalletEntitlement(WALLET_A, {
     mockHoldingTokens: 2_000_000,
-    mockStakedTokens: 16_000_000, // ~$262.40
+    mockStakedTokens: 6_500_000, // ~$106.60
     mockPriceUsd: 0.0000164,
+    mockLockDays: 60,
   });
   assert.equal(ent.tier, 'pro');
   assert.equal(ent.permissions.canAccessTerminal, true);
   assert.equal(ent.permissions.canAccessProSignals, true);
 });
 
-test('V1.5 Workflow 1 [5/6]: $250 liquid without StakePoint stake -> MEMBER (never PRO)', async () => {
+test('V1.5 Workflow 1 [5/6]: $100+ liquid without StakePoint stake -> MEMBER (never PRO)', async () => {
   const ent = await resolveWalletEntitlement(WALLET_A, {
     mockHoldingTokens: 20_000_000, // ~$328 liquid
     mockStakedTokens: 0,
@@ -272,8 +273,8 @@ test('V1.5 Workflow 6: Admin campaign & submission API routes enforce authorizat
 
 const TEST_GENESIS_PRICE = 0.0000164;
 
-const MEMBER_THRESHOLD_TOKENS = Math.ceil(20 / TEST_GENESIS_PRICE);
-const PRO_THRESHOLD_TOKENS = Math.ceil(250 / TEST_GENESIS_PRICE);
+const MEMBER_THRESHOLD_TOKENS = Math.ceil(25 / TEST_GENESIS_PRICE);
+const PRO_THRESHOLD_TOKENS = Math.ceil(100 / TEST_GENESIS_PRICE);
 
 test('V1.6: Exact minimum liquid token quantity unlocks MEMBER', async () => {
   const ent = await resolveWalletEntitlement(WALLET_A, {
@@ -283,7 +284,7 @@ test('V1.6: Exact minimum liquid token quantity unlocks MEMBER', async () => {
   });
 
   assert.equal(ent.tier, 'member');
-  assert.ok(ent.memberEligibility.balanceUsd >= 20);
+  assert.ok(ent.memberEligibility.balanceUsd >= 25);
   assert.equal(ent.proEligibility.eligible, false);
   assert.equal(ent.permissions.canAccessTerminal, true);
   assert.equal(ent.permissions.canAccessProSignals, false);
@@ -297,7 +298,7 @@ test('V1.6: One token below MEMBER threshold remains FREE', async () => {
   });
 
   assert.equal(ent.tier, 'free');
-  assert.ok(ent.memberEligibility.balanceUsd < 20);
+  assert.ok(ent.memberEligibility.balanceUsd < 25);
   assert.equal(ent.permissions.canAccessTerminal, false);
 });
 
@@ -306,10 +307,11 @@ test('V1.6: Exact minimum StakePoint quantity unlocks PRO', async () => {
     mockHoldingTokens: 0,
     mockStakedTokens: PRO_THRESHOLD_TOKENS,
     mockPriceUsd: TEST_GENESIS_PRICE,
+    mockLockDays: 60,
   });
 
   assert.equal(ent.tier, 'pro');
-  assert.ok(ent.proEligibility.stakedUsd >= 250);
+  assert.ok(ent.proEligibility.stakedUsd >= 100);
   assert.equal(ent.permissions.canAccessProSignals, true);
 });
 
@@ -318,10 +320,11 @@ test('V1.6: One token below PRO stake threshold cannot unlock PRO', async () => 
     mockHoldingTokens: 0,
     mockStakedTokens: PRO_THRESHOLD_TOKENS - 1,
     mockPriceUsd: TEST_GENESIS_PRICE,
+    mockLockDays: 60,
   });
 
   assert.notEqual(ent.tier, 'pro');
-  assert.ok(ent.proEligibility.stakedUsd < 250);
+  assert.ok(ent.proEligibility.stakedUsd < 100);
   assert.equal(ent.permissions.canAccessProSignals, false);
 });
 
@@ -346,13 +349,13 @@ const V17_TEST_GENESIS_PRICE = 0.0000164;
 
 const MEMBER_THRESHOLD_RAW = BigInt(
   Math.ceil(
-    20 / (V17_TEST_GENESIS_PRICE / Math.pow(10, TOKEN_DECIMALS))
+    25 / (V17_TEST_GENESIS_PRICE / Math.pow(10, TOKEN_DECIMALS))
   )
 );
 
 const PRO_THRESHOLD_RAW = BigInt(
   Math.ceil(
-    250 / (V17_TEST_GENESIS_PRICE / Math.pow(10, TOKEN_DECIMALS))
+    100 / (V17_TEST_GENESIS_PRICE / Math.pow(10, TOKEN_DECIMALS))
   )
 );
 

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Filter, LayoutGrid, List, RotateCcw, Search, X } from 'lucide-react';
 
 export type WorkspaceFilterTab = 'ALL' | 'PINNED' | 'MOVERS' | 'NEW';
-export type WorkspaceSortKey = 'PRIORITY' | 'MCAP' | 'CHANGE' | 'NEWEST';
+export type WorkspaceSortKey = 'PRIORITY' | 'MCAP' | 'CHANGE' | 'NEWEST' | 'TICKER' | 'STATUS';
 export type WorkspaceViewMode = 'GRID' | 'TABLE';
 
 export interface WorkspaceFilterState {
@@ -62,12 +62,12 @@ export const WorkspaceFilterBar: React.FC<WorkspaceFilterBarProps> = ({
   return (
     <div
       data-testid={`filter-bar-${workspaceId.toLowerCase()}`}
-      className="rounded-xl bg-surface border border-border-default p-4 space-y-3"
+      className="bg-surface border border-default rounded-card p-5 space-y-3"
     >
       {/* Row 1: Search Input + Status Pills + Sort + View Mode */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="relative flex-1 min-w-0">
-          <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-text-tertiary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             data-testid={`search-input-${workspaceId.toLowerCase()}`}
@@ -75,14 +75,14 @@ export const WorkspaceFilterBar: React.FC<WorkspaceFilterBarProps> = ({
             value={state.searchQuery}
             onChange={(e) => onChange({ searchQuery: e.target.value })}
             placeholder={searchPlaceholder}
-            className="w-full h-9 pl-9 pr-8 rounded-lg bg-surface-card border border-border-default focus:border-brand font-sans text-xs text-white placeholder:text-dim focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="w-full h-10 pl-9 pr-8 rounded-input bg-input border border-default focus:border-accent font-sans text-xs text-text-primary placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2"
           />
           {state.searchQuery && (
             <button
               type="button"
               onClick={() => onChange({ searchQuery: '' })}
               aria-label="Clear search query"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-white p-0.5 cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary p-0.5 rounded cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -91,7 +91,7 @@ export const WorkspaceFilterBar: React.FC<WorkspaceFilterBarProps> = ({
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* Segmented Category Pills */}
-          <div className="h-9 inline-flex items-center bg-surface-card border border-border-default rounded-lg p-1 font-sans text-xs">
+          <div className="h-10 inline-flex items-center bg-input border border-default rounded-input p-1 font-sans text-xs">
             {filterPills.map((pill) => {
               const isActive = state.activeFilter === pill.id;
               return (
@@ -100,10 +100,10 @@ export const WorkspaceFilterBar: React.FC<WorkspaceFilterBarProps> = ({
                   type="button"
                   data-testid={`filter-pill-${workspaceId.toLowerCase()}-${pill.id.toLowerCase()}`}
                   onClick={() => onChange({ activeFilter: pill.id })}
-                  className={`h-7 px-2.5 rounded-md font-bold cursor-pointer transition-colors text-xs ${
+                  className={`h-8 px-2.5 rounded-badge font-bold cursor-pointer transition-colors text-xs focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
                     isActive
-                      ? 'bg-brand text-canvas'
-                      : 'text-muted hover:text-white'
+                      ? 'bg-elevated text-mint-400 border border-accent'
+                      : 'text-text-secondary hover:text-text-primary border border-transparent'
                   }`}
                 >
                   {pill.label}
@@ -113,33 +113,35 @@ export const WorkspaceFilterBar: React.FC<WorkspaceFilterBarProps> = ({
           </div>
 
           {/* Sort Dropdown */}
-          <div className="h-9 inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-surface-card border border-border-default font-sans text-xs text-muted">
-            <Filter className="w-3.5 h-3.5 text-brand shrink-0" />
+          <div className="h-10 inline-flex items-center gap-1.5 px-2.5 rounded-input bg-input border border-default font-sans text-xs text-text-secondary">
+            <Filter className="w-3.5 h-3.5 text-mint-400 shrink-0" />
             <select
               data-testid={`sort-select-${workspaceId.toLowerCase()}`}
               aria-label="Sort calls"
               value={state.sortBy}
               onChange={(e) => onChange({ sortBy: e.target.value as WorkspaceSortKey })}
-              className="bg-transparent text-white font-semibold focus:outline-none cursor-pointer text-xs"
+              className="bg-transparent text-text-primary font-semibold focus:ring-2 focus:ring-focus focus:ring-offset-2 rounded cursor-pointer text-xs"
             >
               <option value="PRIORITY" className="bg-surface">Pinned &amp; Newest</option>
+              <option value="NEWEST" className="bg-surface">Newest First</option>
+              <option value="TICKER" className="bg-surface">Ticker A–Z</option>
+              <option value="STATUS" className="bg-surface">Status</option>
               <option value="MCAP" className="bg-surface">Market Cap</option>
               <option value="CHANGE" className="bg-surface">24h Gain</option>
-              <option value="NEWEST" className="bg-surface">Newest First</option>
             </select>
           </div>
 
           {/* View Mode Toggle */}
-          <div className="h-9 inline-flex items-center bg-surface-card border border-border-default rounded-lg p-1 font-sans text-xs">
+          <div className="h-10 inline-flex items-center bg-input border border-default rounded-input p-1 font-sans text-xs">
             <button
               type="button"
               data-testid={`view-grid-${workspaceId.toLowerCase()}`}
               onClick={() => onChange({ viewMode: 'GRID' })}
               aria-pressed={state.viewMode === 'GRID'}
-              className={`h-7 inline-flex items-center gap-1 px-2.5 rounded-md font-bold cursor-pointer transition-colors text-xs ${
+              className={`h-8 inline-flex items-center gap-1 px-2.5 rounded-badge font-bold cursor-pointer transition-colors text-xs focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
                 state.viewMode === 'GRID'
-                  ? 'bg-brand text-canvas'
-                  : 'text-muted hover:text-white'
+                  ? 'bg-elevated text-mint-400 border border-accent'
+                  : 'text-text-secondary hover:text-text-primary border border-transparent'
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
@@ -150,10 +152,10 @@ export const WorkspaceFilterBar: React.FC<WorkspaceFilterBarProps> = ({
               data-testid={`view-table-${workspaceId.toLowerCase()}`}
               onClick={() => onChange({ viewMode: 'TABLE' })}
               aria-pressed={state.viewMode === 'TABLE'}
-              className={`h-7 inline-flex items-center gap-1 px-2.5 rounded-md font-bold cursor-pointer transition-colors text-xs ${
+              className={`h-8 inline-flex items-center gap-1 px-2.5 rounded-badge font-bold cursor-pointer transition-colors text-xs focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
                 state.viewMode === 'TABLE'
-                  ? 'bg-brand text-canvas'
-                  : 'text-muted hover:text-white'
+                  ? 'bg-elevated text-mint-400 border border-accent'
+                  : 'text-text-secondary hover:text-text-primary border border-transparent'
               }`}
             >
               <List className="w-3.5 h-3.5" />
@@ -168,7 +170,7 @@ export const WorkspaceFilterBar: React.FC<WorkspaceFilterBarProps> = ({
               size="sm"
               data-testid={`reset-filters-${workspaceId.toLowerCase()}`}
               onClick={onReset}
-              className="h-9 px-2.5 font-mono text-xs font-bold text-brand hover:text-white border border-border-default hover:border-brand"
+              className="h-10 px-2.5 font-mono text-xs font-bold text-mint-400 hover:text-text-primary border border-default hover:border-accent"
             >
               <RotateCcw className="w-3 h-3 mr-1" />
               <span>Reset</span>
@@ -178,7 +180,7 @@ export const WorkspaceFilterBar: React.FC<WorkspaceFilterBarProps> = ({
       </div>
 
       {/* Row 2: Chain Filter Strip + Count Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border-default">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-default">
         <div className="flex items-center gap-1.5 flex-wrap">
           {FILTER_CHAINS.map((ch) => {
             const active = state.selectedChain === ch;
@@ -188,14 +190,14 @@ export const WorkspaceFilterBar: React.FC<WorkspaceFilterBarProps> = ({
                 type="button"
                 data-testid={`chain-${workspaceId.toLowerCase()}-${ch.toLowerCase()}`}
                 onClick={() => onChange({ selectedChain: ch })}
-                className={`h-7 px-2.5 rounded-md font-mono text-xs font-bold whitespace-nowrap border cursor-pointer transition-colors inline-flex items-center gap-1 tnum ${
+                className={`h-8 px-2.5 rounded-badge font-mono text-xs font-bold whitespace-nowrap border cursor-pointer transition-colors inline-flex items-center gap-1 tnum focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
                   active
-                    ? 'bg-brand text-canvas border-brand'
-                    : 'bg-surface-card hover:bg-surface-3 text-white border-border-default'
+                    ? 'bg-elevated text-mint-400 border-accent'
+                    : 'bg-graphite-850 hover:bg-elevated text-text-secondary hover:text-text-primary border-default'
                 }`}
               >
                 <span>{ch}</span>
-                <span className={`text-[11px] ${active ? 'text-canvas/80' : 'text-brand'}`}>
+                <span className={`text-[11px] ${active ? 'text-mint-300' : 'text-text-tertiary'}`}>
                   ({chainCounts[ch] ?? 0})
                 </span>
               </button>
@@ -203,8 +205,8 @@ export const WorkspaceFilterBar: React.FC<WorkspaceFilterBarProps> = ({
           })}
         </div>
 
-        <span className="font-mono text-xs text-muted tnum">
-          Showing <strong className="text-brand">{totalFilteredCount}</strong> calls
+        <span className="font-mono text-xs text-text-secondary tnum">
+          Showing <strong className="text-mint-400">{totalFilteredCount}</strong> calls
         </span>
       </div>
     </div>

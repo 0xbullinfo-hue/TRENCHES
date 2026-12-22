@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { cn } from './cn';
+import { getFocusableElements, handleFocusTrapKeyDown } from '@/lib/ui/focusTrap';
 
 export interface ModalProps {
   isOpen: boolean;
@@ -9,20 +10,6 @@ export interface ModalProps {
   children: React.ReactNode;
   className?: string;
   containerClassName?: string;
-}
-
-function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
-  if (!container) return [];
-  const candidates = container.querySelectorAll(
-    'button, a, input, select, textarea, [tabindex]'
-  );
-  return Array.from(candidates).filter((el) => {
-    const disabled = el.getAttribute('disabled') !== null || (el as unknown as { disabled?: boolean }).disabled;
-    const tabIndex = el.getAttribute('tabindex');
-    const isHidden = el.getAttribute('aria-hidden') === 'true';
-    if (disabled || isHidden || tabIndex === '-1') return false;
-    return true;
-  }) as HTMLElement[];
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -39,6 +26,8 @@ export const Modal: React.FC<ModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
       if (typeof document !== 'undefined' && document.activeElement) {
         previouslyFocusedElement.current = document.activeElement as HTMLElement;
       }
@@ -57,8 +46,20 @@ export const Modal: React.FC<ModalProps> = ({
 
       return () => {
         clearTimeout(timer);
-        if (previouslyFocusedElement.current && typeof previouslyFocusedElement.current.focus === 'function') {
-          previouslyFocusedElement.current.focus();
+        document.body.style.overflow = prevOverflow;
+        const target = previouslyFocusedElement.current;
+        if (target && target.isConnected !== false && typeof target.focus === 'function') {
+          target.focus();
+        } else if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+          const fallback = document.querySelector<HTMLElement>(
+            '[data-testid="header-wallet-control"], #main-content, main, header a, header button'
+          );
+          if (fallback && typeof fallback.focus === 'function') {
+            if ((fallback.tagName === 'MAIN' || fallback.id === 'main-content') && !fallback.hasAttribute('tabindex')) {
+              fallback.setAttribute('tabindex', '-1');
+            }
+            fallback.focus();
+          }
         }
       };
     }
@@ -75,27 +76,7 @@ export const Modal: React.FC<ModalProps> = ({
       }
 
       if (e.key === 'Tab' && modalRef.current) {
-        const focusables = getFocusableElements(modalRef.current);
-
-        if (focusables.length === 0) {
-          e.preventDefault();
-          return;
-        }
-
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-
-        if (e.shiftKey) {
-          if (document.activeElement === first || document.activeElement === modalRef.current) {
-            e.preventDefault();
-            last.focus();
-          }
-        } else {
-          if (document.activeElement === last) {
-            e.preventDefault();
-            first.focus();
-          }
-        }
+        handleFocusTrapKeyDown(e, modalRef.current);
       }
     };
 
@@ -111,23 +92,14 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      role="button"
-      tabIndex={-1}
-      aria-label="Close modal overlay"
+      role="presentation"
       className={cn(
-        'fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm',
+        'fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80',
         containerClassName
       )}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
-        }
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
-          if (e.target === e.currentTarget) {
-            onClose();
-          }
         }
       }}
     >
@@ -136,10 +108,10 @@ export const Modal: React.FC<ModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-label={ariaLabel}
+        aria-label={!titleId ? ariaLabel || 'Dialog' : ariaLabel}
         tabIndex={-1}
         className={cn(
-          'relative w-full max-w-lg rounded-xl border border-border-default bg-surface p-6 shadow-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+          'relative w-full max-w-lg rounded-card border border-default bg-surface p-6 focus:outline-none focus:ring-2 focus:ring-focus',
           className
         )}
       >

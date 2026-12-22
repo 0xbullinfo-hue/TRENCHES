@@ -5,8 +5,37 @@ import path from 'path';
 import crypto from 'crypto';
 
 const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3000';
+
+function readEnvLocal() {
+  const out = {};
+  try {
+    const envPath = path.join(process.cwd(), '.env.local');
+    if (!fs.existsSync(envPath)) return out;
+    const raw = fs.readFileSync(envPath, 'utf8');
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const idx = trimmed.indexOf('=');
+      if (idx <= 0) continue;
+      const k = trimmed.slice(0, idx).trim();
+      let v = trimmed.slice(idx + 1).trim();
+      if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+        v = v.slice(1, -1);
+      }
+      out[k] = v;
+    }
+  } catch {
+    // ignore
+  }
+  return out;
+}
+
+const ENV_LOCAL = readEnvLocal();
 const TEST_WALLET = 'TestWallet11111111111111111111111111111111111';
-const ADMIN_WALLET = 'FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e';
+const ADMIN_WALLET =
+  process.env.ADMIN_WALLET ||
+  ENV_LOCAL.ADMIN_WALLET ||
+  'FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e';
 
 function seedStakeDirect(walletAddress, amountRaw = '1200000000000000') {
   const dbPath = path.join(process.cwd(), 'data', 'db.json');
@@ -29,7 +58,10 @@ function seedStakeDirect(walletAddress, amountRaw = '1200000000000000') {
 }
 
 // Helper to create a signed session cookie matching active session secret
-function makeSessionCookie(wallet, secret = process.env.SESSION_SECRET || 'dev-only-session-secret-do-not-use-in-production') {
+function makeSessionCookie(
+  wallet,
+  secret = process.env.SESSION_SECRET || ENV_LOCAL.SESSION_SECRET || 'dev-only-session-secret-do-not-use-in-production'
+) {
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const payload = `${wallet}|${exp}`;
   const hmac = crypto.createHmac('sha256', secret).update(payload).digest('hex');
@@ -79,9 +111,26 @@ test('AC 27: /api/stake/mock does not exist (returns 404)', async () => {
   assert.equal(res.status, 404, 'Mock stake route must return 404 / not exist');
 });
 
-test('AC 26: POST /api/stake/confirm rejects invalid body or unconfirmed tx with 400', async () => {
+test('AC 26: POST /api/stake/confirm rejects invalid body or unconfirmed tx (fail-closed)', async () => {
   const cookie = makeSessionCookie(TEST_WALLET);
-  const res = await fetch(`${BASE_URL}/api/stake/confirm`, {
+
+  // 1. Missing/invalid parameters (< 90 days) must reject with 400
+  const invalidRes = await fetch(`${BASE_URL}/api/stake/confirm`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookie,
+    },
+    body: JSON.stringify({
+      amount_raw: '15243902439024390',
+      lock_days: 30,
+      tx_signature: 'invalid_tampered_signature_123',
+    }),
+  });
+  assert.equal(invalidRes.status, 400, 'Invalid lock_days (<90) must return 400');
+
+  // 2. Unconfirmed / malformed tx signature always rejects with 400 verification_failed
+  const badSigRes = await fetch(`${BASE_URL}/api/stake/confirm`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -93,9 +142,33 @@ test('AC 26: POST /api/stake/confirm rejects invalid body or unconfirmed tx with
       tx_signature: 'invalid_tampered_signature_123',
     }),
   });
-  assert.equal(res.status, 400, 'Tampered/unverified stake must return 400');
+  assert.equal(badSigRes.status, 400, 'Malformed/tampered tx_signature must return 400');
+  const badSigData = await badSigRes.json();
+  assert.equal(badSigData.error, 'verification_failed');
+
+  // 3. Valid-format unconfirmed tx fails closed (400 verification_failed or 503 BLOCKED if StakePoint unconfigured)
+  const res = await fetch(`${BASE_URL}/api/stake/confirm`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookie,
+    },
+    body: JSON.stringify({
+      amount_raw: '15243902439024390',
+      lock_days: 90,
+      tx_signature: '1'.repeat(88),
+    }),
+  });
   const data = await res.json();
-  assert.equal(data.error, 'verification_failed');
+  assert.equal(res.ok, false, 'Unconfirmed stake must never succeed');
+  if ((ENV_LOCAL.NEXT_PUBLIC_STAKEPOINT_POOL_ID || process.env.NEXT_PUBLIC_STAKEPOINT_POOL_ID || '').trim()) {
+    assert.equal(res.status, 400, 'Unconfirmed stake must return 400 when pool configured');
+    assert.equal(data.error, 'verification_failed');
+  } else {
+    assert.equal(res.status, 503, 'Unconfigured StakePoint pool must fail closed with 503 BLOCKED');
+    assert.equal(data.error, 'stakepoint_not_configured');
+    assert.equal(data.status, 'BLOCKED');
+  }
 });
 
 test('AC 1: Non-admin user hitting /admin/ledger/new or /api/admin/ledger returns 404', async () => {
@@ -226,8 +299,8 @@ test('AC 28: Dashboard staking card carries "Powered by StakePoint."', () => {
   assert.ok(cardSrc.includes('Powered by StakePoint'), 'Dashboard staking card must include Powered by StakePoint');
 });
 
-test('AC 24: Non-pro user attempting to create pro session returns 403 not_eligible', async () => {
-  const freeWallet = 'FreeWallet9999999999999999999999999999999999';
+test('AC 24: Non-pro user attempting to create pro session fails closed (403 not_eligible or 503 oracle unavailable)', async () => {
+  const freeWallet = '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU';
   const cookie = makeSessionCookie(freeWallet);
 
   const res = await fetch(`${BASE_URL}/api/verification/session`, {
@@ -239,9 +312,15 @@ test('AC 24: Non-pro user attempting to create pro session returns 403 not_eligi
     body: JSON.stringify({ target_tier: 'pro' }),
   });
 
-  assert.equal(res.status, 403);
+  assert.equal(res.ok, false, 'Non-pro wallet must never obtain a pro verification session');
+  assert.ok([403, 503].includes(res.status), `Expected 403 not_eligible or 503 oracle unavailable, got ${res.status}`);
   const data = await res.json();
-  assert.equal(data.error, 'not_eligible');
+  assert.equal(data.session_id, undefined, 'Failed entitlement check must not mint a verification session');
+  if (res.status === 403) {
+    assert.equal(data.error, 'not_eligible');
+  } else {
+    assert.equal(data.error, 'entitlement_unavailable');
+  }
 });
 
 test('AC 20 & 32: Pro user verification session creation and 10-minute expiry', async () => {
@@ -268,6 +347,15 @@ test('AC 20 & 32: Pro user verification session creation and 10-minute expiry', 
     },
     body: JSON.stringify({ target_tier: 'pro' }),
   });
+
+  if (res.status === 503) {
+    // Live pre-launch / oracle-outage fail-closed: under D1, even ADMIN_WALLET must fail closed instead of forging PRO
+    const outageData = await res.json();
+    assert.equal(outageData.error, 'entitlement_unavailable');
+    assert.equal(outageData.retryable, true);
+    assert.equal(outageData.session_id, undefined);
+    return;
+  }
 
   assert.equal(res.status, 200);
   const data = await res.json();

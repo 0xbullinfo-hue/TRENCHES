@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server';
+import crypto from 'crypto';
 import { tierFor, allocationCap, calculateRequiredTokens, MEMBER_USD_TARGET, PRO_USD_TARGET, DEFAULT_GENESIS_USD_PRICE, TIERS, TierId } from '@/lib/tiers';
-import { resolveTier } from '@/server/db';
+import { resolveWalletEntitlement } from '@/server/entitlements';
 import {
   ADMIN_WALLET,
   GENESIS_MINT,
@@ -10,7 +11,9 @@ import {
 import {
   AlphaRecord,
   alphasForTier,
+  appendAlphaLifecycleEvent,
   buildTakeProfits,
+  deriveLifecycleState,
   formatCompactUsd,
   loadCallsRegistry,
   resolveDestinations,
@@ -20,14 +23,20 @@ import {
   withRegistryLock,
   buildCallers,
 } from '@/server/alphas-data';
-import { verifyAdminAuth, verifyWalletAuth } from '@/server/auth';
+import { getAuthSession, verifyAdminAuth, verifyWalletAuth } from '@/server/auth';
+import {
+  finalizeSubmissionPublication,
+  recordPublicationIntent,
+  recordSubmissionReconcileMarker,
+  verifySourceSubmissionForPublish,
+} from '@/server/alpha-submissions';
 import { clientIp, rateLimit } from '@/server/ratelimit';
-import { readGenesisBalanceCached } from '@/server/genesis';
-import { notifyNewCall, dispatchDelayedMemberCalls } from '@/server/telegram';
+import { notifyNewCall } from '@/server/telegram';
 import { getMarketData } from '@/server/market-data';
 import { hydrateAlphaItems } from '@/server/market-view';
 import type {
   AlphaCategory,
+  AlphaLifecycleState,
   AlphasErr,
   AlphasOk,
   ArtMotif,
@@ -42,6 +51,18 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60; // lets the post-response Telegram fan-out finish on serverless hosts
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
+
+class ConflictError extends Error {
+  statusCode = 409 as const;
+}
+
+class NotFoundError extends Error {
+  statusCode = 404 as const;
+}
+
+class BadRequestError extends Error {
+  statusCode = 400 as const;
+}
 
 const MOTIFS: ArtMotif[] = [
   'pill',
@@ -101,16 +122,48 @@ function tooMany(retryAfter: number) {
 
 const storeDown = () => err(502, 'STORE_UNAVAILABLE', 'Calls store unavailable. Retry shortly.');
 
+async function buildAdminMutationAlphasResponse(wallet: string, registry: AlphaRecord[]) {
+  const isAdmin = isAdminWallet(wallet);
+  const entitlement = await resolveWalletEntitlement(wallet);
+  const resolvedTierId: TierId =
+    entitlement.membershipTier === 'pro'
+      ? 'PRO'
+      : entitlement.membershipTier === 'member'
+      ? 'LAB_MEMBER'
+      : 'LOCKED';
+  const items =
+    resolvedTierId === 'LOCKED' && !isAdmin
+      ? []
+      : await hydrateAlphaItems(
+          await alphasForTier(resolvedTierId, Date.now(), registry, isAdmin, false)
+        );
+  const adminItems = await hydrateAlphaItems(
+    await alphasForTier('PRO', Date.now(), registry, true, true)
+  );
+  return { ok: true, items, adminItems };
+}
+
 export async function GET(req: NextRequest) {
   const ipLimit = await rateLimit(`get:ip:${clientIp(req)}`, 60, 60);
   if (!ipLimit.ok) return tooMany(ipLimit.retryAfter);
 
+  const hasWalletHeaders = Boolean(
+    req.headers.get('x-wallet') ||
+      req.headers.get('x-signature') ||
+      req.headers.get('x-timestamp')
+  );
   const auth = verifyWalletAuth(req);
-  if (!auth.ok) {
+  let wallet = auth.ok ? auth.wallet : undefined;
+  if (!wallet && !hasWalletHeaders) {
+    const session = await getAuthSession(req);
+    if (session?.wallet) {
+      wallet = session.wallet;
+    }
+  }
+  if (!wallet) {
     return err(401, 'UNAUTHORIZED', auth.error || 'Cryptographic wallet signature authentication required.');
   }
 
-  const wallet = auth.wallet!;
   if (!isBase58Address(wallet)) {
     return err(400, 'BAD_REQUEST', 'Invalid base58 Solana wallet address');
   }
@@ -127,30 +180,33 @@ export async function GET(req: NextRequest) {
       `Only Master Admin (${ADMIN_WALLET}) is authorized for admin scope.`
     );
   }
-  let balance = 0;
-  try {
-    balance = await readGenesisBalanceCached(wallet);
-  } catch {
-    // Fail CLOSED for everyone, admin included
-    return err(502, 'RPC_UNAVAILABLE', 'Solana RPC unavailable. Retry shortly.');
-  }
-
-  const userTier = await resolveTier(wallet);
-  if (!isAdmin && userTier === 'free') {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: 'ACCESS_DENIED_ZERO_BALANCE',
-        message: `Access restricted. Holding at least $20 worth of $H42 (${GENESIS_MINT}) or staking $250 on StakePoint is required.`,
-        balance,
-        items: [],
-      },
-      { status: 403, headers: NO_STORE }
-    );
+  const entitlement = await resolveWalletEntitlement(wallet);
+  const balance = entitlement.memberEligibility.balanceTokens;
+  const userTier = entitlement.membershipTier;
+  if (scope !== 'admin' && !isAdmin) {
+    if (userTier === 'unknown') {
+      return err(
+        502,
+        'RPC_UNAVAILABLE',
+        entitlement.downgradeReason || 'On-chain eligibility verification is temporarily unavailable. Retry shortly.'
+      );
+    }
+    if (userTier === 'free') {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'ACCESS_DENIED_ZERO_BALANCE',
+          message: `Access restricted. Holding at least $25 worth of $H42 (${GENESIS_MINT}) or staking $100 on StakePoint for 60 days is required.`,
+          balance,
+          items: [],
+        },
+        { status: 403, headers: NO_STORE }
+      );
+    }
   }
 
   const requestedCallType = req.nextUrl.searchParams.get('callType')?.toUpperCase() as CallType | undefined;
-  if (requestedCallType && !isAdmin) {
+  if (requestedCallType && scope !== 'admin' && !isAdmin) {
     if (requestedCallType === 'WATCHLIST' || requestedCallType === 'MAX_ALPHA') {
       if (userTier !== 'pro') {
         return err(403, 'FORBIDDEN', `Access restricted. PRO membership is required to access ${requestedCallType}.`);
@@ -158,7 +214,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const resolvedTierId: TierId = isAdmin || userTier === 'pro' ? 'PRO' : userTier === 'member' ? 'LAB_MEMBER' : 'LOCKED';
+  const resolvedTierId: TierId = userTier === 'pro' ? 'PRO' : userTier === 'member' ? 'LAB_MEMBER' : 'LOCKED';
   const tier = TIERS[resolvedTierId];
   let registry;
   try {
@@ -166,7 +222,10 @@ export async function GET(req: NextRequest) {
   } catch {
     return storeDown();
   }
-  const baseItems = await alphasForTier(tier.id, Date.now(), registry, isAdmin, false);
+  const baseItems =
+    resolvedTierId === 'LOCKED' && !isAdmin
+      ? []
+      : await alphasForTier(tier.id, Date.now(), registry, isAdmin, false);
 
   // Wire validated market telemetry into calls. Every item is labelled LIVE / CACHED / STALE /
   // UNAVAILABLE / MANUAL so the UI never presents recorded or stale numbers as live provider data.
@@ -175,9 +234,10 @@ export async function GET(req: NextRequest) {
     items = items.filter((it) => it.callType === requestedCallType);
   }
 
-  const adminItems = isAdmin
-    ? await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), registry, true, true))
-    : undefined;
+  const adminItems =
+    isAdmin && scope === 'admin'
+      ? await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), registry, true, true))
+      : undefined;
 
   let verifiedUsersCount = 0;
   try {
@@ -190,7 +250,7 @@ export async function GET(req: NextRequest) {
   const body: AlphasOk = {
     ok: true,
     tier: tier.id,
-    tierLabel: isAdmin ? 'Master Admin' : tier.label,
+    tierLabel: tier.label,
     multiplier: tier.multiplier,
     allocationCap: allocationCap(tier),
     balance,
@@ -204,15 +264,6 @@ export async function GET(req: NextRequest) {
     serverTime: new Date().toISOString(),
     verifiedUsersCount,
   };
-
-  after(() => {
-    dispatchDelayedMemberCalls().catch((e) =>
-      console.error(
-        '[TrenchLabs API] Background delayed member dispatch error:',
-        e
-      )
-    );
-  });
 
   return NextResponse.json(body, { headers: NO_STORE });
 }
@@ -327,7 +378,18 @@ export async function POST(req: NextRequest) {
     const takeProfits = buildTakeProfits(entryMcUsd, currentMcUsd, multipliers);
 
     const pinned = Boolean(payload.pinned);
-    const publishStatus: PublicationStatus = normalizePublishStatus(payload.publishStatus) ?? 'PUBLISHED';
+    let publishStatus: PublicationStatus = 'DRAFT';
+    if (payload.publishStatus !== undefined) {
+      const normalizedPub = normalizePublishStatus(payload.publishStatus);
+      if (!normalizedPub) {
+        return err(
+          400,
+          'BAD_REQUEST',
+          'Invalid publishStatus; expected PUBLISHED, DRAFT, or ARCHIVED'
+        );
+      }
+      publishStatus = normalizedPub;
+    }
     const explicitDestinations = normalizeDestinations(payload.destinations);
     let callType: CallType = 'ALPHA';
     if (explicitDestinations) {
@@ -387,6 +449,21 @@ export async function POST(req: NextRequest) {
                     href: `https://dexscreener.com/search?q=${encodeURIComponent(ca)}`,
                   },
                 ];
+
+    const sourceSubmissionId =
+      typeof payload.sourceSubmissionId === 'string' && payload.sourceSubmissionId.trim()
+        ? payload.sourceSubmissionId.trim()
+        : null;
+    if (sourceSubmissionId) {
+      const subCheck = await verifySourceSubmissionForPublish(sourceSubmissionId);
+      if (!subCheck.ok) {
+        return err(
+          subCheck.statusCode,
+          'BAD_REQUEST',
+          subCheck.message
+        );
+      }
+    }
 
     const newRecord: AlphaRecord = {
       id: `${rawTicker.toLowerCase().replace(/[^a-z0-9]/g, '')}-${Date.now().toString(36)}`,
@@ -463,22 +540,71 @@ export async function POST(req: NextRequest) {
       callerWinRate: '—',
       deployedVia: 'https://trenchlabshq.xyz',
       spotlightRank: pinned ? 1 : undefined,
-      serialTag:
-        payload.serialTag ||
-        `EXP${String((await loadCallsRegistry()).length + 1).padStart(2, '0')}`,
+      serialTag: payload.serialTag ? String(payload.serialTag).trim() : undefined,
+      contributorAttribution:
+        typeof payload.contributorAttribution === 'string' && payload.contributorAttribution.trim()
+          ? payload.contributorAttribution.trim().slice(0, 48)
+          : null,
+      ...(sourceSubmissionId ? { sourceSubmissionId } : {}),
+      lifecycleState: 'ACTIVE',
+      lifecycleEvents: [
+        {
+          id: `init:${Date.now()}`,
+          state: 'ACTIVE',
+          at: new Date().toISOString(),
+          note: publishStatus === 'PUBLISHED' ? 'Published' : 'Created',
+          actor: 'ADMIN',
+        },
+      ],
       sparkline: [],
       art: {
-        bgFrom: '#161C24',
-        bgTo: '#0A0E13',
-        accent: '#34D399',
-        secondary: '#6EE7B7',
+        bgFrom: 'var(--graphite-800)',
+        bgTo: 'var(--graphite-900)',
+        accent: 'var(--mint-400)',
+        secondary: 'var(--mint-300)',
         motif,
         badgeText: pinned ? 'PINNED CALL' : chain,
       },
     };
 
+    const actualPublishStatus = resolvePublishStatus(newRecord);
+    if (sourceSubmissionId && actualPublishStatus === 'PUBLISHED') {
+      const intentRes = await recordPublicationIntent({
+        submissionId: sourceSubmissionId,
+        attemptId: crypto.randomUUID(),
+        callId: newRecord.id,
+      });
+      if (!intentRes.ok) {
+        return err(
+          intentRes.statusCode,
+          intentRes.statusCode === 409 ? 'CONFLICT' : 'BAD_REQUEST',
+          intentRes.message
+        );
+      }
+    }
+
     const saveRes = await withRegistryLock(async () => {
       const current = await loadCallsRegistry();
+      if (sourceSubmissionId) {
+        const duplicateSource = current.find(
+          (c) => (c as { sourceSubmissionId?: string | null }).sourceSubmissionId === sourceSubmissionId
+        );
+        if (duplicateSource) {
+          throw new ConflictError(
+            `Submission ${sourceSubmissionId} has already been linked to Alpha call ${duplicateSource.id}.`
+          );
+        }
+        const subCheck = await verifySourceSubmissionForPublish(sourceSubmissionId);
+        if (!subCheck.ok) {
+          if (subCheck.statusCode === 404) {
+            throw new NotFoundError(subCheck.message);
+          }
+          throw new ConflictError(subCheck.message);
+        }
+      }
+      if (!newRecord.serialTag) {
+        newRecord.serialTag = `EXP${String(current.length + 1).padStart(2, '0')}`;
+      }
       const updated = [newRecord, ...current];
       return await saveCallsRegistry(updated);
     });
@@ -487,22 +613,64 @@ export async function POST(req: NextRequest) {
       return err(500, 'STORE_UNAVAILABLE', `Persistence failed: ${saveRes.error}`);
     }
 
-    // Push to Telegram subscribers AFTER the response is sent (only when published, never for drafts).
-    if (publishStatus === 'PUBLISHED') {
-      after(() => notifyNewCall(newRecord).catch((e) => console.error('[TrenchLabs] Telegram fan-out failed:', e)));
+    let reconciliationPending = false;
+    if (sourceSubmissionId && actualPublishStatus === 'PUBLISHED') {
+      try {
+        await recordSubmissionReconcileMarker(sourceSubmissionId, newRecord.id);
+        await finalizeSubmissionPublication({
+          submissionId: sourceSubmissionId,
+          callId: newRecord.id,
+          adminWallet: ADMIN_WALLET,
+        });
+      } catch (finErr) {
+        reconciliationPending = true;
+        console.error('[Alphas POST] Submission provenance finalization failed after Alpha commit:', finErr);
+      }
     }
 
     const updatedRegistry = await loadCallsRegistry();
+    // Push to Telegram subscribers AFTER the response is sent (only when published, never for drafts).
+    if (actualPublishStatus === 'PUBLISHED') {
+      try {
+        after(() =>
+          notifyNewCall(newRecord, { registry: updatedRegistry }).catch((e) =>
+            console.error('[TrenchLabs] Telegram fan-out failed:', e)
+          )
+        );
+      } catch {
+        // Fallback when invoked outside Next.js request async scope (e.g. direct route unit tests)
+        void notifyNewCall(newRecord, { registry: updatedRegistry }).catch((e) =>
+          console.error('[TrenchLabs] Telegram fan-out failed:', e)
+        );
+      }
+    }
+
     return NextResponse.json(
       {
-        ok: true,
-        items: await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), updatedRegistry, true, false)),
-        adminItems: await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), updatedRegistry, true, true)),
+        ...(await buildAdminMutationAlphasResponse(ADMIN_WALLET, updatedRegistry)),
+        ...(reconciliationPending
+          ? {
+              reconciliationPending: true,
+              warning: 'Alpha call published; submission provenance reconciliation pending.',
+            }
+          : {}),
       },
       { headers: NO_STORE }
     );
   } catch (e) {
-    return err(400, 'BAD_REQUEST', (e as Error).message || 'Invalid request body');
+    if (e instanceof BadRequestError) {
+      return err(400, 'BAD_REQUEST', e.message);
+    }
+    if (e instanceof ConflictError) {
+      return err(409, 'CONFLICT', e.message);
+    }
+    if (e instanceof NotFoundError) {
+      return err(404, 'BAD_REQUEST', e.message);
+    }
+    if (e instanceof SyntaxError) {
+      return err(400, 'BAD_REQUEST', 'Malformed JSON request body');
+    }
+    return err(500, 'STORE_UNAVAILABLE', (e as Error).message || 'Persistence error');
   }
 }
 
@@ -554,6 +722,15 @@ export async function PATCH(req: NextRequest) {
 
       if (typeof payload.ca === 'string' && payload.ca.trim()) {
         const newCa = payload.ca.trim();
+        if (target.chain === 'SOL' && !isBase58Address(newCa)) {
+          throw new Error('Invalid Solana token contract address format');
+        }
+        if (
+          ['ETH', 'BASE', 'BSC', 'AVAX'].includes(target.chain) &&
+          !/^0x[a-fA-F0-9]{40}$/.test(newCa)
+        ) {
+          throw new Error(`Invalid EVM token contract address for chain ${target.chain}`);
+        }
         target.ca = newCa;
         // Regenerate default DEX links for new CA
         if (target.chain === 'SOL') {
@@ -599,7 +776,11 @@ export async function PATCH(req: NextRequest) {
       }
 
       if (typeof payload.stopLoss === 'string' && payload.stopLoss.trim()) {
-        target.stopLoss = payload.stopLoss.trim().slice(0, 32);
+        const nextSl = payload.stopLoss.trim().slice(0, 32);
+        if (nextSl.startsWith('+') || /^\+?\d+%\s*TP/i.test(nextSl)) {
+          throw new Error('Stop loss cannot be a positive percentage target');
+        }
+        target.stopLoss = nextSl;
       }
 
       if (typeof payload.status === 'string') {
@@ -746,11 +927,88 @@ export async function PATCH(req: NextRequest) {
         target.outcome = payload.outcome;
       }
 
-      const nextPubStatus = normalizePublishStatus(payload.publishStatus);
+      if (typeof payload.contributorAttribution === 'string') {
+        target.contributorAttribution = payload.contributorAttribution.trim().slice(0, 48) || null;
+      }
+
+      const validLifecycleStates: AlphaLifecycleState[] = [
+        'ACTIVE',
+        'TP_PARTIAL',
+        'CLOSED_PROFIT',
+        'CLOSED_LOSS',
+        'INVALIDATED',
+      ];
+      const requestedLifecycle =
+        typeof payload.lifecycleState === 'string' &&
+        validLifecycleStates.includes(payload.lifecycleState.toUpperCase() as AlphaLifecycleState)
+          ? (payload.lifecycleState.toUpperCase() as AlphaLifecycleState)
+          : undefined;
+      const nextLifecycleState =
+        requestedLifecycle ??
+        deriveLifecycleState({
+          outcome: target.outcome,
+          status: target.status,
+          takeProfits: target.takeProfits,
+        });
+      const prevLifecycleState = deriveLifecycleState(registry[idx]);
+      if (
+        requestedLifecycle ||
+        nextLifecycleState !== prevLifecycleState ||
+        typeof payload.toggleTpIndex === 'number' ||
+        payload.outcome !== undefined
+      ) {
+        target.lifecycleState = nextLifecycleState;
+        target.lifecycleEvents = appendAlphaLifecycleEvent(
+          target,
+          nextLifecycleState,
+          typeof payload.lifecycleNote === 'string' && payload.lifecycleNote.trim()
+            ? payload.lifecycleNote.trim().slice(0, 140)
+            : undefined,
+          'ADMIN'
+        );
+      }
+
+      let nextPubStatus: PublicationStatus | undefined = undefined;
+      if (payload.publishStatus !== undefined) {
+        nextPubStatus = normalizePublishStatus(payload.publishStatus);
+        if (!nextPubStatus) {
+          throw new BadRequestError(
+            'Invalid publishStatus; expected PUBLISHED, DRAFT, or ARCHIVED'
+          );
+        }
+      }
       let newlyPublished: AlphaRecord | null = null;
       if (nextPubStatus) {
         target.publishStatus = nextPubStatus;
         if (nextPubStatus === 'PUBLISHED') {
+          if (!wasPublished && target.sourceSubmissionId) {
+            const conflictingPublished = registry.find(
+              (c) =>
+                c.id !== target.id &&
+                (c as { sourceSubmissionId?: string | null }).sourceSubmissionId ===
+                  target.sourceSubmissionId &&
+                resolvePublishStatus(c) === 'PUBLISHED'
+            );
+            if (conflictingPublished) {
+              throw new ConflictError(
+                `Submission ${target.sourceSubmissionId} has already been published as ${conflictingPublished.id}.`
+              );
+            }
+            const subCheck = await verifySourceSubmissionForPublish(target.sourceSubmissionId);
+            if (!subCheck.ok) {
+              if (subCheck.statusCode === 404) throw new NotFoundError(subCheck.message);
+              throw new ConflictError(subCheck.message);
+            }
+            const intentRes = await recordPublicationIntent({
+              submissionId: target.sourceSubmissionId,
+              attemptId: crypto.randomUUID(),
+              callId: target.id,
+            });
+            if (!intentRes.ok) {
+              if (intentRes.statusCode === 404) throw new NotFoundError(intentRes.message);
+              throw new ConflictError(intentRes.message);
+            }
+          }
           if (!target.publishedAt) target.publishedAt = new Date().toISOString();
           if (!payload.statusLabel) {
             target.statusLabel = target.pinned ? 'PRIORITY CALL' : 'LIVE CALL';
@@ -775,24 +1033,66 @@ export async function PATCH(req: NextRequest) {
       return err(500, 'STORE_UNAVAILABLE', `Persistence failed: ${lockResult.saveRes.error}`);
     }
 
+    let reconciliationPending = false;
+    const updatedRegistry = await loadCallsRegistry();
     if (lockResult.newlyPublished) {
       const recordToNotify = lockResult.newlyPublished;
-      after(() => notifyNewCall(recordToNotify).catch((e) => console.error('[TrenchLabs] Telegram fan-out failed:', e)));
+      if (recordToNotify.sourceSubmissionId) {
+        try {
+          await recordSubmissionReconcileMarker(recordToNotify.sourceSubmissionId, recordToNotify.id);
+          await finalizeSubmissionPublication({
+            submissionId: recordToNotify.sourceSubmissionId,
+            callId: recordToNotify.id,
+            adminWallet: ADMIN_WALLET,
+          });
+        } catch (finErr) {
+          reconciliationPending = true;
+          console.error('[Alphas PATCH/PUT] Submission provenance finalization failed after commit:', finErr);
+        }
+      }
+      try {
+        after(() =>
+          notifyNewCall(recordToNotify, { registry: updatedRegistry }).catch((e) =>
+            console.error('[TrenchLabs] Telegram fan-out failed:', e)
+          )
+        );
+      } catch {
+        void notifyNewCall(recordToNotify, { registry: updatedRegistry }).catch((e) =>
+          console.error('[TrenchLabs] Telegram fan-out failed:', e)
+        );
+      }
     }
 
-    const updatedRegistry = await loadCallsRegistry();
     return NextResponse.json(
       {
-        ok: true,
-        items: await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), updatedRegistry, true, false)),
-        adminItems: await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), updatedRegistry, true, true)),
+        ...(await buildAdminMutationAlphasResponse(ADMIN_WALLET, updatedRegistry)),
+        ...(reconciliationPending
+          ? {
+              reconciliationPending: true,
+              warning: 'Alpha call published; submission provenance reconciliation pending.',
+            }
+          : {}),
       },
       { headers: NO_STORE }
     );
   } catch (e) {
-    return err(400, 'BAD_REQUEST', (e as Error).message || 'Invalid PATCH payload');
+    if (e instanceof BadRequestError) {
+      return err(400, 'BAD_REQUEST', e.message);
+    }
+    if (e instanceof ConflictError) {
+      return err(409, 'CONFLICT', e.message);
+    }
+    if (e instanceof NotFoundError) {
+      return err(404, 'BAD_REQUEST', e.message);
+    }
+    if (e instanceof SyntaxError) {
+      return err(400, 'BAD_REQUEST', 'Malformed JSON request body');
+    }
+    return err(500, 'STORE_UNAVAILABLE', (e as Error).message || 'Invalid PATCH payload');
   }
 }
+
+export const PUT = PATCH;
 
 /** DELETE /api/alphas — Admin deletes a trade call (Cryptographically Verified, Request-Bound) */
 export async function DELETE(req: NextRequest) {
@@ -825,11 +1125,7 @@ export async function DELETE(req: NextRequest) {
 
     const updatedRegistry = await loadCallsRegistry();
     return NextResponse.json(
-      {
-        ok: true,
-        items: await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), updatedRegistry, true, false)),
-        adminItems: await hydrateAlphaItems(await alphasForTier('PRO', Date.now(), updatedRegistry, true, true)),
-      },
+      await buildAdminMutationAlphasResponse(ADMIN_WALLET, updatedRegistry),
       { headers: NO_STORE }
     );
   } catch (e) {

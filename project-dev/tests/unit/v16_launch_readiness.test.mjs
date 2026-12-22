@@ -61,8 +61,12 @@ const { PATCH: patchAdminSubmissionRoute } = await import('../../src/app/api/adm
 const { signSession, SESSION_COOKIE_NAME } = await import('../../src/server/auth.ts');
 const { ADMIN_WALLET, GENESIS_MINT } = await import('../../src/lib/config.ts');
 const { computePerformanceStats } = await import('../../src/lib/ledger/performance-stats.ts');
-const { createStake } = await import('../../src/server/db.ts');
 const { resolveWalletEntitlement } = await import('../../src/server/entitlements.ts');
+const dbModule = await import('../../src/server/db.ts');
+const { createLiveStakeRpcMock } = await import('../helpers/stakepoint-fixtures.mjs');
+
+const v16StakeMock = createLiveStakeRpcMock();
+v16StakeMock.applyEnv();
 
 const FREE_KP = Keypair.generate();
 const MEMBER_KP = Keypair.generate();
@@ -97,12 +101,16 @@ function withAlphasMockFetch(extraHandler) {
   globalThis.fetch = async (url, init = {}) => {
     const urlStr = String(url);
     const bodyStr = init?.body ? String(init.body) : '';
+    if (bodyStr.includes('getAccountInfo')) {
+      const stakeResp = v16StakeMock.handleRpc(JSON.parse(bodyStr));
+      if (stakeResp) return stakeResp;
+    }
     if (bodyStr.includes('getTokenAccountsByOwner')) {
       const parsed = JSON.parse(bodyStr);
       const owner = parsed?.params?.[0];
       const uiAmount =
         owner === MEMBER_WALLET
-          ? 1_500_000
+          ? 1_600_000 // ~$26.24 >= $25 Member threshold
           : owner === PRO_WALLET
             ? 0
             : owner === ADMIN_WALLET
@@ -229,11 +237,11 @@ test('V1.6 Fix D [3/6]: Authenticated MEMBER retrieves ALPHA (200) but gets 403 
 });
 
 test('V1.6 Fix D [4/6]: Authenticated PRO retrieves ALPHA, MAX_ALPHA, and WATCHLIST (all 200)', async () => {
-  await createStake({
-    wallet_address: PRO_WALLET,
-    amount_raw: (BigInt(16_000_000) * BigInt(1_000_000)).toString(), // ~$262.40 StakePoint stake
-    lock_days: 90,
-    tx_signature: `sig_v16_pro_${Date.now()}`,
+  await v16StakeMock.seedStake(dbModule, {
+    wallet: PRO_WALLET,
+    amountRaw: (BigInt(16_000_000) * BigInt(1_000_000)).toString(), // ~$262.40 StakePoint stake
+    lockDays: 90,
+    priceUsd: 0.0000164,
   });
 
   const fx = withAlphasMockFetch();
@@ -252,17 +260,30 @@ test('V1.6 Fix D [4/6]: Authenticated PRO retrieves ALPHA, MAX_ALPHA, and WATCHL
   }
 });
 
-test('V1.6 Fix D [5/6]: Configured Admin remains authorized across all tiers and entitlements', async () => {
-  const ent = await resolveWalletEntitlement(ADMIN_WALLET, {
+test('V1.6 Fix D [5/6]: Configured Admin keeps independent Admin authorization across real Free and Pro membership tiers (D1)', async () => {
+  const freeAdmin = await resolveWalletEntitlement(ADMIN_WALLET, {
     mockHoldingTokens: 0,
     mockStakedTokens: 0,
     mockPriceUsd: 0.0000164,
   });
-  assert.equal(ent.isAdmin, true);
-  assert.equal(ent.tier, 'pro');
-  assert.equal(ent.permissions.canAccessTerminal, true);
-  assert.equal(ent.permissions.canAccessProSignals, true);
-  assert.equal(ent.permissions.canAccessAdmin, true);
+  assert.equal(freeAdmin.isAdmin, true);
+  assert.equal(freeAdmin.tier, 'free');
+  assert.equal(freeAdmin.membershipTier, 'free');
+  assert.equal(freeAdmin.permissions.canAccessTerminal, true);
+  assert.equal(freeAdmin.permissions.canAccessProSignals, true);
+  assert.equal(freeAdmin.permissions.canAccessAdmin, true);
+
+  const proAdmin = await resolveWalletEntitlement(ADMIN_WALLET, {
+    mockHoldingTokens: 0,
+    mockStakedTokens: 16_000_000,
+    mockPriceUsd: 0.0000164,
+  });
+  assert.equal(proAdmin.isAdmin, true);
+  assert.equal(proAdmin.tier, 'pro');
+  assert.equal(proAdmin.membershipTier, 'pro');
+  assert.equal(proAdmin.permissions.canAccessTerminal, true);
+  assert.equal(proAdmin.permissions.canAccessProSignals, true);
+  assert.equal(proAdmin.permissions.canAccessAdmin, true);
 });
 
 test('V1.6 Fix D [6/6]: WATCHLIST entries are excluded from win rate & totals while MAX_ALPHA and ALPHA are included', () => {
@@ -957,7 +978,7 @@ test('Branding [1/18]: The hero contains the exact approved paragraph', () => {
     'Hero paragraph must contain updated approved intro'
   );
   assert.ok(
-    content.includes('TrenchLabs HQ is the lab — the platform. The GENESIS (<span className="text-brand-bright font-bold">$H42</span>) is your access key.'),
+    content.includes('TrenchLabs HQ is the lab — the platform. The GENESIS (<span className="text-mint-400 font-bold">$H42</span>) is your access key.'),
     'Hero paragraph must contain exact approved copy'
   );
   assert.ok(
@@ -1049,15 +1070,15 @@ test('Branding [8/18]: Admin campaign placeholders use $H42', () => {
 test('Branding [9/18]: Telegram user-facing messages use $H42', () => {
   const tgPath = path.join(ROOT_DIR, 'src/server/telegram.ts');
   const tgContent = fs.readFileSync(tgPath, 'utf8');
-  assert.ok(tgContent.includes('Hold at least $20 in $H42'), 'Telegram message must use $H42');
-  assert.ok(tgContent.includes('Stake $250 in $H42 for 90 days'), 'Telegram message must use $H42');
+  assert.ok(tgContent.includes('Hold at least $25 in $H42'), 'Telegram message must use $H42');
+  assert.ok(tgContent.includes('Stake $100 in $H42 for 60 days'), 'Telegram message must use $H42');
   assert.ok(!tgContent.includes('$GENESIS'), 'Telegram server must not contain $GENESIS');
 });
 
 test('Branding [10/18]: API user-facing access messages use $H42', () => {
   const alphasRoutePath = path.join(ROOT_DIR, 'src/app/api/alphas/route.ts');
   const alphasContent = fs.readFileSync(alphasRoutePath, 'utf8');
-  assert.ok(alphasContent.includes('Holding at least $20 worth of $H42'), 'Alphas route error must use $H42');
+  assert.ok(alphasContent.includes('Holding at least $25 worth of $H42'), 'Alphas route error must use $H42');
 
   const campaignsRoutePath = path.join(ROOT_DIR, 'src/app/api/campaigns/route.ts');
   const campaignsContent = fs.readFileSync(campaignsRoutePath, 'utf8');
@@ -1065,7 +1086,7 @@ test('Branding [10/18]: API user-facing access messages use $H42', () => {
 
   const tgLinkPath = path.join(ROOT_DIR, 'src/app/api/telegram/link/route.ts');
   const tgLinkContent = fs.readFileSync(tgLinkPath, 'utf8');
-  assert.ok(tgLinkContent.includes('Holding at least $20 worth of $H42'), 'Telegram link error must use $H42');
+  assert.ok(tgLinkContent.includes('Holding at least $25 worth of $H42'), 'Telegram link error must use $H42');
 
   const tiersCurrentPath = path.join(ROOT_DIR, 'src/app/api/tiers/current/route.ts');
   const tiersCurrentContent = fs.readFileSync(tiersCurrentPath, 'utf8');
@@ -1128,8 +1149,8 @@ test('Branding [17/18]: Membership entitlement calculations remain unchanged', a
   });
   assert.equal(freeEnt.tier, 'free');
 
-  // Member: holding >= $20 USD
-  const memberTokens = Math.ceil(20 / 0.0000164);
+  // Member: holding >= $25 USD
+  const memberTokens = Math.ceil(25 / 0.0000164);
   const memberEnt = await resolveWalletEntitlement(MEMBER_WALLET, {
     mockHoldingTokens: memberTokens,
     mockStakedTokens: 0,
@@ -1137,19 +1158,24 @@ test('Branding [17/18]: Membership entitlement calculations remain unchanged', a
   });
   assert.equal(memberEnt.tier, 'member');
 
-  // Pro: staking >= $250 USD
-  const proStakedTokens = Math.ceil(250 / 0.0000164);
+  // Pro: staking >= $100 USD for >= 60 days
+  const proStakedTokens = Math.ceil(100 / 0.0000164);
   const proEnt = await resolveWalletEntitlement(PRO_WALLET, {
     mockHoldingTokens: 0,
     mockStakedTokens: proStakedTokens,
     mockPriceUsd: 0.0000164,
+    mockLockDays: 60,
   });
   assert.equal(proEnt.tier, 'pro');
 });
 
-test('Branding [18/18]: StakePoint verification remains unchanged', () => {
+test('Branding [18/18]: StakePoint verification enforces GENESIS_MINT and exact $100 micro-USD threshold', () => {
   const stakePointPath = path.join(ROOT_DIR, 'src/server/stakepoint.ts');
   const stakePointContent = fs.readFileSync(stakePointPath, 'utf8');
-  assert.ok(stakePointContent.includes('b.mint === GENESIS_MINT'), 'StakePoint must still verify GENESIS_MINT');
-  assert.ok(stakePointContent.includes('PRO_STAKE_USD_THRESHOLD'), 'StakePoint must enforce PRO_STAKE_USD_THRESHOLD');
+  assert.ok(stakePointContent.includes('decodedPool.tokenMint !== GENESIS_MINT'), 'StakePoint must verify GENESIS_MINT');
+  assert.ok(
+    stakePointContent.includes('PRO_STAKE_MIN_USD_MICROS') ||
+      stakePointContent.includes('evaluateProPositionAccounting'),
+    'StakePoint must enforce exact integer $100 USD threshold'
+  );
 });

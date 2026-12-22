@@ -151,14 +151,30 @@ test('§7 AC 3 & 9: GET /api/stakepoint/pools returns 200 with cache headers', a
   assert.ok(Array.isArray(body.pools), 'Response should contain pools array');
 });
 
-test('§7 AC 1, 2, 8, 11: Dashboard page renders StakePoint integration and proper markup', async () => {
-  const res = await fetch(`${BASE_URL}/dashboard`);
-  assert.equal(res.status, 200);
-  const html = await res.text();
+test('§7 AC 1, 2, 8, 11: Dashboard & Stake workspaces render Amendment 04 layout and StakePoint markup', async () => {
+  const overviewRes = await fetch(`${BASE_URL}/dashboard`);
+  assert.equal(overviewRes.status, 200);
+  const overviewHtml = await overviewRes.text();
+  assert.ok(overviewHtml.includes('TrenchLabsHQ'), 'Dashboard Overview must render TrenchLabsHQ shell');
 
-  assert.ok(html.includes('Staking — $H42'), 'Dashboard must render Staking — $H42 title');
+  const stakeRes = await fetch(`${BASE_URL}/dashboard?tab=STAKE`);
+  assert.equal(stakeRes.status, 200);
+
+  const dashboardStakingSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/components/stake/DashboardStakingCard.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    dashboardStakingSrc.includes('Staking — $H42'),
+    'DashboardStakingCard must include Staking — $H42 title'
+  );
+  assert.ok(
+    dashboardStakingSrc.includes('rel="noopener noreferrer"'),
+    'DashboardStakingCard external pool links must use rel="noopener noreferrer"'
+  );
 
   const cardSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/staking/StakePointCard.tsx'), 'utf8');
+  assert.ok(cardSrc.includes('Staking — $H42'), 'StakePointCard must include Staking — $H42 title');
   assert.ok(
     cardSrc.includes('rel="noopener noreferrer"'),
     'StakePointCard must open links with rel="noopener noreferrer"'

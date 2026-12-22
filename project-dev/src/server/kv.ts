@@ -54,11 +54,18 @@ export async function kvSet(key: string, value: string): Promise<void> {
   await cmd(['SET', key, value]);
 }
 
-/** Fixed-window counter. Returns the count within the current window. */
+const INCR_WINDOW_LUA =
+  "local n = redis.call('incr', KEYS[1]) " +
+  "if n == 1 or redis.call('ttl', KEYS[1]) < 0 then " +
+  "  redis.call('expire', KEYS[1], tonumber(ARGV[1])) " +
+  "end " +
+  "return n";
+
+/** Atomically increments a fixed-window counter and ensures TTL is always attached. */
 export async function kvIncrWindow(key: string, windowSec: number): Promise<number> {
-  const n = Number(await cmd(['INCR', key]));
-  if (n === 1) await cmd(['EXPIRE', key, windowSec]);
-  return n;
+  const safeWindow = Math.max(1, Math.ceil(windowSec));
+  const res = await cmd(['EVAL', INCR_WINDOW_LUA, 1, key, safeWindow]);
+  return Number(res);
 }
 
 export async function kvLock(key: string, token: string, ttlSec: number): Promise<boolean> {

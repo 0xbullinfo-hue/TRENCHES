@@ -30,12 +30,26 @@ import {
   AuthProvider,
   useAuthState,
 } from './AuthContext';
+import {
+  VerificationDismissalProvider,
+  useVerificationDismissal,
+  useOptionalVerificationDismissal,
+} from './VerificationDismissalContext';
+import type { AuthSessionState, DashboardTier } from '@/lib/auth/sessionState';
 
-export type { DemoPreset, CreateCallPayload, VerificationState };
+export type { DemoPreset, CreateCallPayload, VerificationState, AuthSessionState, DashboardTier };
 export { DEMO_ENABLED, WalletContext, WalletProvider, useWalletState };
 export { AuthContext, AuthProvider, useAuthState };
+export { VerificationDismissalProvider, useVerificationDismissal, useOptionalVerificationDismissal };
 
 export interface GenesisContextValue {
+  authSession: AuthSessionState;
+  authChecking: boolean;
+  hasExpiredProStake: boolean;
+  hasPublishedAlpha: boolean;
+  verificationError: string | null;
+  clearVerificationError: () => void;
+  refreshAuthSession: () => Promise<AuthSessionState>;
   connected: boolean;
   publicKeyBase58: string | null;
   shortAddress: string;
@@ -83,6 +97,8 @@ export interface GenesisContextValue {
   favorites?: FavoritePostRecord[];
   toggleFavorite?: (kind: FavoritePostKind, id: string) => void;
   isFavorited?: (kind: FavoritePostKind, id: string) => boolean;
+  favoriteError?: string | null;
+  clearFavoriteError?: () => void;
   recordAllocation: (ticker: string, chain: Chain, amountSol: string) => void;
 
   searchQuery: string;
@@ -124,9 +140,11 @@ function GenesisBridge({ children }: { children: React.ReactNode }) {
 export function GenesisProvider({ children }: { children: React.ReactNode }) {
   return (
     <WalletProvider>
-      <AuthProvider>
-        <GenesisBridge>{children}</GenesisBridge>
-      </AuthProvider>
+      <VerificationDismissalProvider>
+        <AuthProvider>
+          <GenesisBridge>{children}</GenesisBridge>
+        </AuthProvider>
+      </VerificationDismissalProvider>
     </WalletProvider>
   );
 }

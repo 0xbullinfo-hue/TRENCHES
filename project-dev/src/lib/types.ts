@@ -6,6 +6,20 @@ export type AlphaStatus = 'LIVE' | 'INCUBATING' | 'UPCOMING' | 'CLOSED';
 export type AlphaCategory = 'MOVERS' | 'NEW' | 'HOLDER_REWARDS' | 'AI_AGENT' | 'STEALTH' | 'CHARITY';
 export type CallType = 'ALPHA' | 'MAX_ALPHA' | 'WATCHLIST';
 export type PublicationStatus = 'PUBLISHED' | 'DRAFT' | 'ARCHIVED';
+export type AlphaLifecycleState =
+  | 'ACTIVE'
+  | 'TP_PARTIAL'
+  | 'CLOSED_PROFIT'
+  | 'CLOSED_LOSS'
+  | 'INVALIDATED';
+
+export interface AlphaLifecycleEvent {
+  id: string;
+  state: AlphaLifecycleState;
+  at: string;
+  note?: string;
+  actor?: string;
+}
 export type PublishingDestination = 'ALPHA' | 'MAX_ALPHA';
 export type ArtMotif =
   | 'pill'
@@ -118,6 +132,13 @@ export interface AlphaItem {
   publishedAt?: string | null;
   /** ISO timestamp of last admin update */
   updatedAt?: string | null;
+  /** Phase 5: Append-only call lifecycle state & transition history */
+  lifecycleState?: AlphaLifecycleState;
+  lifecycleEvents?: AlphaLifecycleEvent[];
+  /** Phase 5: Admin-approved contributor attribution (exposed only when SOURCE_CONTRIBUTOR_ATTRIBUTION_ENABLED=true) */
+  contributorAttribution?: string | null;
+  /** Phase 6: 1-to-1 source submission provenance */
+  sourceSubmissionId?: string | null;
   /** Direct onchain or DexScreener token logo image URL */
   logoUrl?: string;
   sparkline: number[];
@@ -196,6 +217,7 @@ export interface AlphasErr {
   ok: false;
   error:
     | 'BAD_REQUEST'
+    | 'CONFLICT'
     | 'UNAUTHORIZED'
     | 'FORBIDDEN'
     | 'ACCESS_DENIED_ZERO_BALANCE'
@@ -212,6 +234,26 @@ export interface AlphasErr {
 export type AlphasResponse = AlphasOk | AlphasErr;
 
 export type CampaignStatus = 'ACTIVE' | 'COMPLETED' | 'PAUSED';
+
+export type ClientDashboardTier = 'guest' | 'member' | 'pro';
+export type ClientMembershipTier = 'free' | 'member' | 'pro' | 'unknown';
+
+export interface AuthSession {
+  walletAddress: string | null;
+  walletConnected: boolean;
+  cryptoVerified: boolean;
+  tier: ClientDashboardTier;
+  membershipTier: ClientMembershipTier;
+  isAdmin: boolean;
+  stakedAmount?: number | null;
+  tokenSymbol?: string | null;
+  tierExpiresAt: string | null;
+  telegramConnected: boolean;
+  onboardingComplete: boolean;
+  expiresAt: string | null;
+}
+
+export type AuthSessionState = AuthSession;
 
 export type SubmissionStatus = 'PENDING' | 'AIRDROPPED' | 'REJECTED';
 
@@ -248,5 +290,6 @@ export interface Campaign {
   userSubmission?: CampaignSubmission | null;
   pinned?: boolean;
   pinnedAt?: string | null;
+  isTestFixture?: boolean;
 }
 

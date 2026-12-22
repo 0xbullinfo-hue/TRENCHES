@@ -1,8 +1,14 @@
-export type UserTier = 'free' | 'member' | 'pro' | 'admin' | 'unknown';
+export type MembershipTier = 'free' | 'member' | 'pro' | 'unknown';
+
+export type StakeEntitlementStatus = 'ELIGIBLE' | 'INELIGIBLE' | 'UNKNOWN';
+
+export type UserTier = MembershipTier;
 
 export type EntitlementResult = {
-  tier: UserTier;
-  baseTier: 'free' | 'member' | 'pro' | 'unknown';
+  tier: MembershipTier;
+  membershipTier: MembershipTier;
+  baseTier: MembershipTier;
+  stakeStatus?: StakeEntitlementStatus;
   isAdmin: boolean;
   wallet: string;
   verifiedAt: string | null;
@@ -46,6 +52,48 @@ export type NotificationStatus =
   | 'enabled'
   | 'blocked';
 
+export type NotificationPreferences = {
+  new_calls: boolean;
+  tp_alerts: boolean;
+  sl_alerts: boolean;
+  chains: string[];
+};
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  new_calls: true,
+  tp_alerts: true,
+  sl_alerts: true,
+  chains: [],
+};
+
+export function normalizeAlertChain(chain?: string | null): string {
+  const clean = String(chain || '').trim().toUpperCase();
+  if (clean === 'SOLANA') return 'SOL';
+  return clean;
+}
+
+export function normalizeNotificationPreferences(
+  raw?: Partial<NotificationPreferences> | null
+): NotificationPreferences {
+  const seenChains = new Set<string>();
+  const normalizedChains: string[] = [];
+  if (Array.isArray(raw?.chains)) {
+    for (const c of raw.chains) {
+      const code = normalizeAlertChain(c);
+      if (code && !seenChains.has(code) && normalizedChains.length < 12) {
+        seenChains.add(code);
+        normalizedChains.push(code);
+      }
+    }
+  }
+  return {
+    new_calls: raw?.new_calls !== false,
+    tp_alerts: raw?.tp_alerts !== false,
+    sl_alerts: raw?.sl_alerts !== false,
+    chains: normalizedChains,
+  };
+}
+
 export type TelegramNotifications = {
   wallet: string;
   telegramChatId: string | null;
@@ -74,13 +122,15 @@ export type TelegramMemberRecord = {
   wallet_address: string;
   telegram_user_id: number | null;
   telegram_chat_id: string | null;
-  entitlement_tier: UserTier;
+  entitlement_tier: MembershipTier | 'admin';
   tier: 'member' | 'pro';
   identity_status: Exclude<TelegramIdentityStatus, 'not_connected'>;
   group_status: GroupStatus;
   group_id: string | null;
+  previous_joined_group_id?: string | null;
   in_group: boolean;
   notification_status: NotificationStatus;
+  notification_preferences?: NotificationPreferences;
   verified_at: string | null;
   invite_created_at: string | null;
   invite_expires_at: string | null;
@@ -91,6 +141,11 @@ export type TelegramMemberRecord = {
   revoked_at: string | null;
   revoked_reason: string | null;
   entitlement_unknown_since: string | null;
+  verification_state?: StakeEntitlementStatus;
+  last_authoritative_verified_at?: string | null;
+  consecutive_unknown_failures?: number;
+  uncertainty_alerted_at?: string | null;
+  uncertainty_suspended_at?: string | null;
   last_error: string | null;
   last_synced_at: string;
   created_at: string;
@@ -101,7 +156,9 @@ export type VerificationStatusResponse = {
   ok: boolean;
 
   entitlement: {
-    tier: UserTier;
+    tier: MembershipTier;
+    membershipTier?: MembershipTier;
+    isAdmin?: boolean;
     verified: boolean;
     checkedAt: string | null;
     reason?: string;
@@ -118,6 +175,7 @@ export type VerificationStatusResponse = {
     };
     notifications: {
       status: NotificationStatus;
+      preferences?: NotificationPreferences;
     };
     /** Legacy compatibility summary fields; connected reflects confirmed active community join. */
     connected: boolean;
@@ -133,7 +191,9 @@ export type VerificationStatusResponse = {
 
   /** Legacy top-level compatibility fields */
   wallet: string;
-  tier: 'free' | 'member' | 'pro' | 'unknown';
+  tier: MembershipTier;
+  membershipTier?: MembershipTier;
+  isAdmin?: boolean;
   can_connect: boolean;
   target_tier: 'member' | 'pro' | null;
 };

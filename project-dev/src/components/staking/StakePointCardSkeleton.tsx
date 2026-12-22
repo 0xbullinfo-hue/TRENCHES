@@ -5,21 +5,21 @@ export function StakePointCardSkeleton() {
   return (
     <div
       data-testid="stakepoint-skeleton"
-      className="rounded-xl bg-surface border border-line p-5 sm:p-6 flex flex-col justify-between h-full"
+      className="rounded-card bg-surface border border-default p-5 flex flex-col justify-between h-full"
       aria-busy="true"
       aria-label="Loading staking data"
     >
       <div className="space-y-4">
         {/* Title Header */}
         <div className="flex items-center justify-between">
-          <h3 className="font-sans text-base font-extrabold text-white uppercase tracking-tight">
+          <h3 className="font-sans text-base font-extrabold text-text-primary uppercase tracking-tight">
             Staking — $H42
           </h3>
-          <span className="text-2xs font-mono text-muted uppercase">STAKEPOINT</span>
+          <span className="text-2xs font-mono text-text-secondary uppercase">STAKEPOINT</span>
         </div>
 
         {/* APR Hero Box */}
-        <div className="rounded-lg bg-surface-card border border-line p-4 space-y-2">
+        <div className="rounded-input bg-graphite-850 p-4 space-y-2">
           <Skeleton className="h-3 w-12" />
           <Skeleton className="h-9 w-28" />
         </div>

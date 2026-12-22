@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type {
   AlphaCategory,
@@ -46,6 +46,15 @@ type DestinationFilter = 'ALL' | 'ALPHA' | 'MAX_ALPHA' | 'DUAL';
 const CHAINS: Chain[] = ['SOL', 'BSC', 'ETH', 'BASE', 'ROBIN', 'AVAX'];
 const CATEGORIES: AlphaCategory[] = ['NEW', 'MOVERS', 'AI_AGENT', 'HOLDER_REWARDS', 'STEALTH', 'CHARITY'];
 
+export interface SubmissionEditorPrefill {
+  id: string;
+  submissionCode: string;
+  chain: Chain;
+  ca: string;
+  ticker: string;
+  note?: string;
+}
+
 interface AdminWorkspaceProps {
   items: AlphaItem[];
   campaigns: Campaign[];
@@ -58,6 +67,10 @@ interface AdminWorkspaceProps {
   onInspect: (item: AlphaItem) => void;
   onToast: (msg: string, type?: 'success' | 'error') => void;
   getAdminHeaders?: (method: string, path: string, body: string) => Promise<Record<string, string>>;
+  initialSubTab?: AdminSubTab;
+  prefillSubmission?: SubmissionEditorPrefill | null;
+  onClearPrefill?: () => void;
+  onCallPublishedFromSubmission?: (submissionId: string) => void;
 }
 
 function getItemDestinations(item: AlphaItem): PublishingDestination[] {
@@ -88,8 +101,12 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   onInspect,
   onToast,
   getAdminHeaders,
+  initialSubTab,
+  prefillSubmission,
+  onClearPrefill,
+  onCallPublishedFromSubmission,
 }) => {
-  const [subTab, setSubTab] = useState<AdminSubTab>('CONTENT');
+  const [subTab, setSubTab] = useState<AdminSubTab>(initialSubTab ?? 'CONTENT');
   const [statusFilter, setStatusFilter] = useState<ContentStatusFilter>('PUBLISHED');
   const [destFilter, setDestFilter] = useState<DestinationFilter>('ALL');
   const [chainFilter, setChainFilter] = useState<Chain | 'ALL'>('ALL');
@@ -115,9 +132,34 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   const [formDestinations, setFormDestinations] = useState<PublishingDestination[]>(['ALPHA']);
   const [formSummary, setFormSummary] = useState('');
   const [formSerialTag, setFormSerialTag] = useState('');
+  const [formSourceSubmissionId, setFormSourceSubmissionId] = useState<string | null>(null);
+  const [formSourceSubmissionCode, setFormSourceSubmissionCode] = useState<string | null>(null);
   const [fetchingDex, setFetchingDex] = useState(false);
   const [submittingMode, setSubmittingMode] = useState<'DRAFT' | 'PUBLISHED' | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!initialSubTab) return;
+    const t = setTimeout(() => setSubTab(initialSubTab), 0);
+    return () => clearTimeout(t);
+  }, [initialSubTab]);
+
+  useEffect(() => {
+    if (!prefillSubmission) return;
+    const t = setTimeout(() => {
+      setEditingCall(null);
+      setFormChain(prefillSubmission.chain);
+      setFormCa(prefillSubmission.ca);
+      setFormTicker(prefillSubmission.ticker);
+      setFormName(prefillSubmission.ticker);
+      setFormSummary(prefillSubmission.note || '');
+      setFormSourceSubmissionId(prefillSubmission.id);
+      setFormSourceSubmissionCode(prefillSubmission.submissionCode);
+      setValidationError(null);
+      setSubTab('EDITOR');
+    }, 0);
+    return () => clearTimeout(t);
+  }, [prefillSubmission]);
 
   const nextSerialTag = `EXP${String(items.length + 1).padStart(2, '0')}`;
 
@@ -210,7 +252,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
     setFormDestinations(['ALPHA']);
     setFormSummary('');
     setFormSerialTag('');
+    setFormSourceSubmissionId(null);
+    setFormSourceSubmissionCode(null);
     setValidationError(null);
+    onClearPrefill?.();
   };
 
   const handleOpenNewEditor = () => {
@@ -363,6 +408,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       return;
     }
 
+    const publishedFromSubId = formSourceSubmissionId;
     const ok = await onCreateCall({
       name: formName.trim(),
       ticker: formTicker.trim(),
@@ -384,17 +430,23 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       summary: formSummary.trim(),
       serialTag: formSerialTag.trim() || nextSerialTag,
       logoUrl: formLogoUrl.trim() || undefined,
+      ...(publishedFromSubId ? { sourceSubmissionId: publishedFromSubId } : {}),
     });
     setSubmittingMode(null);
     if (ok) {
       onToast(
         targetStatus === 'DRAFT'
-          ? `Saved ${formTicker.toUpperCase()} to Drafts`
+          ? publishedFromSubId
+            ? `Draft saved. Submission ${formSourceSubmissionCode || publishedFromSubId} remains shortlisted until publication.`
+            : `Saved ${formTicker.toUpperCase()} to Drafts`
           : `Published ${formTicker.toUpperCase()} to ${formDestinations.join(' & ')}`
       );
       resetForm();
       setStatusFilter(targetStatus);
       setSubTab('CONTENT');
+      if (publishedFromSubId && targetStatus === 'PUBLISHED') {
+        onCallPublishedFromSubmission?.(publishedFromSubId);
+      }
     } else {
       setValidationError(adminActionError || 'Publish rejected. Ensure Master Admin wallet signature succeeded.');
     }
@@ -491,10 +543,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       logoUrl: formLogoUrl.trim() || undefined,
       sparkline: [],
       art: {
-        bgFrom: '#161C24',
-        bgTo: '#0A0E13',
-        accent: '#34D399',
-        secondary: '#6EE7B7',
+        bgFrom: 'var(--bg-elevated)',
+        bgTo: 'var(--bg-canvas)',
+        accent: 'var(--mint-400)',
+        secondary: 'var(--mint-300)',
         motif: 'pill',
         badgeText: formPinned ? 'PINNED CALL' : formChain,
       },
@@ -523,22 +575,22 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   return (
     <div data-testid="admin-workspace" className="space-y-6">
       {/* 1. Publishing Overview Header Strip */}
-      <div className="rounded-xl bg-surface border border-border-default p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border-default">
+      <div className="bg-surface border border-default rounded-card p-5 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-default">
           <div className="flex items-start sm:items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-brand/15 border border-brand/40 flex items-center justify-center text-brand shrink-0">
+            <div className="w-10 h-10 rounded-input bg-graphite-850 flex items-center justify-center text-mint-400 shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-sans text-base sm:text-lg font-black text-white uppercase tracking-tight">
+                <h3 className="font-sans text-base sm:text-lg font-black text-text-primary uppercase tracking-tight">
                   Publishing Overview
                 </h3>
-                <span className="px-2 py-0.5 rounded bg-brand text-canvas font-mono text-[10px] font-black uppercase">
+                <span className="px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 text-mint-300 font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
                   MASTER ADMIN
                 </span>
               </div>
-              <p className="font-sans text-xs text-muted mt-0.5">
+              <p className="font-sans text-xs text-text-secondary mt-0.5">
                 Centralized publishing, drafts, archive lifecycle, destinations, and Raid campaign verification.
               </p>
             </div>
@@ -547,19 +599,19 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/admin/ledger"
-              className="h-9 px-3.5 rounded-lg bg-surface-card hover:bg-surface-3 border border-border-default hover:border-brand text-white font-sans text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+              className="h-10 px-3.5 rounded-input bg-graphite-850 hover:bg-elevated border border-default hover:border-accent text-text-primary font-sans text-xs font-bold inline-flex items-center gap-1.5 transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2"
             >
-              <BookOpen className="w-3.5 h-3.5 text-brand" />
+              <BookOpen className="w-3.5 h-3.5 text-mint-400" />
               <span>Performance Ledger Admin</span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-muted" />
+              <ArrowUpRight className="w-3.5 h-3.5 text-text-secondary" />
             </Link>
             <Button
               type="button"
-              variant="primary"
-              size="sm"
+              variant={subTab === 'CONTENT' ? 'primary' : 'secondary'}
+              size="md"
               data-testid="admin-create-call-btn"
               onClick={handleOpenNewEditor}
-              className="h-9 px-4 text-xs font-black uppercase gap-1.5"
+              className="h-10 px-4 text-xs font-black uppercase gap-1.5"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>Create Call</span>
@@ -569,55 +621,55 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 
         {/* 4 Overview Metric Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
-          <div className="p-3.5 rounded-lg bg-surface-card border border-border-default space-y-1">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-muted flex items-center justify-between">
+          <div className="p-3.5 rounded-input bg-graphite-850 space-y-1">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-text-secondary flex items-center justify-between">
               <span>Published Calls</span>
-              <CheckCircle2 className="w-3.5 h-3.5 text-brand" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-mint-400" />
             </div>
-            <div className="text-xl font-black text-white tnum">{counts.published}</div>
-            <div className="text-[11px] text-dim tnum">
+            <div className="text-xl font-black text-text-primary tnum">{counts.published}</div>
+            <div className="text-[11px] text-text-tertiary tnum">
               {counts.alphaDest} Alpha &bull; {counts.maxAlphaDest} Max &bull; {counts.dualDest} Dual
             </div>
           </div>
 
-          <div className="p-3.5 rounded-lg bg-surface-card border border-border-default space-y-1">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-muted flex items-center justify-between">
+          <div className="p-3.5 rounded-input bg-graphite-850 space-y-1">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-text-secondary flex items-center justify-between">
               <span>Drafts</span>
-              <FileEdit className="w-3.5 h-3.5 text-amber" />
+              <FileEdit className="w-3.5 h-3.5 text-status-warning" />
             </div>
-            <div className="text-xl font-black text-amber tnum">{counts.drafts}</div>
-            <div className="text-[11px] text-dim">Not visible on member feeds</div>
+            <div className="text-xl font-black text-status-warning tnum">{counts.drafts}</div>
+            <div className="text-[11px] text-text-tertiary">Not visible on member feeds</div>
           </div>
 
-          <div className="p-3.5 rounded-lg bg-surface-card border border-border-default space-y-1">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-muted flex items-center justify-between">
+          <div className="p-3.5 rounded-input bg-graphite-850 space-y-1">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-text-secondary flex items-center justify-between">
               <span>Archived</span>
-              <Archive className="w-3.5 h-3.5 text-muted" />
+              <Archive className="w-3.5 h-3.5 text-text-secondary" />
             </div>
-            <div className="text-xl font-black text-white tnum">{counts.archived}</div>
-            <div className="text-[11px] text-dim">Unpublished history retained</div>
+            <div className="text-xl font-black text-text-primary tnum">{counts.archived}</div>
+            <div className="text-[11px] text-text-tertiary">Unpublished history retained</div>
           </div>
 
-          <div className="p-3.5 rounded-lg bg-surface-card border border-border-default space-y-1">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-muted flex items-center justify-between">
+          <div className="p-3.5 rounded-input bg-graphite-850 space-y-1">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-text-secondary flex items-center justify-between">
               <span>Active Raids</span>
-              <Sparkles className="w-3.5 h-3.5 text-raid-primary" />
+              <Sparkles className="w-3.5 h-3.5 text-mint-400" />
             </div>
-            <div className="text-xl font-black text-raid-primary tnum">{counts.activeRaids}</div>
-            <div className="text-[11px] text-dim tnum">{campaigns.length} total campaigns</div>
+            <div className="text-xl font-black text-mint-400 tnum">{counts.activeRaids}</div>
+            <div className="text-[11px] text-text-tertiary tnum">{campaigns.length} total campaigns</div>
           </div>
         </div>
 
         {/* Sub-Workspace Navigation */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border-default">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-default">
           <button
             type="button"
             data-testid="admin-subtab-content"
             onClick={() => setSubTab('CONTENT')}
-            className={`h-9 px-4 rounded-lg font-sans text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+            className={`h-10 px-4 rounded-input font-sans text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
               subTab === 'CONTENT'
-                ? 'bg-brand text-canvas font-black'
-                : 'bg-surface-card text-muted hover:text-white border border-border-default'
+                ? 'bg-elevated text-mint-400 border border-accent font-black'
+                : 'bg-graphite-850 text-text-secondary hover:text-text-primary border border-default'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -628,10 +680,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             type="button"
             data-testid="admin-subtab-editor"
             onClick={() => setSubTab('EDITOR')}
-            className={`h-9 px-4 rounded-lg font-sans text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+            className={`h-10 px-4 rounded-input font-sans text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
               subTab === 'EDITOR'
-                ? 'bg-brand text-canvas font-black'
-                : 'bg-surface-card text-muted hover:text-white border border-border-default'
+                ? 'bg-elevated text-mint-400 border border-accent font-black'
+                : 'bg-graphite-850 text-text-secondary hover:text-text-primary border border-default'
             }`}
           >
             <Pencil className="w-3.5 h-3.5" />
@@ -642,10 +694,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             type="button"
             data-testid="admin-subtab-campaigns"
             onClick={() => setSubTab('CAMPAIGNS')}
-            className={`h-9 px-4 rounded-lg font-sans text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+            className={`h-10 px-4 rounded-input font-sans text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
               subTab === 'CAMPAIGNS'
-                ? 'bg-brand text-canvas font-black'
-                : 'bg-surface-card text-muted hover:text-white border border-border-default'
+                ? 'bg-elevated text-mint-400 border border-accent font-black'
+                : 'bg-graphite-850 text-text-secondary hover:text-text-primary border border-default'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -656,11 +708,11 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 
       {/* 2A. CONTENT MANAGEMENT: Published / Drafts / Archived Table */}
       {subTab === 'CONTENT' && (
-        <div className="rounded-xl bg-surface border border-border-default overflow-hidden">
-          <div className="p-4 sm:p-5 bg-surface-card border-b border-border-default space-y-3">
+        <div className="bg-surface border border-default rounded-card p-5 space-y-4">
+          <div className="pb-3 border-b border-default space-y-3">
             <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
               {/* Publication Status Filter Tabs */}
-              <div className="inline-flex flex-wrap items-center gap-1 bg-surface border border-border-default rounded-lg p-1 font-sans text-xs shrink-0">
+              <div className="inline-flex flex-wrap items-center gap-1 bg-input border border-default rounded-input p-1 font-sans text-xs shrink-0">
                 {(
                   [
                     { id: 'PUBLISHED', label: 'Published', count: counts.published },
@@ -676,14 +728,14 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                       type="button"
                       data-testid={`admin-status-tab-${tab.id.toLowerCase()}`}
                       onClick={() => setStatusFilter(tab.id)}
-                      className={`h-8 px-3 rounded-md font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer text-xs whitespace-nowrap ${
-                        active ? 'bg-brand text-canvas' : 'text-muted hover:text-white'
+                      className={`h-8 px-3 rounded-badge font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer text-xs whitespace-nowrap focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
+                        active ? 'bg-elevated text-mint-400 border border-accent' : 'text-text-secondary hover:text-text-primary border border-transparent'
                       }`}
                     >
                       <span>{tab.label}</span>
                       <span
-                        className={`px-1.5 py-0.2 rounded font-mono text-[11px] tnum ${
-                          active ? 'bg-canvas/20 text-canvas' : 'bg-surface-card text-white'
+                        className={`px-1.5 py-0.5 rounded-badge font-mono text-[10px] tnum ${
+                          active ? 'bg-mint-900/40 text-mint-300 border border-mint-700' : 'bg-graphite-750 text-text-secondary border border-graphite-600'
                         }`}
                       >
                         {tab.count}
@@ -696,13 +748,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               {/* Admin Search + Destination + Chain Filters */}
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 xl:justify-end">
                 <div className="relative min-w-[180px] flex-1 xl:max-w-[260px]">
-                  <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 text-text-tertiary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search posts (ticker, CA, caller)..."
-                    className="w-full h-9 pl-8 pr-3 rounded-lg bg-surface border border-border-default focus:border-brand font-sans text-xs text-white placeholder:text-dim focus:outline-none"
+                    className="w-full h-10 pl-8 pr-3 rounded-input bg-input border border-default focus:border-accent font-sans text-xs text-text-primary placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                   />
                 </div>
 
@@ -710,7 +762,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   aria-label="Filter by destination"
                   value={destFilter}
                   onChange={(e) => setDestFilter(e.target.value as DestinationFilter)}
-                  className="h-9 px-2.5 rounded-lg bg-surface border border-border-default font-sans text-xs text-white cursor-pointer"
+                  className="h-10 px-2.5 rounded-input bg-input border border-default font-sans text-xs text-text-primary cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 >
                   <option value="ALL">All Destinations</option>
                   <option value="ALPHA">Alpha Calls</option>
@@ -722,7 +774,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   aria-label="Filter by chain"
                   value={chainFilter}
                   onChange={(e) => setChainFilter(e.target.value as Chain | 'ALL')}
-                  className="h-9 px-2.5 rounded-lg bg-surface border border-border-default font-mono text-xs text-white cursor-pointer"
+                  className="h-10 px-2.5 rounded-input bg-input border border-default font-mono text-xs text-text-primary cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 >
                   <option value="ALL">All Chains</option>
                   {CHAINS.map((c) => (
@@ -733,10 +785,11 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- WCAG/axe scrollable-region-focusable requires keyboard access to horizontal scroll container */}
+          <div tabIndex={0} role="region" aria-label="Review queue submissions table" className="overflow-x-auto focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2 rounded-card">
             <table className="w-full text-left border-collapse min-w-[820px]">
               <thead>
-                <tr className="border-b border-border-default bg-surface-card/60 font-mono text-[11px] text-muted uppercase tracking-wider">
+                <tr className="border-b border-default bg-surface font-mono text-[11px] text-text-secondary uppercase tracking-wider">
                   <th className="py-3 px-4 font-bold">Serial &amp; Token</th>
                   <th className="py-3 px-4 font-bold">Destinations</th>
                   <th className="py-3 px-4 text-right font-bold">Entry / Current MC</th>
@@ -745,10 +798,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   <th className="py-3 px-4 text-right font-bold">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border-default text-xs">
+              <tbody className="divide-y divide-default text-xs">
                 {filteredItems.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-muted font-sans text-xs">
+                    <td colSpan={6} className="py-10 text-center text-text-secondary font-sans text-xs">
                       No posts match this filter in {statusFilter.toLowerCase()} view.
                     </td>
                   </tr>
@@ -759,26 +812,26 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                     const isBusy = busyRowId === item.id;
 
                     return (
-                      <tr key={item.id} className="hover:bg-surface-card/60 transition-colors">
+                      <tr key={item.id} className="hover:bg-elevated transition-colors">
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-2.5">
-                            <span className="font-mono text-[11px] font-bold text-alpha-primary w-12 shrink-0 tnum">
+                            <span className="font-mono text-[11px] font-bold text-mint-400 w-12 shrink-0 tnum">
                               {item.serialTag || '—'}
                             </span>
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="font-sans font-bold text-white">{item.name}</span>
-                                <span className="font-mono font-bold text-brand">{item.ticker}</span>
-                                <span className="px-1.5 py-0.2 rounded bg-surface-card border border-border-default font-mono text-[11px] font-bold text-white">
+                                <span className="font-sans font-bold text-text-primary">{item.name}</span>
+                                <span className="font-mono font-bold text-mint-400">{item.ticker}</span>
+                                <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
                                   {item.chain}
                                 </span>
                                 {item.pinned && (
-                                  <span className="px-1.5 py-0.2 rounded bg-brand/20 text-brand font-mono text-[10px] font-black uppercase">
+                                  <span className="px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 text-mint-300 font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
                                     Pinned
                                   </span>
                                 )}
                               </div>
-                              <div className="font-mono text-[11px] text-dim mt-0.5 truncate max-w-[260px]">
+                              <div className="font-mono text-[11px] text-text-tertiary mt-0.5 truncate max-w-[260px]">
                                 {item.caller} &bull; {item.ca ? `${item.ca.slice(0, 6)}...${item.ca.slice(-4)}` : 'No CA'}
                               </div>
                             </div>
@@ -788,17 +841,17 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                         <td className="py-3.5 px-4">
                           <div className="flex flex-wrap items-center gap-1">
                             {dests.includes('ALPHA') && (
-                              <span className="px-2 py-0.5 rounded bg-purple-950/50 border border-purple-500/40 text-purple-300 font-mono text-[11px] font-bold">
+                              <span className="px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
                                 ALPHA
                               </span>
                             )}
                             {dests.includes('MAX_ALPHA') && (
-                              <span className="px-2 py-0.5 rounded bg-amber-950/50 border border-amber-500/40 text-amber-300 font-mono text-[11px] font-bold">
+                              <span className="px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
                                 MAX ALPHA
                               </span>
                             )}
                             {dests.length === 0 && (
-                              <span className="px-2 py-0.5 rounded bg-surface-card border border-border-default text-muted font-mono text-[11px]">
+                              <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-secondary font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">
                                 LEGACY ({item.callType})
                               </span>
                             )}
@@ -806,8 +859,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                         </td>
 
                         <td className="py-3.5 px-4 text-right font-mono tnum">
-                          <div className="text-white font-bold">{item.entryMarketCap || '—'}</div>
-                          <div className="text-brand font-black">{item.marketCap || '—'}</div>
+                          <div className="text-text-primary font-bold">{item.entryMarketCap || '—'}</div>
+                          <div className="text-mint-400 font-black">{item.marketCap || '—'}</div>
                         </td>
 
                         <td className="py-3.5 px-4">
@@ -816,10 +869,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                               type="button"
                               onClick={() => onSetOutcome(item.id, 'PROFIT')}
                               title="Mark Profit"
-                              className={`h-7 px-2 rounded border font-mono text-[11px] font-bold cursor-pointer transition-colors ${
+                              className={`h-8 px-2 rounded-badge border font-mono text-[11px] font-bold cursor-pointer transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
                                 item.outcome === 'PROFIT'
-                                  ? 'bg-brand text-canvas border-brand'
-                                  : 'bg-surface-card border-border-default text-muted hover:text-brand'
+                                  ? 'bg-mint-900/40 text-mint-300 border-mint-700'
+                                  : 'bg-graphite-850 border-default text-text-secondary hover:text-mint-400'
                               }`}
                             >
                               <TrendingUp className="w-3 h-3 inline mr-0.5" />
@@ -829,10 +882,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                               type="button"
                               onClick={() => onSetOutcome(item.id, 'LOSS')}
                               title="Mark Loss"
-                              className={`h-7 px-2 rounded border font-mono text-[11px] font-bold cursor-pointer transition-colors ${
+                              className={`h-8 px-2 rounded-badge border font-mono text-[11px] font-bold cursor-pointer transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
                                 item.outcome === 'LOSS'
-                                  ? 'bg-danger text-white border-danger'
-                                  : 'bg-surface-card border-border-default text-muted hover:text-danger'
+                                  ? 'bg-status-error/10 text-status-error border-status-error/40'
+                                  : 'bg-graphite-850 border-default text-text-secondary hover:text-status-error'
                               }`}
                             >
                               <TrendingDown className="w-3 h-3 inline mr-0.5" />
@@ -843,12 +896,12 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 
                         <td className="py-3.5 px-4 text-center">
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded font-mono text-[11px] font-bold uppercase border ${
+                            className={`inline-flex items-center px-2 py-0.5 rounded-badge font-mono text-[10px] font-semibold uppercase tracking-[0.05em] border ${
                               pubStatus === 'PUBLISHED'
-                                ? 'bg-brand/15 text-brand border-brand/40'
+                                ? 'bg-mint-900/40 text-mint-300 border-mint-700'
                                 : pubStatus === 'DRAFT'
-                                ? 'bg-amber-950/50 text-amber-300 border-amber-500/40'
-                                : 'bg-surface-card text-muted border-border-default'
+                                ? 'bg-status-warning/10 text-status-warning border-status-warning/40'
+                                : 'bg-graphite-750 text-text-secondary border-graphite-600'
                             }`}
                           >
                             {pubStatus}
@@ -862,7 +915,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                               onClick={() => onInspect(item)}
                               title="Preview Details"
                               aria-label={`Preview ${item.ticker}`}
-                              className="h-7 w-7 rounded border border-border-default bg-surface-card hover:border-brand text-muted hover:text-white inline-flex items-center justify-center cursor-pointer"
+                              className="h-8 w-8 rounded-input border border-default bg-graphite-850 hover:border-accent text-text-secondary hover:text-text-primary inline-flex items-center justify-center cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
                             >
                               <Eye className="w-3.5 h-3.5" />
                             </button>
@@ -871,7 +924,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                               onClick={() => handleStartEdit(item)}
                               title="Edit Call"
                               aria-label={`Edit ${item.ticker}`}
-                              className="h-7 w-7 rounded border border-border-default bg-surface-card hover:border-brand text-muted hover:text-brand inline-flex items-center justify-center cursor-pointer"
+                              className="h-8 w-8 rounded-input border border-default bg-graphite-850 hover:border-accent text-text-secondary hover:text-mint-400 inline-flex items-center justify-center cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -881,10 +934,10 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                               onClick={() => onTogglePin(item.id, !item.pinned)}
                               title={item.pinned ? 'Unpin' : 'Pin Priority'}
                               aria-label={`Toggle Pin ${item.ticker}`}
-                              className={`h-7 w-7 rounded border inline-flex items-center justify-center cursor-pointer ${
+                              className={`h-8 w-8 rounded-input border inline-flex items-center justify-center cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
                                 item.pinned
-                                  ? 'bg-brand text-canvas border-brand'
-                                  : 'border-border-default bg-surface-card text-muted hover:text-white'
+                                  ? 'bg-mint-900/40 text-mint-300 border-mint-700'
+                                  : 'border-default bg-graphite-850 text-text-secondary hover:text-text-primary'
                               }`}
                             >
                               <Pin className="w-3.5 h-3.5" />
@@ -895,7 +948,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleLifecycleChange(item, 'PUBLISHED')}
-                                className="h-7 px-2.5 rounded bg-brand hover:bg-brand-bright text-canvas font-sans text-[11px] font-black uppercase cursor-pointer disabled:opacity-50"
+                                className="h-8 px-2.5 rounded-input bg-transparent border border-accent hover:bg-mint-900/40 text-mint-400 font-sans text-[11px] font-black uppercase cursor-pointer disabled:opacity-50 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                               >
                                 Publish
                               </button>
@@ -906,7 +959,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                                   disabled={isBusy}
                                   onClick={() => handleLifecycleChange(item, 'DRAFT')}
                                   title="Unpublish to Drafts"
-                                  className="h-7 px-2 rounded border border-border-default bg-surface-card hover:border-amber text-muted hover:text-amber font-sans text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                                  className="h-8 px-2 rounded-input border border-default bg-graphite-850 hover:border-status-warning/40 text-text-secondary hover:text-status-warning font-sans text-[11px] font-bold cursor-pointer disabled:opacity-50 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                                 >
                                   Draft
                                 </button>
@@ -915,7 +968,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                                   disabled={isBusy}
                                   onClick={() => handleLifecycleChange(item, 'ARCHIVED')}
                                   title="Archive Call"
-                                  className="h-7 w-7 rounded border border-border-default bg-surface-card hover:border-amber text-muted hover:text-amber inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
+                                  className="h-8 w-8 rounded-input border border-default bg-graphite-850 hover:border-status-warning/40 text-text-secondary hover:text-status-warning inline-flex items-center justify-center cursor-pointer disabled:opacity-50 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                                 >
                                   <Archive className="w-3.5 h-3.5" />
                                 </button>
@@ -927,7 +980,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleDeleteRow(item)}
-                                className="h-7 px-2 rounded bg-danger text-white font-sans text-[11px] font-black cursor-pointer"
+                                className="h-8 px-2 rounded-input bg-status-error/10 border border-status-error/30 text-status-error font-sans text-[11px] font-black cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
                               >
                                 Confirm
                               </button>
@@ -938,7 +991,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                                 onClick={() => setConfirmDeleteId(item.id)}
                                 title="Delete Call"
                                 aria-label={`Delete ${item.ticker}`}
-                                className="h-7 w-7 rounded border border-border-default bg-surface-card hover:border-danger text-muted hover:text-danger inline-flex items-center justify-center cursor-pointer"
+                                className="h-8 w-8 rounded-input border border-default bg-graphite-850 hover:border-status-error/30 text-text-secondary hover:text-status-error inline-flex items-center justify-center cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -959,16 +1012,24 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
       {subTab === 'EDITOR' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Form Column */}
-          <div className="lg:col-span-7 rounded-xl bg-surface border border-border-default p-5 sm:p-6 space-y-5">
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-border-default">
+          <div className="lg:col-span-7 bg-surface border border-default rounded-card p-5 space-y-5">
+            <div className="flex items-center justify-between gap-3 pb-3 border-b border-default">
               <div>
-                <h4 className="font-sans text-base font-black text-white uppercase tracking-tight">
+                <h4 className="font-sans text-base font-black text-text-primary uppercase tracking-tight">
                   {editingCall ? `Edit Call: ${editingCall.ticker}` : 'Create New Call'}
                 </h4>
-                <p className="font-sans text-xs text-muted mt-0.5">
+                <p className="font-sans text-xs text-text-secondary mt-0.5">
                   Configure setup telemetry, publishing destination(s), and preview before publishing.
                 </p>
               </div>
+              {formSourceSubmissionId && (
+                <div
+                  data-testid="call-editor-source-provenance"
+                  className="px-2.5 py-1 rounded bg-mint-400/10 border border-mint-400/30 font-mono text-[11px] font-bold text-mint-300"
+                >
+                  Source: {formSourceSubmissionCode || formSourceSubmissionId}
+                </div>
+              )}
               {editingCall && (
                 <Button
                   type="button"
@@ -978,7 +1039,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                     resetForm();
                     setSubTab('CONTENT');
                   }}
-                  className="text-xs text-muted hover:text-white"
+                  className="text-xs text-text-secondary hover:text-text-primary"
                 >
                   Cancel Edit
                 </Button>
@@ -988,7 +1049,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             {validationError && (
               <div
                 role="alert"
-                className="rounded-lg bg-danger/10 border border-danger/40 p-3 flex items-center gap-2 font-sans text-xs text-danger font-semibold"
+                className="rounded-input bg-status-error/10 border border-status-error/40 p-3 flex items-center gap-2 font-sans text-xs text-status-error font-semibold"
               >
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>{validationError}</span>
@@ -997,7 +1058,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 
             {/* Contract Address + Auto-fill */}
             <div className="space-y-1.5">
-              <label htmlFor="admin-form-ca" className="block font-sans text-xs font-bold text-muted uppercase">
+              <label htmlFor="admin-form-ca" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                 Contract Address (CA) *
               </label>
               <div className="flex gap-2">
@@ -1007,7 +1068,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   value={formCa}
                   onChange={(e) => setFormCa(e.target.value)}
                   placeholder="Paste Solana or EVM token contract address..."
-                  className="flex-1 h-10 px-3 rounded-lg bg-surface-card border border-border-default focus:border-brand font-mono text-xs text-white placeholder:text-dim focus:outline-none"
+                  className="flex-1 h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 />
                 <Button
                   type="button"
@@ -1016,7 +1077,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   onClick={handleAutoFillDexScreener}
                   disabled={fetchingDex}
                   loading={fetchingDex}
-                  className="h-10 px-3.5 text-xs font-bold text-brand shrink-0"
+                  className="h-10 px-3.5 text-xs font-bold text-mint-400 shrink-0"
                 >
                   {fetchingDex ? 'Fetching...' : 'Auto-fill'}
                 </Button>
@@ -1026,7 +1087,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             {/* Identity Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label htmlFor="admin-form-name" className="block font-sans text-xs font-bold text-muted uppercase">
+                <label htmlFor="admin-form-name" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                   Token Name *
                 </label>
                 <input
@@ -1035,12 +1096,12 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   placeholder="e.g. Synapse Labs"
-                  className="w-full h-10 px-3 rounded-lg bg-surface-card border border-border-default focus:border-brand font-sans text-xs text-white placeholder:text-dim focus:outline-none"
+                  className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-sans text-xs text-text-primary placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="admin-form-ticker" className="block font-sans text-xs font-bold text-muted uppercase">
+                <label htmlFor="admin-form-ticker" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                   Ticker *
                 </label>
                 <input
@@ -1049,19 +1110,19 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   value={formTicker}
                   onChange={(e) => setFormTicker(e.target.value)}
                   placeholder="e.g. $SYN"
-                  className="w-full h-10 px-3 rounded-lg bg-surface-card border border-border-default focus:border-brand font-mono text-xs text-white placeholder:text-dim focus:outline-none"
+                  className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="admin-form-chain" className="block font-sans text-xs font-bold text-muted uppercase">
+                <label htmlFor="admin-form-chain" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                   Chain
                 </label>
                 <select
                   id="admin-form-chain"
                   value={formChain}
                   onChange={(e) => setFormChain(e.target.value as Chain)}
-                  className="w-full h-10 px-3 rounded-lg bg-surface-card border border-border-default focus:border-brand font-mono text-xs text-white cursor-pointer focus:outline-none"
+                  className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 >
                   {CHAINS.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -1073,7 +1134,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             {/* Metadata & Risk Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label htmlFor="admin-form-entry-mc" className="block font-sans text-xs font-bold text-muted uppercase">
+                <label htmlFor="admin-form-entry-mc" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                   Entry MC
                 </label>
                 <input
@@ -1082,12 +1143,12 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   value={formEntryMc}
                   onChange={(e) => setFormEntryMc(e.target.value)}
                   placeholder="$250K"
-                  className="w-full h-10 px-3 rounded-lg bg-surface-card border border-border-default focus:border-brand font-mono text-xs text-white focus:outline-none"
+                  className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="admin-form-current-mc" className="block font-sans text-xs font-bold text-muted uppercase">
+                <label htmlFor="admin-form-current-mc" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                   Current MC
                 </label>
                 <input
@@ -1096,12 +1157,12 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   value={formCurrentMc}
                   onChange={(e) => setFormCurrentMc(e.target.value)}
                   placeholder="$250K"
-                  className="w-full h-10 px-3 rounded-lg bg-surface-card border border-border-default focus:border-brand font-mono text-xs text-white focus:outline-none"
+                  className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="admin-form-risk" className="block font-sans text-xs font-bold text-muted uppercase">
+                <label htmlFor="admin-form-risk" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                   Risk (1-5)
                 </label>
                 <input
@@ -1111,12 +1172,12 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   max={5}
                   value={formRiskLevel}
                   onChange={(e) => setFormRiskLevel(Number(e.target.value))}
-                  className="w-full h-10 px-3 rounded-lg bg-surface-card border border-border-default focus:border-brand font-mono text-xs text-white focus:outline-none"
+                  className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="admin-form-sl" className="block font-sans text-xs font-bold text-muted uppercase">
+                <label htmlFor="admin-form-sl" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                   Stop Loss (SL)
                 </label>
                 <input
@@ -1125,12 +1186,12 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   value={formStopLoss}
                   onChange={(e) => setFormStopLoss(e.target.value)}
                   placeholder="-25% SL"
-                  className="w-full h-10 px-3 rounded-lg bg-surface-card border border-border-default focus:border-brand font-mono text-xs text-white focus:outline-none"
+                  className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="admin-form-tp" className="block font-sans text-xs font-bold text-muted uppercase">
+                <label htmlFor="admin-form-tp" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                   Take Profits
                 </label>
                 <input
@@ -1139,19 +1200,19 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   value={formTakeProfits}
                   onChange={(e) => setFormTakeProfits(e.target.value)}
                   placeholder="2x, 5x, 10x"
-                  className="w-full h-10 px-3 rounded-lg bg-surface-card border border-border-default focus:border-brand font-mono text-xs text-white focus:outline-none"
+                  className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="admin-form-category" className="block font-sans text-xs font-bold text-muted uppercase">
+                <label htmlFor="admin-form-category" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                   Category
                 </label>
                 <select
                   id="admin-form-category"
                   value={formCategory}
                   onChange={(e) => setFormCategory(e.target.value as AlphaCategory)}
-                  className="w-full h-10 px-3 rounded-lg bg-surface-card border border-border-default focus:border-brand font-mono text-xs text-white cursor-pointer focus:outline-none"
+                  className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 >
                   {CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>{cat}</option>
@@ -1162,7 +1223,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label htmlFor="admin-form-caller" className="block font-sans text-xs font-bold text-muted uppercase">
+                <label htmlFor="admin-form-caller" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                   Caller Attribution
                 </label>
                 <input
@@ -1171,12 +1232,12 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   value={formCaller}
                   onChange={(e) => setFormCaller(e.target.value)}
                   placeholder="@TrenchLabsAdmin"
-                  className="w-full h-10 px-3 rounded-lg bg-surface-card border border-border-default focus:border-brand font-mono text-xs text-white focus:outline-none"
+                  className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="admin-form-serial" className="block font-sans text-xs font-bold text-muted uppercase">
+                <label htmlFor="admin-form-serial" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                   Serial Tag
                 </label>
                 <input
@@ -1185,13 +1246,13 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   value={formSerialTag}
                   onChange={(e) => setFormSerialTag(e.target.value)}
                   placeholder={nextSerialTag}
-                  className="w-full h-10 px-3 rounded-lg bg-surface-card border border-border-default focus:border-brand font-mono text-xs text-white focus:outline-none"
+                  className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 />
               </div>
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="admin-form-summary" className="block font-sans text-xs font-bold text-muted uppercase">
+              <label htmlFor="admin-form-summary" className="block font-sans text-xs font-bold text-text-secondary uppercase">
                 Thesis / Research Summary
               </label>
               <textarea
@@ -1200,17 +1261,17 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                 value={formSummary}
                 onChange={(e) => setFormSummary(e.target.value)}
                 placeholder="Catalyst summary, on-chain flow metrics, and key invalidation notes..."
-                className="w-full p-3 rounded-lg bg-surface-card border border-border-default focus:border-brand font-sans text-xs text-white placeholder:text-dim focus:outline-none"
+                className="w-full p-3 rounded-input bg-input border border-default focus:border-accent font-sans text-xs text-text-primary placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2"
               />
             </div>
 
             {/* Publishing Destinations Selector (Section 17.3) */}
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between">
-                <span className="font-sans text-xs font-bold text-muted uppercase tracking-wider">
+                <span className="font-sans text-xs font-bold text-text-secondary uppercase tracking-wider">
                   Publishing Destination(s) *
                 </span>
-                <span className="font-mono text-[11px] text-dim">
+                <span className="font-mono text-[11px] text-text-tertiary">
                   Select one or both (single database record)
                 </span>
               </div>
@@ -1221,23 +1282,23 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   data-testid="dest-select-alpha"
                   aria-pressed={formDestinations.includes('ALPHA')}
                   onClick={() => toggleDestination('ALPHA')}
-                  className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                  className={`p-3.5 rounded-input border text-left transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
                     formDestinations.includes('ALPHA')
-                      ? 'bg-purple-950/35 border-purple-500 text-white'
-                      : 'bg-surface-card border-border-default text-muted hover:text-white'
+                      ? 'bg-mint-900/40 border-mint-700 text-text-primary'
+                      : 'bg-graphite-850 border-default text-text-secondary hover:text-text-primary'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-sans text-xs font-black uppercase text-purple-300">
+                    <span className="inline-flex items-center gap-1.5 font-sans text-xs font-black uppercase text-mint-300">
                       <Target className="w-3.5 h-3.5" />
                       <span>Alpha Calls</span>
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold">
-                      {formDestinations.includes('ALPHA') && <Check className="w-3.5 h-3.5 text-brand" />}
+                      {formDestinations.includes('ALPHA') && <Check className="w-3.5 h-3.5 text-mint-400" />}
                       <span>MEMBER+</span>
                     </span>
                   </div>
-                  <p className="font-sans text-xs text-muted mt-1 leading-snug">
+                  <p className="font-sans text-xs text-text-secondary mt-1 leading-snug">
                     Publishes to Alpha Calls workspace for Member &amp; PRO tiers.
                   </p>
                 </button>
@@ -1247,47 +1308,47 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
                   data-testid="dest-select-max-alpha"
                   aria-pressed={formDestinations.includes('MAX_ALPHA')}
                   onClick={() => toggleDestination('MAX_ALPHA')}
-                  className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                  className={`p-3.5 rounded-input border text-left transition-colors cursor-pointer focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
                     formDestinations.includes('MAX_ALPHA')
-                      ? 'bg-amber-950/35 border-amber-500 text-white'
-                      : 'bg-surface-card border-border-default text-muted hover:text-white'
+                      ? 'bg-mint-900/40 border-mint-700 text-text-primary'
+                      : 'bg-graphite-850 border-default text-text-secondary hover:text-text-primary'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-sans text-xs font-black uppercase text-amber-300">
+                    <span className="inline-flex items-center gap-1.5 font-sans text-xs font-black uppercase text-mint-300">
                       <Flame className="w-3.5 h-3.5" />
                       <span>Max Alpha</span>
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold">
-                      {formDestinations.includes('MAX_ALPHA') && <Check className="w-3.5 h-3.5 text-brand" />}
+                      {formDestinations.includes('MAX_ALPHA') && <Check className="w-3.5 h-3.5 text-mint-400" />}
                       <span>PRO ONLY</span>
                     </span>
                   </div>
-                  <p className="font-sans text-xs text-muted mt-1 leading-snug">
+                  <p className="font-sans text-xs text-text-secondary mt-1 leading-snug">
                     Sets isMaxAlpha &amp; callType=MAX_ALPHA for PRO workspace exclusivity.
                   </p>
                 </button>
               </div>
 
-              <div className="rounded-lg bg-surface-card border border-border-default px-3 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-muted">
+              <div className="rounded-input bg-graphite-850 px-3 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-text-secondary">
                 <span>
-                  Classification: <strong className="text-white">callType={formDestinations.includes('MAX_ALPHA') ? 'MAX_ALPHA' : 'ALPHA'}</strong> &bull;{' '}
-                  <strong className="text-white">isMaxAlpha={String(formDestinations.includes('MAX_ALPHA'))}</strong>
+                  Classification: <strong className="text-text-primary">callType={formDestinations.includes('MAX_ALPHA') ? 'MAX_ALPHA' : 'ALPHA'}</strong> &bull;{' '}
+                  <strong className="text-text-primary">isMaxAlpha={String(formDestinations.includes('MAX_ALPHA'))}</strong>
                 </span>
-                <span className="text-dim">Watchlist remains user-saved only</span>
+                <span className="text-text-tertiary">Watchlist remains user-saved only</span>
               </div>
             </div>
 
             {/* Footer Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border-default">
-              <label className="inline-flex items-center gap-2 font-sans text-xs font-bold text-white cursor-pointer select-none">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-default">
+              <label className="inline-flex items-center gap-2 font-sans text-xs font-bold text-text-primary cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={formPinned}
                   onChange={(e) => setFormPinned(e.target.checked)}
-                  className="w-4 h-4 rounded border-border-default text-brand"
+                  className="w-4 h-4 rounded border-default text-mint-400 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 />
-                <Pin className="w-3.5 h-3.5 text-brand" />
+                <Pin className="w-3.5 h-3.5 text-mint-400" />
                 <span>Pin Priority to Top</span>
               </label>
 
@@ -1324,17 +1385,17 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           </div>
 
           {/* Right Live Preview Column */}
-          <div className="lg:col-span-5 rounded-xl bg-surface border border-border-default p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-border-default">
+          <div className="lg:col-span-5 bg-surface border border-default rounded-card p-5 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-default">
               <div>
-                <h4 className="font-sans text-sm font-black text-white uppercase tracking-wider">
+                <h4 className="font-sans text-sm font-black text-text-primary uppercase tracking-wider">
                   Live Card Preview
                 </h4>
-                <p className="font-sans text-xs text-muted mt-0.5">
+                <p className="font-sans text-xs text-text-secondary mt-0.5">
                   Preview how this call renders on user feeds before publishing
                 </p>
               </div>
-              <span className="px-2 py-0.5 rounded bg-surface-card border border-border-default font-mono text-[11px] font-bold text-brand">
+              <span className="px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-mint-300">
                 {formDestinations.join(' + ')}
               </span>
             </div>
@@ -1343,7 +1404,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               <AlphaCallCard coin={previewItem} isAdmin={false} isStarred={false} />
             </div>
 
-            <p className="font-sans text-[11px] text-dim leading-relaxed">
+            <p className="font-sans text-[11px] text-text-tertiary leading-relaxed">
               Note: Saving as a Draft stores the call privately inside the Admin Drafts queue without exposing it to user feeds or sending Telegram alerts.
             </p>
           </div>
@@ -1352,7 +1413,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 
       {/* 2C. RAID CAMPAIGNS & AIRDROPS */}
       {subTab === 'CAMPAIGNS' && (
-        <div className="rounded-xl bg-surface border border-border-default overflow-hidden">
+        <div className="bg-surface border border-default rounded-card overflow-hidden">
           <AdminCampaignManager onToast={onToast} getAdminHeaders={getAdminHeaders} />
         </div>
       )}
