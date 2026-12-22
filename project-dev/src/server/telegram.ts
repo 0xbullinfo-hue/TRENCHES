@@ -410,11 +410,20 @@ function formatNotifStatusLabel(status: string): string {
   }
 }
 
+function isValidTelegramButtonUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function buildAlertsKeyboard(
   notificationEnabled: boolean,
   isQualified: boolean,
   dashboardUrl: string
-): Record<string, unknown> {
+): Record<string, unknown> | undefined {
   const rows: Array<Array<Record<string, unknown>>> = [];
   if (isQualified) {
     rows.push([
@@ -423,8 +432,10 @@ function buildAlertsKeyboard(
         : { text: '🔔 Enable Private Alerts', callback_data: 'notif:enable' },
     ]);
   }
-  rows.push([{ text: 'Open Lab Analysis', url: dashboardUrl }]);
-  return { inline_keyboard: rows };
+  if (isValidTelegramButtonUrl(dashboardUrl)) {
+    rows.push([{ text: 'Open Lab Analysis', url: dashboardUrl }]);
+  }
+  return rows.length > 0 ? { inline_keyboard: rows } : undefined;
 }
 
 export interface VerificationProcessResult {
@@ -1234,11 +1245,13 @@ export async function handleStartCommand(
         `Your Telegram account is not connected to a verified TrenchLabs wallet yet.\n\n` +
         `To get verified:\n` +
         `1. Open ${dashboard}\n` +
-        `2. Connect & verify your Solana wallet\n` +
+        `2. Connect &amp; verify your Solana wallet\n` +
         `3. Tap <b>Connect &amp; Verify Telegram</b> in Overview\n\n` +
-        `• Member Tier: Hold at least $25 in $H42 (first & last of each 5-post Alpha cohort)\n` +
-        `• Pro Tier: Stake $100 in $H42 for 60 days (all Alpha Calls, MAX Alpha & Submit Alpha)`,
-      replyMarkup: { inline_keyboard: [[{ text: 'Open Lab Analysis', url: dashboard }]] },
+        `• Member Tier: Hold at least $25 in $H42 (first &amp; last of each 5-post Alpha cohort)\n` +
+        `• Pro Tier: Stake $100 in $H42 for 60 days (all Alpha Calls, MAX Alpha &amp; Submit Alpha)`,
+      ...(isValidTelegramButtonUrl(dashboard)
+        ? { replyMarkup: { inline_keyboard: [[{ text: 'Open Lab Analysis', url: dashboard }]] } }
+        : {}),
     };
   }
 
@@ -1339,7 +1352,11 @@ export async function handleCallbackQuery(
     });
     await tgAnswerCallbackQuery(cb.id, 'Private notifications enabled!');
     const statusView = await handleStatusCommand(chatId, userId);
-    await tgSend(chatId, statusView.text, { reply_markup: statusView.replyMarkup });
+    await tgSend(
+      chatId,
+      statusView.text,
+      statusView.replyMarkup ? { reply_markup: statusView.replyMarkup } : {}
+    );
     return { handled: true };
   }
 
@@ -1353,7 +1370,11 @@ export async function handleCallbackQuery(
   if (data === 'status:refresh') {
     await tgAnswerCallbackQuery(cb.id, 'Status updated');
     const statusView = await handleStatusCommand(chatId, userId);
-    await tgSend(chatId, statusView.text, { reply_markup: statusView.replyMarkup });
+    await tgSend(
+      chatId,
+      statusView.text,
+      statusView.replyMarkup ? { reply_markup: statusView.replyMarkup } : {}
+    );
     return { handled: true };
   }
 

@@ -7,6 +7,7 @@ import {
   recordAuditLog,
 } from '@/server/db';
 import {
+  classifySendFailure,
   completeLink,
   getSiteUrl,
   getWebhookSecret,
@@ -23,12 +24,96 @@ import {
   timingSafeEqualStr,
   type TelegramCallbackQueryUpdate,
   type TelegramChatMemberUpdate,
+  type TgCallResult,
 } from '@/server/telegram';
 
 export const dynamic = 'force-dynamic';
 
 const START_VS_RE = /^\/start(?:@\w+)?\s+vs_([A-Za-z0-9_-]+)$/;
 const START_LEGACY_RE = /^\/start(?:@\w+)?\s+([A-Za-z0-9_-]{8,64})$/;
+
+/**
+ * Sends a bot reply with defensive fallback if Telegram rejects inline markup or HTML (400).
+ * Preserves the exact send result so transient failures can trigger webhook retries instead of
+ * silently marking updates as completed.
+ */
+async function deliverWebhookReply(
+  chatId: number | string,
+  text: string,
+  extra: Record<string, unknown> = {}
+): Promise<TgCallResult> {
+  const primary = await tgSend(chatId, text, extra);
+  if (primary.ok) return primary;
+
+  if (primary.status === 400 && extra.reply_markup) {
+    const withoutMarkup = { ...extra };
+    delete withoutMarkup.reply_markup;
+    const noMarkupRes = await tgSend(chatId, text, withoutMarkup);
+    if (noMarkupRes.ok) return noMarkupRes;
+    if (noMarkupRes.status === 400 && withoutMarkup.parse_mode) {
+      const plainText = text.replace(/<[^>]+>/g, '');
+      return await tgSend(chatId, plainText, {
+        ...withoutMarkup,
+        parse_mode: undefined,
+      });
+    }
+    return noMarkupRes;
+  }
+
+  if (primary.status === 400 && extra.parse_mode) {
+    const plainText = text.replace(/<[^>]+>/g, '');
+    return await tgSend(chatId, plainText, {
+      ...extra,
+      parse_mode: undefined,
+    });
+  }
+
+  return primary;
+}
+
+async function finishOrRetryReply(
+  updateId: number,
+  eventType: string,
+  leaseToken: string,
+  sendRes: TgCallResult
+): Promise<NextResponse> {
+  if (!sendRes.ok) {
+    if (classifySendFailure(sendRes.status, sendRes.description) === 'blocked') {
+      await markWebhookUpdateCompleted(updateId, leaseToken);
+      return NextResponse.json({ ok: true, blocked: true });
+    }
+    const errMsg = `Telegram sendMessage failed (${sendRes.status}): ${sendRes.description || 'unknown'}`;
+    console.error('[TrenchLabs Telegram] reply delivery failed:', errMsg);
+    const retryState = await markWebhookUpdateRetryable(updateId, errMsg, leaseToken);
+    if (retryState.status === 'permanently_failed') {
+      await recordAuditLog('telegram_webhook_retry_exhausted', null, {
+        update_id: updateId,
+        event_type: eventType,
+      }).catch(() => {});
+      return NextResponse.json(
+        {
+          ok: false,
+          retryable: false,
+          status: 'permanently_failed',
+          error: 'reply_delivery_failed',
+        },
+        { status: 200 }
+      );
+    }
+    return NextResponse.json(
+      {
+        ok: false,
+        retryable: true,
+        status: 'retryable_failed',
+        error: 'reply_delivery_failed',
+      },
+      { status: 503 }
+    );
+  }
+
+  await markWebhookUpdateCompleted(updateId, leaseToken);
+  return NextResponse.json({ ok: true });
+}
 
 function detectEventType(update: Record<string, unknown>): string {
   if (update.chat_member) return 'chat_member';
@@ -157,19 +242,18 @@ export async function POST(req: NextRequest) {
     const vs = START_VS_RE.exec(text);
     if (vs) {
       const result = await handleTelegramVerification(vs[1], chatId, userId);
-      await tgSend(chatId, result.replyText, {
+      const sendRes = await deliverWebhookReply(chatId, result.replyText, {
         parse_mode: 'HTML',
         ...(result.replyMarkup ? { reply_markup: result.replyMarkup } : {}),
       });
-      await markWebhookUpdateCompleted(updateId, claim.leaseToken);
-      return NextResponse.json({ ok: true });
+      return await finishOrRetryReply(updateId, eventType, claim.leaseToken, sendRes);
     }
 
     // 4b. Legacy one-time private notification link code: /start <code>
     const legacy = START_LEGACY_RE.exec(text);
     if (legacy) {
       const wallet = await completeLink(legacy[1], chatId, userId);
-      await tgSend(
+      const sendRes = await deliverWebhookReply(
         chatId,
         wallet
           ? `✅ <b>Private Notifications Enabled</b> (${wallet.slice(0, 6)}...${wallet.slice(-4)})\n\n` +
@@ -177,34 +261,33 @@ export async function POST(req: NextRequest) {
           : `That link is invalid, expired, or your wallet is not currently qualified. Open ${siteUrl}/dashboard to verify and retry.`,
         { parse_mode: 'HTML' }
       );
-      await markWebhookUpdateCompleted(updateId, claim.leaseToken);
-      return NextResponse.json({ ok: true });
+      return await finishOrRetryReply(updateId, eventType, claim.leaseToken, sendRes);
     }
 
     // 4c. Slash commands
     const cmd = text.split(/\s+/)[0].replace(/@\w+$/, '').toLowerCase();
+    let sendRes: TgCallResult;
     if (cmd === '/stop') {
       const res = await handleStopCommand(chatId);
-      await tgSend(chatId, res.text, { parse_mode: 'HTML' });
+      sendRes = await deliverWebhookReply(chatId, res.text, { parse_mode: 'HTML' });
     } else if (cmd === '/status') {
       const res = await handleStatusCommand(chatId, userId);
-      await tgSend(chatId, res.text, {
+      sendRes = await deliverWebhookReply(chatId, res.text, {
         parse_mode: 'HTML',
         ...(res.replyMarkup ? { reply_markup: res.replyMarkup } : {}),
       });
     } else if (cmd === '/start') {
       const res = await handleStartCommand(chatId, userId);
-      await tgSend(chatId, res.text, {
+      sendRes = await deliverWebhookReply(chatId, res.text, {
         parse_mode: 'HTML',
         ...(res.replyMarkup ? { reply_markup: res.replyMarkup } : {}),
       });
     } else {
       const res = handleHelpCommand();
-      await tgSend(chatId, res.text, { parse_mode: 'HTML' });
+      sendRes = await deliverWebhookReply(chatId, res.text, { parse_mode: 'HTML' });
     }
 
-    await markWebhookUpdateCompleted(updateId, claim.leaseToken);
-    return NextResponse.json({ ok: true });
+    return await finishOrRetryReply(updateId, eventType, claim.leaseToken, sendRes);
   } catch (err) {
     const errId = crypto.randomBytes(4).toString('hex');
     const errMsg = err instanceof Error ? err.message : 'Unknown error';

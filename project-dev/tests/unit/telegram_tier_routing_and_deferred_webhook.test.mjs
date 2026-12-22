@@ -34,6 +34,7 @@ const mockState = {
   balancesRaw: new Map(),
   rpcFailWallets: new Set(),
   rpcOutage: false,
+  sendMessageOverride: null,
   botCalls: [],
   inviteSeq: 0,
 };
@@ -93,6 +94,9 @@ globalThis.fetch = async (input, init = {}) => {
     const method = url.split('/').pop();
     const body = JSON.parse(String(init.body || '{}'));
     mockState.botCalls.push({ method, body });
+    if (method === 'sendMessage' && typeof mockState.sendMessageOverride === 'function') {
+      return mockState.sendMessageOverride(body);
+    }
     if (method === 'createChatInviteLink') {
       mockState.inviteSeq += 1;
       return new Response(
@@ -568,4 +572,159 @@ test('Issue 2 [1-6]: Deferred unknown entitlement preserves webhook event, retur
   ).json();
   assert.equal(nStatus.telegram.notifications.status, 'enabled');
   assert.equal(nStatus.telegram.community.status, 'invite_pending', 'Enabling alerts must never imply group join');
+});
+
+test('/start command handling: unlinked, @bot mention, deep-link vs_, non-HTTPS button guard, 400 fallback, and transient retry', async () => {
+  const prevSiteUrl = process.env.SITE_URL;
+  try {
+    // 1. Bare /start for unlinked user replies with welcome + HTTPS inline button
+    const beforeBare = mockState.botCalls.length;
+    const bareRes = await postWebhook({
+      update_id: nextUpdateId(),
+      message: {
+        chat: { id: 710001, type: 'private' },
+        from: { id: 710001, is_bot: false },
+        text: '/start',
+      },
+    });
+    assert.equal(bareRes.status, 200);
+    const bareSend = mockState.botCalls.slice(beforeBare).find((c) => c.method === 'sendMessage');
+    assert.ok(bareSend, 'Bare /start must send a reply via Telegram Bot API');
+    assert.equal(bareSend.body.chat_id, 710001);
+    assert.ok(bareSend.body.text.includes('Welcome to TrenchLabsHQ Bot'));
+    assert.ok(bareSend.body.reply_markup?.inline_keyboard?.[0]?.[0]?.url?.startsWith('https://'));
+
+    // 2. Bot-qualified /start@Trenchlabs_bot responds cleanly
+    const beforeMention = mockState.botCalls.length;
+    const mentionRes = await postWebhook({
+      update_id: nextUpdateId(),
+      message: {
+        chat: { id: 710002, type: 'private' },
+        from: { id: 710002, is_bot: false },
+        text: '/start@Trenchlabs_bot',
+      },
+    });
+    assert.equal(mentionRes.status, 200);
+    const mentionSend = mockState.botCalls.slice(beforeMention).find((c) => c.method === 'sendMessage');
+    assert.ok(mentionSend && mentionSend.body.text.includes('Welcome to TrenchLabsHQ Bot'));
+
+    // 3. Non-HTTPS SITE_URL omits invalid inline button URL rather than failing with BUTTON_URL_INVALID
+    process.env.SITE_URL = 'http://localhost:3008';
+    const beforeHttp = mockState.botCalls.length;
+    const httpRes = await postWebhook({
+      update_id: nextUpdateId(),
+      message: {
+        chat: { id: 710003, type: 'private' },
+        from: { id: 710003, is_bot: false },
+        text: '/start',
+      },
+    });
+    assert.equal(httpRes.status, 200);
+    const httpSend = mockState.botCalls.slice(beforeHttp).find((c) => c.method === 'sendMessage');
+    assert.ok(httpSend, 'HTTP dev /start must still send reply');
+    assert.equal(httpSend.body.reply_markup, undefined, 'Non-HTTPS URL must not be placed in inline_keyboard');
+    process.env.SITE_URL = prevSiteUrl;
+
+    // 4. Connected user sending /start receives status summary
+    const startWallet = detPubkey('StartStatusWallet');
+    const startTgId = 710004;
+    mockState.balancesRaw.set(startWallet, '250000000000');
+    const startSess = await (
+      await sessionRoute.POST(
+        new NextRequest('http://localhost/api/verification/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: cookieFor(startWallet) },
+          body: JSON.stringify({ target_tier: 'member' }),
+        })
+      )
+    ).json();
+    const beforeVs = mockState.botCalls.length;
+    const vsRes = await postWebhook({
+      update_id: nextUpdateId(),
+      message: {
+        chat: { id: startTgId, type: 'private' },
+        from: { id: startTgId, is_bot: false },
+        text: `/start vs_${startSess.session_id}`,
+      },
+    });
+    assert.equal(vsRes.status, 200);
+    const vsSend = mockState.botCalls.slice(beforeVs).find((c) => c.method === 'sendMessage');
+    assert.ok(vsSend && vsSend.body.text.includes('Verified as Member'));
+
+    const beforeConnectedStart = mockState.botCalls.length;
+    const connStartRes = await postWebhook({
+      update_id: nextUpdateId(),
+      message: {
+        chat: { id: startTgId, type: 'private' },
+        from: { id: startTgId, is_bot: false },
+        text: '/start',
+      },
+    });
+    assert.equal(connStartRes.status, 200);
+    const connSend = mockState.botCalls.slice(beforeConnectedStart).find((c) => c.method === 'sendMessage');
+    assert.ok(connSend && connSend.body.text.includes('TRENCHLABS ACCOUNT STATUS'));
+
+    // 5. 400 reply_markup rejection automatically falls back to sending without markup
+    mockState.sendMessageOverride = (body) => {
+      if (body.reply_markup) {
+        return new Response(JSON.stringify({ ok: false, description: 'Bad Request: BUTTON_URL_INVALID' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ ok: true, result: { message_id: 999 } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+    const beforeFallback = mockState.botCalls.length;
+    const fallbackRes = await postWebhook({
+      update_id: nextUpdateId(),
+      message: {
+        chat: { id: 710005, type: 'private' },
+        from: { id: 710005, is_bot: false },
+        text: '/start',
+      },
+    });
+    assert.equal(fallbackRes.status, 200);
+    const fallbackAttempts = mockState.botCalls.slice(beforeFallback).filter((c) => c.method === 'sendMessage');
+    assert.equal(fallbackAttempts.length, 2, 'Must retry without reply_markup on 400 markup rejection');
+    assert.equal(fallbackAttempts[1].body.reply_markup, undefined);
+
+    // 6. Transient sendMessage 502 on /start returns 503 retryable and recovers cleanly when Telegram retries same update_id
+    const retryUpdateId = nextUpdateId();
+    mockState.sendMessageOverride = () =>
+      new Response(JSON.stringify({ ok: false, description: 'Bad Gateway' }), {
+        status: 502,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    const failedStartRes = await postWebhook({
+      update_id: retryUpdateId,
+      message: {
+        chat: { id: 710006, type: 'private' },
+        from: { id: 710006, is_bot: false },
+        text: '/start',
+      },
+    });
+    assert.equal(failedStartRes.status, 503, 'Transient sendMessage failure must return 503 retryable instead of silent 200');
+    assert.equal((await failedStartRes.json()).status, 'retryable_failed');
+
+    mockState.sendMessageOverride = null;
+    const beforeRecovery = mockState.botCalls.length;
+    const recoveredStartRes = await postWebhook({
+      update_id: retryUpdateId,
+      message: {
+        chat: { id: 710006, type: 'private' },
+        from: { id: 710006, is_bot: false },
+        text: '/start',
+      },
+    });
+    assert.equal(recoveredStartRes.status, 200);
+    const recoveredSend = mockState.botCalls.slice(beforeRecovery).find((c) => c.method === 'sendMessage');
+    assert.ok(recoveredSend && recoveredSend.body.text.includes('Welcome to TrenchLabsHQ Bot'));
+  } finally {
+    mockState.sendMessageOverride = null;
+    if (prevSiteUrl === undefined) delete process.env.SITE_URL;
+    else process.env.SITE_URL = prevSiteUrl;
+  }
 });
