@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
 
   if (!rewardAmount) {
     return NextResponse.json(
-      { ok: false, error: 'Reward amount is required (e.g. 50,000 $H42)' },
+      { ok: false, error: 'Reward amount is required (e.g. 50,000 Tokens or 0.25 SOL)' },
       { status: 400, headers: NO_STORE }
     );
   }

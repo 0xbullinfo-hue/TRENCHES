@@ -20,6 +20,8 @@ import {
 export const detPubkey = (tag) =>
   new PublicKey(crypto.createHash('sha256').update(String(tag)).digest()).toBase58();
 
+export const TEST_GENESIS_MINT = GENESIS_MINT || detPubkey('test-token-mint');
+
 export function encodeBpfUpgradeableProgramAccount(programDataAddress) {
   const buf = Buffer.alloc(36);
   buf.writeUInt32LE(2, 0);
@@ -57,13 +59,13 @@ export const TEST_DEPLOY_SLOT = 477_641_560n;
 export const TEST_POOL_NUMERIC_ID = 1003n;
 export const TEST_POOL_V0_PDA = deriveStakePointProjectPda(
   TEST_PROGRAM_ID,
-  GENESIS_MINT,
+  TEST_GENESIS_MINT,
   TEST_POOL_NUMERIC_ID,
   'v0'
 );
 export const TEST_POOL_V1_PDA = deriveStakePointProjectPda(
   TEST_PROGRAM_ID,
-  GENESIS_MINT,
+  TEST_GENESIS_MINT,
   TEST_POOL_NUMERIC_ID,
   'v1'
 );
@@ -107,7 +109,7 @@ export function buildCanonicalStakePointFixture(opts = {}) {
   const variant = opts.variant ?? 'v0';
   const programId = opts.programId ?? TEST_PROGRAM_ID;
   const poolNumericId = opts.poolNumericId ?? TEST_POOL_NUMERIC_ID;
-  const poolMint = opts.poolMint ?? GENESIS_MINT;
+  const poolMint = opts.poolMint ?? TEST_GENESIS_MINT;
   const poolPda =
     opts.poolAddress ?? deriveStakePointProjectPda(programId, poolMint, poolNumericId, variant);
   const platformPda = opts.platformPda ?? deriveStakePointPlatformPda(programId);
@@ -128,7 +130,7 @@ export function buildCanonicalStakePointFixture(opts = {}) {
   const blockTime = opts.blockTime === undefined ? nowSec - 30 : opts.blockTime;
   const txSlot = opts.slot === undefined ? 320_000_001 : opts.slot;
 
-  const grossDepositRaw = BigInt(opts.grossAmountRaw ?? opts.amountRaw ?? '1000000000000'); // 1,000,000 H42 @ $0.0001 = $100
+  const grossDepositRaw = BigInt(opts.grossAmountRaw ?? opts.amountRaw ?? '1000000000000'); // 1,000,000 tokens @ $0.0001 = $100
   const feeRaw = BigInt(opts.feeAmountRaw ?? '0');
   const netVaultRaw = grossDepositRaw - feeRaw;
   const stakeAccountAmount =
@@ -170,7 +172,7 @@ export function buildCanonicalStakePointFixture(opts = {}) {
 
   const txSignature = opts.txSignature ?? makeCanonicalSignature(`sig-${wallet}-${blockTime}`);
   const tokenProgramId = opts.tokenProgramId ?? TOKEN_2022_PROGRAM_ID_STR;
-  const mint = opts.mint ?? GENESIS_MINT;
+  const mint = opts.mint ?? TEST_GENESIS_MINT;
   const ixAccounts = opts.instructionAccounts ?? [
     platformPda,
     poolPda,
@@ -357,6 +359,7 @@ export function buildCanonicalStakePointFixture(opts = {}) {
   return {
     env: {
       NODE_ENV: 'test',
+      NEXT_PUBLIC_GENESIS_MINT: poolMint,
       STAKEPOINT_ALLOW_TEST_PROGRAM_ID: 'true',
       NEXT_PUBLIC_STAKEPOINT_PROGRAM_ID: programId,
       NEXT_PUBLIC_STAKEPOINT_POOL_ID: poolPda,
@@ -417,7 +420,7 @@ export function buildCanonicalStakePointFixture(opts = {}) {
           ? null
           : {
               ownerProgram: opts.vaultProgramOwner ?? TOKEN_2022_PROGRAM_ID_STR,
-              mint: opts.vaultMint ?? GENESIS_MINT,
+              mint: opts.vaultMint ?? mint,
               owner: opts.vaultParsedOwner ?? poolPda,
               hasTransferFeeAmountExtension:
                 opts.vaultHasTransferFeeAmountExtension !== undefined
@@ -449,7 +452,8 @@ export function createLiveStakeRpcMock(opts = {}) {
   const programId = opts.programId ?? TEST_PROGRAM_ID;
   const programDataPda = opts.programDataPda ?? TEST_PROGRAM_DATA_PDA;
   const poolNumericId = opts.poolNumericId ?? TEST_POOL_NUMERIC_ID;
-  const poolPda = deriveStakePointProjectPda(programId, GENESIS_MINT, poolNumericId, 'v0');
+  const tokenMint = opts.tokenMint ?? TEST_GENESIS_MINT;
+  const poolPda = deriveStakePointProjectPda(programId, tokenMint, poolNumericId, 'v0');
   const stakeAccounts = new Map(); // pda -> Uint8Array
   let currentUpgradeAuth =
     opts.upgradeAuthority !== undefined ? opts.upgradeAuthority : TEST_UPGRADE_AUTHORITY;
@@ -460,6 +464,7 @@ export function createLiveStakeRpcMock(opts = {}) {
 
   const env = {
     NODE_ENV: 'test',
+    NEXT_PUBLIC_GENESIS_MINT: tokenMint,
     STAKEPOINT_ALLOW_TEST_PROGRAM_ID: 'true',
     NEXT_PUBLIC_STAKEPOINT_PROGRAM_ID: programId,
     NEXT_PUBLIC_STAKEPOINT_POOL_ID: poolPda,
@@ -473,7 +478,7 @@ export function createLiveStakeRpcMock(opts = {}) {
     encodeStakePointProjectAccount({
       variant: 'v0',
       admin: currentPoolAdmin,
-      tokenMint: GENESIS_MINT,
+      tokenMint,
       poolId: poolNumericId,
       stakingVault: TEST_VAULT_ATA,
       lockupSeconds: currentLockupSeconds,
@@ -488,6 +493,7 @@ export function createLiveStakeRpcMock(opts = {}) {
     programId,
     programDataPda,
     poolPda,
+    tokenMint,
     env,
     stakeAccounts,
     applyEnv() {
@@ -539,7 +545,7 @@ export function createLiveStakeRpcMock(opts = {}) {
         tx_signature: txSignature ?? makeCanonicalSignature(`seed-${wallet}-${nowSec}-${Math.random()}`),
         staked_at: new Date(stakedSec * 1000).toISOString(),
         unlocks_at: new Date((stakedSec + Number(lockupSec)) * 1000).toISOString(),
-        token_mint: GENESIS_MINT,
+        token_mint: tokenMint,
         deposit_usd_micros: String(usdMicros > 0n ? usdMicros : 1n),
         pool_address: poolPda,
         stake_pda: stakePda,

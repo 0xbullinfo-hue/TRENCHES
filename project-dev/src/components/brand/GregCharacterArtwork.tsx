@@ -15,31 +15,31 @@ const ARTWORK_SPECS: Record<
 > = {
   portrait: {
     src: '/images/brand/greg/greg-portrait.webp',
-    width: 768,
-    height: 768,
+    width: 800,
+    height: 800,
     defaultAlt:
-      'Greg the Goat wearing an olive military helmet and jacket, holding a coffee mug with the TRENCHLABS goat insignia inside an underground research bunker',
+      'Greg the Goat wearing an olive military helmet with curved goat horns, long cream beard, olive jacket, and goat-insignia coffee mug',
   },
   'hero-desktop': {
     src: '/images/brand/banners/hero-desktop.webp',
-    width: 1280,
-    height: 720,
+    width: 1200,
+    height: 900,
     defaultAlt:
-      'Greg the Goat in the foreground of the underground TRENCHLABS research bunker with fifty laboratory flasks highlighting EXP01 and a mountain goat herd climbing beyond the bunker archway',
+      'Greg the Goat leading Pip and the mountain goat Herd uphill along the stone steps of The Rock toward the orange summit flag',
   },
   'hero-mobile': {
     src: '/images/brand/mobile/hero-mobile.webp',
-    width: 800,
-    height: 1000,
+    width: 900,
+    height: 900,
     defaultAlt:
-      'Close-up portrait of Greg the Goat in olive military helmet with his goat-insignia coffee mug and the green glowing EXP01 laboratory flask behind him',
+      'Greg the Goat at the front of the climb leading Pip and the Herd up the rocky staircase toward the summit flag',
   },
   'exp01-sealed': {
     src: '/images/brand/experiments/exp01-sealed.webp',
     width: 1120,
     height: 630,
     defaultAlt:
-      'Sealed EXP01 laboratory containment vessel glowing softly green on a weathered wooden workbench beside a military crate and field research dossier',
+      'TRENCHLABS EXP01 laboratory containment vessel glowing softly green on a weathered wooden workbench beside a military crate and field research dossier',
   },
   'expedition-summit': {
     src: '/images/brand/expedition/expedition-summit.webp',

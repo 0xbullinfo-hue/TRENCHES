@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { createLiveStakeRpcMock, detPubkey } from '../helpers/stakepoint-fixtures.mjs';
+import { createLiveStakeRpcMock, detPubkey, TEST_GENESIS_MINT } from '../helpers/stakepoint-fixtures.mjs';
 
 const stakeMock = createLiveStakeRpcMock();
 stakeMock.applyEnv();
@@ -28,7 +28,7 @@ delete process.env.UPSTASH_REDIS_REST_TOKEN;
 delete process.env.TELEGRAM_MEMBER_INVITE_URL;
 delete process.env.TELEGRAM_PRO_INVITE_URL;
 
-const GENESIS_MINT = 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump';
+const GENESIS_MINT = TEST_GENESIS_MINT;
 const ADMIN_WALLET = 'FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e';
 
 // Mock state controlling Solana balances, price, and Telegram Bot API behavior

@@ -68,7 +68,7 @@ function signAdminRequest(method, pathnameAndSearch, rawBody) {
 
 async function seedProStake(wallet, active) {
   const nowSec = Math.floor(Date.now() / 1000);
-  const amountRaw = '3000000000000'; // 3,000,000 H42 @ $0.0001 = $300 >= $100 PRO threshold
+  const amountRaw = '3000000000000'; // 3,000,000 tokens @ $0.0001 = $300 >= $100 PRO threshold
   if (active) {
     await liveMock.seedStake(dbMod, {
       wallet,

@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NextRequest } from 'next/server';
-import { GENESIS_MINT } from '../../src/lib/config.ts';
 import { resolveStakePointConfig, STAKEPOINT_MAINNET_PROGRAM_ID } from '../../src/lib/stakepoint/config.ts';
 import { findConfiguredPool, normalizePools } from '../../src/lib/stakepoint/fetchPools.ts';
 import { signSession, SESSION_COOKIE_NAME } from '../../src/server/auth.ts';
@@ -22,12 +21,15 @@ import {
   detPubkey,
   makeCanonicalSignature,
   makeMemoryStakeStore,
+  TEST_GENESIS_MINT as GENESIS_MINT,
   TEST_POOL_V0_PDA,
   TEST_PROGRAM_ID,
   TEST_SECOND_WALLET,
   TEST_USER_WALLET,
   TEST_VAULT_ATA,
 } from '../helpers/stakepoint-fixtures.mjs';
+
+process.env.NEXT_PUBLIC_GENESIS_MINT = GENESIS_MINT;
 
 const _TEST_DATA_DIR = useIsolatedDataDir('trench-sp-adapter-');
 const WRONG_PROGRAM_ID = detPubkey('wrong-prog');
@@ -203,7 +205,7 @@ test('Security [3/6]: Wrong program ID, uninvoked program, wrong pool owner, or 
   assert.equal(
     resolveStakePointConfig({
       NEXT_PUBLIC_STAKEPOINT_PROGRAM_ID: STAKEPOINT_MAINNET_PROGRAM_ID,
-      NEXT_PUBLIC_STAKEPOINT_POOL_ID: 'official-h42-pool',
+      NEXT_PUBLIC_STAKEPOINT_POOL_ID: 'invalid-pool-slug',
     }).status,
     'BLOCKED'
   );
@@ -270,6 +272,7 @@ test(
   withEnv(
     {
       NODE_ENV: 'test',
+      NEXT_PUBLIC_GENESIS_MINT: GENESIS_MINT,
       STAKEPOINT_ALLOW_TEST_PROGRAM_ID: 'true',
       NEXT_PUBLIC_STAKEPOINT_PROGRAM_ID: TEST_PROGRAM_ID,
       NEXT_PUBLIC_STAKEPOINT_POOL_ID: TEST_POOL_V0_PDA,

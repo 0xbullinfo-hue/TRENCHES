@@ -1,4 +1,4 @@
-import { GENESIS_MINT, isBase58Address } from '@/lib/config';
+import { getGenesisMint, isBase58Address } from '@/lib/config';
 
 /**
  * Verified Solana mainnet StakePoint program ID and BPFLoaderUpgradeable metadata
@@ -115,10 +115,10 @@ export function resolveStakePointConfig(env: NodeJS.ProcessEnv = process.env): S
     };
   }
 
+  const genesisMint = getGenesisMint(env);
   if (
     poolId === programId ||
-    poolId === GENESIS_MINT ||
-    programId === GENESIS_MINT ||
+    (genesisMint && (poolId === genesisMint || programId === genesisMint)) ||
     (vaultAddress !== null && (vaultAddress === poolId || vaultAddress === programId))
   ) {
     return {

@@ -304,7 +304,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     : effectiveAuthSession.tier === 'member' && onSelectTab
     ? { label: 'Explore Alpha Calls', kind: 'alpha' }
     : !BUY_LOCK
-    ? { label: 'Get $H42', kind: 'buy' }
+    ? { label: 'Acquire Access Token', kind: 'buy' }
     : onSelectTab
     ? { label: 'Stake for PRO', kind: 'stake' }
     : null;
@@ -347,8 +347,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                   {legacySessionRejected
                     ? `Your previous session expired — sign a free, read-only message in ${shortAddress} to issue a fresh session.`
                     : isPendingAdminWallet
-                    ? `Sign a free, read-only verification message in ${shortAddress} to authenticate Admin access for the Dashboard and Telegram. No $H42 balance verification is required.`
-                    : `Sign a free, read-only verification message in ${shortAddress} to check your $H42 balance and load gated research. Signing does not submit a transaction or transfer funds.`}
+                    ? `Sign a free, read-only verification message in ${shortAddress} to authenticate Admin access for the Dashboard and Telegram. No token balance verification is required.`
+                    : `Sign a free, read-only verification message in ${shortAddress} to check your qualifying balance and load gated research. Signing does not submit a transaction or transfer funds.`}
                 </p>
                 <div
                   data-testid="overview-verification-steps"
@@ -369,14 +369,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                     {isVerifying
                       ? isPendingAdminWallet
                         ? 'Signing & Verifying Admin...'
-                        : 'Signing & Checking $H42...'
+                        : 'Signing & Checking Eligibility...'
                       : 'Sign Free Message'}
                   </span>
                   <span aria-hidden="true">→</span>
                   <span className="px-1.5 py-0.5 rounded bg-graphite-850 border border-default">
                     {isPendingAdminWallet
                       ? '3. Unlock Dashboard & Telegram Access'
-                      : '3. Verify $H42 & Unlock Access'}
+                      : '3. Verify Eligibility & Unlock Access'}
                   </span>
                 </div>
                 {verificationError && (
@@ -481,7 +481,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                   <span>
                     Stake:{' '}
                     {effectiveAuthSession.stakedAmount && effectiveAuthSession.stakedAmount > 0
-                      ? `${effectiveAuthSession.stakedAmount.toLocaleString()} $H42`
+                      ? `${effectiveAuthSession.stakedAmount.toLocaleString()} Tokens`
                       : 'No active stake'}
                   </span>
                   {expiryCountdown && (
@@ -577,7 +577,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                   theme="ink"
                   className="h-10 px-3.5 rounded-input font-sans text-xs font-semibold uppercase tracking-wide inline-flex items-center gap-1.5"
                 >
-                  <span>Buy $H42</span>
+                  <span>Token Pending Deployment</span>
                 </LaunchLockedButton>
               ) : (
                 overviewPrimaryCta?.kind !== 'buy' && (
@@ -592,7 +592,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                       className: 'uppercase tracking-wide',
                     })}
                   >
-                    <span>Buy $H42</span>
+                    <span>Acquire Access Token</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </a>
                 )

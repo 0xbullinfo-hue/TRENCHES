@@ -381,7 +381,7 @@ export async function createCampaign(data: {
       description: data.description.trim(),
       tweetUrl: data.tweetUrl.trim(),
       rewardAmount: data.rewardAmount.trim(),
-      rewardToken: data.rewardToken?.trim() || '$H42',
+      rewardToken: data.rewardToken?.trim() || 'Tokens',
       totalPool: data.totalPool?.trim(),
       targetActions: data.targetActions && data.targetActions.length > 0 ? data.targetActions : ['Like', 'Retweet', 'Comment'],
       status: data.status || 'ACTIVE',

@@ -154,7 +154,7 @@ export function StakeClientView({
       {/* Page Header */}
       <div className={embedded ? 'space-y-1.5' : 'space-y-2 text-center'}>
         <h1 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary">
-          Stake $H42 to unlock Pro
+          Stake to unlock Pro
         </h1>
         <p
           className={

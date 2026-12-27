@@ -270,7 +270,7 @@ export const CampaignSection: React.FC<CampaignSectionProps> = ({
           </h4>
           <p className="font-sans text-xs text-text-secondary max-w-sm mx-auto">
             {statusFilter === 'ALL'
-              ? 'Check back soon for upcoming viral X raids, retweets, and community $H42 airdrops.'
+              ? 'Check back soon for upcoming viral X raids, retweets, and community token airdrops.'
               : 'Try switching filters to view other community raid campaigns.'}
           </p>
         </div>

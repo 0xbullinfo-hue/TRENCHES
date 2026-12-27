@@ -518,7 +518,7 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                 type="text"
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
-                placeholder="e.g. X RAID: TrenchLabs v2 & $H42 Ecosystem Announcement"
+                placeholder="e.g. X RAID: TrenchLabs Ecosystem Announcement"
                 className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-sans text-xs text-text-primary placeholder:text-graphite-500 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 required
               />
@@ -550,7 +550,7 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                 type="text"
                 value={formRewardAmount}
                 onChange={(e) => setFormRewardAmount(e.target.value)}
-                placeholder="e.g. 50,000 $H42 or 0.25 SOL"
+                placeholder="e.g. 50,000 Tokens or 0.25 SOL"
                 className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-mint-300 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                 required
               />
@@ -565,7 +565,7 @@ export const AdminCampaignManager: React.FC<AdminCampaignManagerProps> = ({
                 type="text"
                 value={formTotalPool}
                 onChange={(e) => setFormTotalPool(e.target.value)}
-                placeholder="e.g. 1,000,000 $H42 Pool"
+                placeholder="e.g. 1,000,000 Token Pool"
                 className="w-full h-10 px-3 rounded-input bg-input border border-default focus:border-accent font-mono text-xs text-text-primary focus:ring-2 focus:ring-focus focus:ring-offset-2"
               />
             </div>

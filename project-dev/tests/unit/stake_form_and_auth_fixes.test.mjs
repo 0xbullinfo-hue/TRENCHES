@@ -67,7 +67,7 @@ test('StakeForm omits silent 0.0000164 fallback when price unavailable and scale
   );
 
   try {
-    assert.ok(unpriced.container.textContent.includes('$H42 price unavailable'));
+    assert.ok(unpriced.container.textContent.includes('Token price unavailable'));
   } finally {
     await unpriced.cleanup();
   }
@@ -335,7 +335,7 @@ test('Unverified or demo sessions do not poll protected /api/stake/status or /ap
   }
 });
 
-test('StakeForm $250 smoke check displays 15.2M $H42 and sends 6-decimal amount_raw', async () => {
+test('StakeForm $250 smoke check displays 15.2M Tokens and sends 6-decimal amount_raw', async () => {
   const origFetch = globalThis.fetch;
   const confirmBodies = [];
   globalThis.fetch = async (url, init) => {
@@ -363,7 +363,8 @@ test('StakeForm $250 smoke check displays 15.2M $H42 and sends 6-decimal amount_
   );
 
   try {
-    assert.ok(view.container.textContent.includes('15.2M $H42'));
+    assert.ok(view.container.textContent.includes('15.2M Tokens'));
+    assert.equal(view.container.textContent.includes('$H42'), false);
 
     const sigInput = view.container.querySelector('#tx-sig');
     assert.ok(sigInput);

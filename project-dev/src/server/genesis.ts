@@ -1,4 +1,10 @@
-import { DEFAULT_GENESIS_MINT, GENESIS_MINT, MINT_CONFIGURED, SOLANA_RPC, isBase58Address } from '@/lib/config';
+import {
+  GENESIS_MINT,
+  SOLANA_RPC,
+  getGenesisMint,
+  isBase58Address,
+  isMintConfigured,
+} from '@/lib/config';
 
 const DEFAULT_FALLBACK_RPC = 'https://api.mainnet-beta.solana.com';
 const SPL_TOKEN_PROGRAM_ID = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
@@ -208,9 +214,6 @@ async function querySingleRpcEndpoint(
         if (cleanOwner !== SPL_TOKEN_PROGRAM_ID && cleanOwner !== SPL_TOKEN_2022_PROGRAM_ID) {
           throw new GenesisRpcError('rpc_malformed', 'Unexpected token account program owner', false);
         }
-        if (mint === DEFAULT_GENESIS_MINT && cleanOwner !== SPL_TOKEN_2022_PROGRAM_ID) {
-          throw new GenesisRpcError('rpc_malformed', 'Token program mismatch for $H42 mint', false);
-        }
       }
 
       const dataProgram = accountObj?.data?.program;
@@ -218,9 +221,6 @@ async function querySingleRpcEndpoint(
         const cleanProgram = dataProgram.trim();
         if (cleanProgram !== 'spl-token' && cleanProgram !== 'spl-token-2022') {
           throw new GenesisRpcError('rpc_malformed', 'Unexpected parsed token program name', false);
-        }
-        if (mint === DEFAULT_GENESIS_MINT && cleanProgram !== 'spl-token-2022') {
-          throw new GenesisRpcError('rpc_malformed', 'Token program mismatch for $H42 mint', false);
         }
       }
 
@@ -276,8 +276,8 @@ async function readGenesisRawBalance(
   owner: string,
   deps: GenesisBalanceDeps = {}
 ): Promise<{ floatVal: number; rawVal: bigint }> {
-  const mint = (deps.mint ?? GENESIS_MINT).trim();
   const env = deps.env ?? process.env;
+  const mint = (deps.mint ?? getGenesisMint(env)).trim();
   const fetchFn = deps.fetch ?? fetch;
   const nowFn = deps.now ?? Date.now;
   const timeoutMs =
@@ -288,7 +288,7 @@ async function readGenesisRawBalance(
   if (!isBase58Address(owner)) {
     throw new GenesisRpcError('rpc_malformed', 'Invalid wallet address for balance check', false);
   }
-  if (!mint || (!deps.mint && !MINT_CONFIGURED)) {
+  if (!mint || (!deps.mint && !isMintConfigured(env))) {
     return { floatVal: 0, rawVal: BigInt(0) };
   }
 

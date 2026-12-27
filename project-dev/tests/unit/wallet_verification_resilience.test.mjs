@@ -14,6 +14,7 @@ const shims = installBrowserShims(dom, 'http://localhost:3008/dashboard');
 globalThis.self = globalThis;
 globalThis.requestIdleCallback = (cb) => setTimeout(cb, 1);
 globalThis.cancelIdleCallback = (id) => clearTimeout(id);
+process.env.NEXT_PUBLIC_GENESIS_MINT = Keypair.generate().publicKey.toBase58();
 
 const { act } = await import('react');
 const {
@@ -206,6 +207,7 @@ test('Wallet Verification [2/6]: RPC timeout, 429 rate-limit + cooldown recovery
     now: () => clock,
     env: {
       NODE_ENV: 'test',
+      NEXT_PUBLIC_GENESIS_MINT: GENESIS_MINT,
       SOLANA_RPC_FALLBACKS: 'https://slow-primary.local,https://healthy-secondary.local',
     },
     fetch: async (url, init) => {
@@ -251,7 +253,7 @@ test('Wallet Verification [2/6]: RPC timeout, 429 rate-limit + cooldown recovery
         bypassCache: true,
         timeoutMs: 50,
         now: () => clock,
-        env: { NODE_ENV: 'test', SOLANA_RPC_FALLBACKS: 'https://dead-timeout.local' },
+        env: { NODE_ENV: 'test', NEXT_PUBLIC_GENESIS_MINT: GENESIS_MINT, SOLANA_RPC_FALLBACKS: 'https://dead-timeout.local' },
         fetch: async (_, init) =>
           await new Promise((_, reject) => {
             init?.signal?.addEventListener('abort', () => {
@@ -265,7 +267,7 @@ test('Wallet Verification [2/6]: RPC timeout, 429 rate-limit + cooldown recovery
   // 3. 429 rate-limit triggers cooldown (skips hammered endpoint), then recovers cleanly after cooldown expires
   let rateCalls = 0;
   let rateMode = '429';
-  const envRate = { NODE_ENV: 'test', SOLANA_RPC_FALLBACKS: 'https://rl-only.local' };
+  const envRate = { NODE_ENV: 'test', NEXT_PUBLIC_GENESIS_MINT: GENESIS_MINT, SOLANA_RPC_FALLBACKS: 'https://rl-only.local' };
   const rateFetch = async () => {
     rateCalls += 1;
     if (rateMode === '429') {
@@ -328,7 +330,7 @@ test('Wallet Verification [2/6]: RPC timeout, 429 rate-limit + cooldown recovery
       readGenesisRawBalanceCached(wallet, {
         bypassCache: true,
         now: () => clock,
-        env: { NODE_ENV: 'test', SOLANA_RPC_FALLBACKS: 'https://bad-key.local' },
+        env: { NODE_ENV: 'test', NEXT_PUBLIC_GENESIS_MINT: GENESIS_MINT, SOLANA_RPC_FALLBACKS: 'https://bad-key.local' },
         fetch: async () => new Response('Unauthorized', { status: 401 }),
       }),
     (err) => err instanceof GenesisRpcError && err.code === 'rpc_unauthorized'
@@ -356,7 +358,7 @@ test('Wallet Verification [2/6]: RPC timeout, 429 rate-limit + cooldown recovery
         readGenesisRawBalanceCached(wallet, {
           bypassCache: true,
           now: () => clock,
-          env: { NODE_ENV: 'test', SOLANA_RPC_FALLBACKS: 'https://malformed-rpc.local' },
+          env: { NODE_ENV: 'test', NEXT_PUBLIC_GENESIS_MINT: GENESIS_MINT, SOLANA_RPC_FALLBACKS: 'https://malformed-rpc.local' },
           fetch: async () => new Response(payload, { status: 200 }),
         }),
       (err) => err instanceof GenesisRpcError && err.code === 'rpc_malformed'
@@ -369,7 +371,7 @@ test('Wallet Verification [2/6]: RPC timeout, 429 rate-limit + cooldown recovery
       readGenesisRawBalanceCached(wallet, {
         bypassCache: true,
         now: () => clock,
-        env: { NODE_ENV: 'test', SOLANA_RPC_FALLBACKS: 'https://wrong-mint.local' },
+        env: { NODE_ENV: 'test', NEXT_PUBLIC_GENESIS_MINT: GENESIS_MINT, SOLANA_RPC_FALLBACKS: 'https://wrong-mint.local' },
         fetch: async () =>
           new Response(
             JSON.stringify({
@@ -398,13 +400,13 @@ test('Wallet Verification [2/6]: RPC timeout, 429 rate-limit + cooldown recovery
     (err) => err instanceof GenesisRpcError && err.code === 'rpc_malformed'
   );
 
-  // 7. Wrong token program for $H42 (legacy Tokenkeg instead of Token-2022) -> rpc_malformed
+  // 7. Unexpected token program owner -> rpc_malformed
   await assert.rejects(
     () =>
       readGenesisRawBalanceCached(wallet, {
         bypassCache: true,
         now: () => clock,
-        env: { NODE_ENV: 'test', SOLANA_RPC_FALLBACKS: 'https://wrong-prog.local' },
+        env: { NODE_ENV: 'test', NEXT_PUBLIC_GENESIS_MINT: GENESIS_MINT, SOLANA_RPC_FALLBACKS: 'https://wrong-prog.local' },
         fetch: async () =>
           new Response(
             JSON.stringify({
@@ -414,9 +416,9 @@ test('Wallet Verification [2/6]: RPC timeout, 429 rate-limit + cooldown recovery
                 value: [
                   {
                     account: {
-                      owner: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
+                      owner: '11111111111111111111111111111111',
                       data: {
-                        program: 'spl-token',
+                        program: 'unexpected-token-program',
                         parsed: {
                           info: {
                             mint: GENESIS_MINT,
@@ -439,7 +441,7 @@ test('Wallet Verification [2/6]: RPC timeout, 429 rate-limit + cooldown recovery
   const emptyAta = await readGenesisRawBalanceCached(wallet, {
     bypassCache: true,
     now: () => clock,
-    env: { NODE_ENV: 'test', SOLANA_RPC_FALLBACKS: 'https://empty-ata.local' },
+    env: { NODE_ENV: 'test', NEXT_PUBLIC_GENESIS_MINT: GENESIS_MINT, SOLANA_RPC_FALLBACKS: 'https://empty-ata.local' },
     fetch: async () =>
       new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { value: [] } }), { status: 200 }),
   });

@@ -1,4 +1,5 @@
 import { getAllExperiments, type ExperimentRecord } from '@/lib/experiments/data';
+import type { ResolvedExperiment } from '@/lib/experiments/resolve';
 
 export const CANONICAL_HOSTNAME = 'www.trenchlabshq.xyz' as const;
 export const CANONICAL_SITE_URL = `https://${CANONICAL_HOSTNAME}` as const;
@@ -25,16 +26,21 @@ export function canonicalUrl(pathname: string = '/'): string {
 }
 
 /**
- * Only substantive, non-sealed experiments are indexable and emitted into
- * sitemap.xml / llms.txt. Sealed slots (EXP02–EXP50) remain noindex until
- * genuinely built and documented publicly.
+ * Only opened, publicly resolvable experiments (`LIVE`, `IN_PROGRESS`, or closed `SEALED`)
+ * are indexable and emitted into sitemap.xml / llms.txt / IndexNow.
+ * Unopened `LOCKED` slots, `UNAVAILABLE` records, and `NOT_PUBLISHED` records remain noindex.
  */
-export function isIndexableExperiment(experiment: Pick<ExperimentRecord, 'status'>): boolean {
-  return (
-    experiment.status === 'LIVE' ||
-    experiment.status === 'DOCUMENTED' ||
-    experiment.status === 'IN_PROGRESS'
-  );
+export function isIndexableExperiment(
+  experiment: Pick<ExperimentRecord, 'status'> & { record?: ResolvedExperiment['record'] }
+): boolean {
+  if (experiment.status === 'LOCKED') return false;
+  if (
+    experiment.record &&
+    (experiment.record.kind === 'UNAVAILABLE' || experiment.record.kind === 'NOT_PUBLISHED')
+  ) {
+    return false;
+  }
+  return true;
 }
 
 export function getIndexableExperiments(): ExperimentRecord[] {

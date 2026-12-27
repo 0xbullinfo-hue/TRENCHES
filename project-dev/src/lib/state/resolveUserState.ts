@@ -90,14 +90,14 @@ export const stateMeta: Record<UserState, StateMeta> = {
     showTelegramCountdown: false,
   },
   no_tokens: {
-    title: 'Hold $25 of $H42 to enter',
+    title: 'Hold $25 USD in the access token to enter',
     subtitle: 'No staking or holding-time wait — just hold in your wallet for Member access.',
     checklist: [
       { done: true, label: 'Wallet verified' },
-      { done: false, label: 'Hold $25 of $H42' },
+      { done: false, label: 'Hold $25 USD qualifying balance' },
     ],
     primaryCTA: {
-      label: BUY_LOCK ? 'Pre-Launch Token ($H42)' : 'Buy $H42',
+      label: BUY_LOCK ? 'Token Details Pending' : 'Acquire Access Token',
       href: BUY_LOCK ? '/#choose-your-access' : BUY_LINKS.pump,
       action: 'buy',
       external: !BUY_LOCK,

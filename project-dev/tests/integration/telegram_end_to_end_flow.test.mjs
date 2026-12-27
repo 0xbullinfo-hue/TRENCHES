@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { createLiveStakeRpcMock, detPubkey } from '../helpers/stakepoint-fixtures.mjs';
+import { createLiveStakeRpcMock, detPubkey, TEST_GENESIS_MINT as GENESIS_MINT } from '../helpers/stakepoint-fixtures.mjs';
 
 const e2eStakeMock = createLiveStakeRpcMock();
 e2eStakeMock.applyEnv();
@@ -27,8 +27,6 @@ delete process.env.UPSTASH_REDIS_REST_URL;
 delete process.env.UPSTASH_REDIS_REST_TOKEN;
 delete process.env.TELEGRAM_MEMBER_INVITE_URL;
 delete process.env.TELEGRAM_PRO_INVITE_URL;
-
-const GENESIS_MINT = 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump';
 
 const e2eState = {
   balancesRaw: new Map(),

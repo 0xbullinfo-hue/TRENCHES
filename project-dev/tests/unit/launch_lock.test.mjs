@@ -9,7 +9,7 @@ const readSrc = (relPath) =>
 test('Launch Lock L1: config.ts exports BUY_LOCK and WALLET_LOCK and LaunchLockedButton avoids LIVE SOON', () => {
   const configSrc = readSrc('src/lib/config.ts');
   assert.ok(
-    configSrc.includes("export const BUY_LOCK = process.env.NEXT_PUBLIC_BUY_LOCK !== 'false';"),
+    configSrc.includes("export const BUY_LOCK = !MINT_CONFIGURED || process.env.NEXT_PUBLIC_BUY_LOCK !== 'false';"),
     'config.ts must export BUY_LOCK'
   );
   assert.ok(
@@ -23,14 +23,14 @@ test('Launch Lock L1: config.ts exports BUY_LOCK and WALLET_LOCK and LaunchLocke
 });
 
 test('Launch Lock L2: all buy link sites enforce BUY_LOCK or fail-closed tokenConfig gating', () => {
-  const legacyH42Sites = [
+  const gatedSites = [
     'src/components/landing/TierSection.tsx',
     'src/components/LockedTerminal.tsx',
     'src/components/dashboard/DashboardOverview.tsx',
     'src/components/dashboard/AlphaInspectorModal.tsx',
   ];
 
-  for (const rel of legacyH42Sites) {
+  for (const rel of gatedSites) {
     const src = readSrc(rel);
     assert.ok(src.includes('BUY_LOCK'), `${rel} must reference BUY_LOCK`);
     assert.ok(src.includes('href={BUY_LINKS.pump}'), `${rel} must preserve original BUY_LINKS.pump anchor`);

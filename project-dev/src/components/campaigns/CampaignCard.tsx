@@ -399,7 +399,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
                   <span>No wallet connected</span>
                 </div>
                 <p className="text-xs font-sans text-text-tertiary">
-                  Click SUBMIT PROOF below to connect your wallet and receive your $H42 airdrop.
+                  Click SUBMIT PROOF below to connect your wallet and receive your campaign airdrop.
                 </p>
               </div>
             ) : !isSigningSupported ? (

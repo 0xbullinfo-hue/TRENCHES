@@ -41,6 +41,7 @@ process.env.TELEGRAM_WEBHOOK_SECRET = 'harden-webhook-secret-value';
 process.env.TELEGRAM_MEMBER_GROUP_ID = '-100111222333';
 process.env.TELEGRAM_PRO_GROUP_ID = '-100444555666';
 process.env.SOLANA_RPC = 'https://mock-auth-rpc.local';
+process.env.NEXT_PUBLIC_GENESIS_MINT = Keypair.generate().publicKey.toBase58();
 delete process.env.UPSTASH_REDIS_REST_URL;
 delete process.env.UPSTASH_REDIS_REST_TOKEN;
 
@@ -183,7 +184,7 @@ function installMocks() {
           pairs: [
             {
               chainId: 'solana',
-              baseToken: { address: GENESIS_MINT, symbol: 'H42', name: 'Genesis' },
+              baseToken: { address: GENESIS_MINT, symbol: 'TOKEN', name: 'Access Token' },
               priceUsd: '0.01',
               liquidity: { usd: 250_000 },
               volume: { h24: 100_000 },

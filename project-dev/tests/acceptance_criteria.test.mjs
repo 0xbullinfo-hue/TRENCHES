@@ -74,7 +74,7 @@ test('Landing page HTML contains server-rendered thresholds and CTAs', async () 
   const html = await res.text();
 
   assert.ok(html.includes('Choose your access'), 'Contains section header');
-  const tokenMatches = html.match(/\d+(?:\.\d+)?[KM]?\s+\$H42/g) || [];
+  const tokenMatches = html.match(/\d+(?:\.\d+)?[KM]?\s+(?:Tokens|Access Token)/g) || [];
   assert.ok(
     tokenMatches.length >= 2,
     `Contains formatted member and pro token amounts (found: ${tokenMatches.join(', ')})`
@@ -99,7 +99,7 @@ test('/dashboard/stake renders 200 when valid session cookie provided', async ()
   });
   assert.equal(res.status, 200);
   const html = await res.text();
-  assert.ok(html.includes('Stake $H42 to unlock Pro'));
+  assert.ok(html.includes('Stake to unlock Pro'));
 });
 
 test('AC 27: /api/stake/mock does not exist (returns 404)', async () => {
@@ -194,7 +194,7 @@ test('AC 2, 3, 4, 5, 6, 7, 8: Admin ledger entry CRUD, validation, and honesty c
     body: JSON.stringify({
       ticker: 'TEST',
       chain: 'solana',
-      contract_address: 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump',
+      contract_address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
       multiplier: -1.5,
       closed_at: new Date().toISOString(),
     }),
@@ -222,7 +222,7 @@ test('AC 2, 3, 4, 5, 6, 7, 8: Admin ledger entry CRUD, validation, and honesty c
     body: JSON.stringify({
       ticker: 'WIF',
       chain: 'solana',
-      contract_address: 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump',
+      contract_address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
       multiplier: 3.4,
       closed_at: '2026-11-04T14:32:00Z',
     }),

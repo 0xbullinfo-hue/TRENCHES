@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 process.env.NODE_ENV = 'test';
+process.env.NEXT_PUBLIC_GENESIS_MINT = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
 delete process.env.UPSTASH_REDIS_REST_URL;
 delete process.env.UPSTASH_REDIS_REST_TOKEN;
 process.chdir(fs.mkdtempSync(path.join(os.tmpdir(), 'trench-db-')));

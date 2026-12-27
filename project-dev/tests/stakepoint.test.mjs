@@ -165,8 +165,8 @@ test('§7 AC 1, 2, 8, 11: Dashboard & Stake workspaces render Amendment 04 layou
     'utf8'
   );
   assert.ok(
-    dashboardStakingSrc.includes('Staking — $H42'),
-    'DashboardStakingCard must include Staking — $H42 title'
+    dashboardStakingSrc.includes('Staking — Access Token'),
+    'DashboardStakingCard must include Staking — Access Token title'
   );
   assert.ok(
     dashboardStakingSrc.includes('rel="noopener noreferrer"'),
@@ -174,7 +174,7 @@ test('§7 AC 1, 2, 8, 11: Dashboard & Stake workspaces render Amendment 04 layou
   );
 
   const cardSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/staking/StakePointCard.tsx'), 'utf8');
-  assert.ok(cardSrc.includes('Staking — $H42'), 'StakePointCard must include Staking — $H42 title');
+  assert.ok(cardSrc.includes('Staking — Access Token'), 'StakePointCard must include Staking — Access Token title');
   assert.ok(
     cardSrc.includes('rel="noopener noreferrer"'),
     'StakePointCard must open links with rel="noopener noreferrer"'
@@ -184,7 +184,7 @@ test('§7 AC 1, 2, 8, 11: Dashboard & Stake workspaces render Amendment 04 layou
     'StakePointCard must include CTA button Stake on StakePoint →'
   );
   assert.ok(
-    cardSrc.includes('No staking pool is currently active for $H42'),
+    cardSrc.includes('No staking pool is currently active for the access token'),
     'StakePointCard must handle zero pools empty state'
   );
 });

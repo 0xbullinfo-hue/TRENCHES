@@ -8,9 +8,10 @@ import {
   detPubkey,
   makeCanonicalSignature,
   TEST_ADMIN,
+  TEST_GENESIS_MINT as GENESIS_MINT,
   TEST_UPGRADE_AUTHORITY,
 } from '../helpers/stakepoint-fixtures.mjs';
-import { ADMIN_WALLET, GENESIS_MINT, TOKEN_DECIMALS } from '../../src/lib/config.ts';
+import { ADMIN_WALLET, TOKEN_DECIMALS } from '../../src/lib/config.ts';
 
 useIsolatedDataDir('trench-sp-pro-acceptance-');
 
@@ -171,7 +172,7 @@ test('PRO Acceptance 1: /api/stake/confirm rejects manipulated client fields and
   // Exact $99.99 deposit at deposit time MUST fail closed
   const underFix = buildCanonicalStakePointFixture({
     wallet,
-    amountRaw: '999900000000', // 999,900 H42 @ $0.0001 = $99.99
+    amountRaw: '999900000000', // 999,900 tokens @ $0.0001 = $99.99
     priceUsd: 0.0001,
     lockDays: 60,
   });
@@ -185,7 +186,7 @@ test('PRO Acceptance 1: /api/stake/confirm rejects manipulated client fields and
   // Exact $100.00 deposit on verified 60-day contractual pool succeeds and grants PRO
   const exactFix = buildCanonicalStakePointFixture({
     wallet,
-    amountRaw: '1000000000000', // 1,000,000 H42 @ $0.0001 = $100.00
+    amountRaw: '1000000000000', // 1,000,000 tokens @ $0.0001 = $100.00
     priceUsd: 0.0001,
     lockDays: 60,
   });

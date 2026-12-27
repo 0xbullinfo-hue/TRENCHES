@@ -12,7 +12,7 @@ import Link from 'next/link';
 
 /**
  * Reusable editorial showcase presenting Greg's two core worlds:
- * the sealed EXP01 underground laboratory specimen and the mountain expedition herd.
+ * the EXP01 underground laboratory containment specimen and the mountain expedition herd.
  */
 export const ExpeditionBanner: React.FC = () => {
   const exp01 = getFeaturedExperiment();
@@ -28,13 +28,13 @@ export const ExpeditionBanner: React.FC = () => {
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#B8923A]">
               <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>FIELD ARCHIVE // {TOTAL_DOCUMENTED_EXPERIMENTS} SEALED CONTAINERS</span>
+              <span>FIELD ARCHIVE // {TOTAL_DOCUMENTED_EXPERIMENTS} EXPERIMENT SLOTS</span>
             </div>
             <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-[#F2E5C6]">
               THE BUNKER &amp; THE EXPEDITION
             </h2>
             <p className="font-sans text-sm sm:text-base text-[#D8C89E]/85 max-w-2xl leading-relaxed">
-              Every experiment begins sealed inside the underground bunker under Greg&apos;s watch. Only documented, verifiable work moves into public record as the herd climbs higher.
+              Every experiment begins locked inside the underground bunker under Greg&apos;s watch. Live chapters run openly, and closed experiments are sealed permanently into the public record.
             </p>
           </div>
 
@@ -95,23 +95,23 @@ export const ExpeditionBanner: React.FC = () => {
                     <Mountain className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>B. THE EXPEDITION</span>
                   </span>
-                  <ExperimentStatus id="HERD" status="DOCUMENTED" compact />
+                  <ExperimentStatus id="HERD" status="LIVE" compact />
                 </div>
                 <h3 className="font-sans text-lg sm:text-xl font-extrabold uppercase tracking-tight text-[#F2E5C6]">
                   LED BY GREG. CLIMBED AS A HERD.
                 </h3>
                 <p className="font-sans text-xs sm:text-sm text-[#D8C89E]/80 leading-relaxed">
-                  No hype, no shortcuts up the ridge. Greg leads the expedition column through volatile terrain with coffee in hand, recording every outcome openly on the public ledger.
+                  No hype, no shortcuts up the ridge. Greg leads the expedition column through volatile terrain with coffee in hand, recording every open chapter and sealed outcome permanently.
                 </p>
               </div>
 
               <div className="pt-3 border-t border-[#5A6340]/35 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#D8C89E]/75">
-                <span>FIELD LOGS: PUBLICLY VERIFIABLE</span>
+                <span>EXPERIMENTS ARCHIVE: LIVE &amp; SEALED</span>
                 <Link
-                  href="/ledger"
+                  href="/experiments"
                   className="text-mint-400 hover:text-mint-300 font-semibold inline-flex items-center gap-1 rounded tl-focus-ring"
                 >
-                  <span>INSPECT FIELD LEDGER</span>
+                  <span>INSPECT EXPERIMENTS</span>
                   <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </Link>
               </div>

@@ -1,21 +1,21 @@
 # TrenchLabsHQ — project-dev
 
-Next.js 16 (App Router) dApp: a token-gated terminal of alpha calls for **$H42** holders on Solana with **StakePoint** 90-day staking and live pool telemetry.
+Next.js 16 (App Router) dApp: TRENCHLABS community hub, Public CA Analyst, and token-gated research terminal with **StakePoint** 60-day staking and live pool telemetry. *(Pre-contract state: token details will be announced after contract deployment.)*
 
 ## Access Model (Multi-Tier)
 
-All legacy fixed token gates (such as the flat 1,000,000 $H42 rule) have been completely removed. Gating is governed dynamically by USD value:
+All legacy fixed token gates have been removed. Gating is governed dynamically by live USD value once the official access token mint (`NEXT_PUBLIC_GENESIS_MINT`) is configured and verified on-chain (fail-closed when unset):
 
-* **Free:** Public ledger & educational content.
-* **Member Tier:** Buy & hold at least **$20 USD** in $H42 on-chain $\to$ unlocks incubator terminal dashboard & the Member community (<set in environment, never committed>).
-* **Pro Tier:** Buy & stake at least **$250 USD** in $H42 on **StakePoint** (90-day lock) $\to$ unlocks priority real-time call alerts, high-conviction alpha & the Pro community (<set in environment, never committed>).
+* **Free:** Public CA Analyst, experiments archive, ledger, & community content.
+* **Member Tier:** Buy & hold at least **$25 USD** in the qualifying access token on-chain -> unlocks incubator terminal dashboard & the Member community (<set in environment, never committed>).
+* **Pro Tier:** Buy & stake at least **$100 USD** (deposit-time USD value) in the qualifying access token on **StakePoint** (60-day lock) -> unlocks priority real-time call alerts, high-conviction alpha & the Pro community (<set in environment, never committed>).
 
 ### Stake Expiry & Demotion Lifecycle
-When a user's 90-day stake expires or unlocks:
+When a user's 60-day stake expires or unlocks:
 1. The automated sweep endpoint (`/api/telegram/sweep`) detects that the stake is no longer active.
 2. The user is evicted from the Pro group.
-3. If they still hold at least $20 in $H42, they are demoted to Member in the database, invited to the Member group (<set in environment, never committed>), and sent a direct alert prompting them to re-stake $250 on StakePoint to regain Pro.
-4. If their wallet holds less than $20, they are evicted from both groups.
+3. If they still hold at least $25 of the qualifying access token, they are demoted to Member in the database, invited to the Member group (<set in environment, never committed>), and sent a direct alert prompting them to stake $100 for 60 days on StakePoint to regain Pro.
+4. If their wallet holds less than $25, they are evicted from both groups.
 
 ## Quick Start
 
@@ -50,7 +50,7 @@ The TP/SL notification outbox (`src/server/notification-outbox.ts` + `src/server
 
 ### Delivery Guarantee: At-Least-Once Delivery
 
-- **Guarantee:** The outbox provides **at-least-once** notification delivery to eligible subscribers (`Pro` `$250` 90-day StakePoint stakers for all calls, and `Member` `$20` holders for non-Pro-only calls). It does **not** claim or advertise exactly-once delivery.
+- **Guarantee:** The outbox provides **at-least-once** notification delivery to eligible subscribers (`Pro` `$100` 60-day StakePoint stakers for all calls, and `Member` `$25` holders for non-Pro-only calls). It does **not** claim or advertise exactly-once delivery.
 - **Duplicate suppression mechanisms:**
   - Deterministic event IDs (`tpsl:<callId>:<triggerType>:<targetId>`) and atomic Lua `HSETNX` creation prevent duplicate events across concurrent workers.
   - Per-subscriber processing leases (`status = 'processing'`, `processingToken`, `leaseExpiresAt`) and token-verified Lua completions (`kvOutboxCompleteSubscriber`) prevent concurrent duplicate sends and ensure any subscriber marked `delivered` is never re-sent the notification.

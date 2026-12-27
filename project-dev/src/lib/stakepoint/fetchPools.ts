@@ -1,4 +1,4 @@
-import { GENESIS_MINT, isBase58Address } from '@/lib/config';
+import { getGenesisMint, isBase58Address } from '@/lib/config';
 import { StakePointPool, RawStakePointPool } from './types';
 
 function sanitizeStakePointUrl(rawUrl: unknown, fallbackId: string): string {
@@ -113,7 +113,7 @@ export function findConfiguredPool(
   }
 
   for (const pool of pools) {
-    // Upstream metadata must explicitly match the $H42 mint; never match missing or different mints.
+    // Upstream metadata must explicitly match the configured access token mint; never match missing or different mints.
     if (pool.tokenMint !== mint) continue;
     if (pool.vaultAddress && (!isBase58Address(pool.vaultAddress) || pool.vaultAddress === target)) {
       continue;
@@ -132,7 +132,7 @@ export function findConfiguredPool(
 }
 
 export async function fetchGenesisPools(): Promise<StakePointPool[]> {
-  const mint = GENESIS_MINT;
+  const mint = getGenesisMint();
   if (!mint) {
     throw new Error('GENESIS mint not configured');
   }

@@ -94,7 +94,9 @@ test('Phase 5 Stage 3B-1 [3/6]: Root layout preserves brand metadata & adds iOS 
 
   assert.match(layoutSrc, /manifest:\s*['"]\/manifest\.webmanifest['"]/);
   assert.match(layoutSrc, /appleWebApp:\s*\{[\s\S]*capable:\s*true/);
-  assert.match(layoutSrc, /appleWebApp:\s*\{[\s\S]*title:\s*POST_LAUNCH\s*\?\s*['"]TRENCHLABS \$GGOAT['"]\s*:\s*['"]TRENCHLABS EXP01['"]/);
+  assert.match(layoutSrc, /appleWebApp:\s*\{[\s\S]*title:\s*POST_LAUNCH\s*&&\s*tokenConfig\.ticker/);
+  assert.equal(layoutSrc.includes('$GGOAT'), false);
+  assert.equal(layoutSrc.includes('$H42'), false);
   assert.match(
     layoutSrc,
     /appleWebApp:\s*\{[\s\S]*statusBarStyle:\s*['"]default['"]/

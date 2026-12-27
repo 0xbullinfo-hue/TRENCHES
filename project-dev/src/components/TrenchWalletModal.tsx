@@ -265,7 +265,7 @@ export const TrenchWalletModal: React.FC<TrenchWalletModalProps> = ({
                 className="h-auto p-2.5 rounded-input bg-surface hover:bg-elevated border border-default hover:border-strong text-text-primary font-mono text-xs transition-colors text-left flex flex-col justify-between items-start"
               >
                 <span className="text-text-primary font-black">🛡️ Member Tier</span>
-                <span className="text-xs text-text-secondary mt-0.5">1M+ $H42</span>
+                <span className="text-xs text-text-secondary mt-0.5">$25+ Token</span>
               </Button>
 
               <Button

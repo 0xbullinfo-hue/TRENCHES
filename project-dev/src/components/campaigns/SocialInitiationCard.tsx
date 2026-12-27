@@ -18,7 +18,7 @@ import {
 export const INITIATION_STORAGE_KEY = 'trenchlabs_social_initiation_v1';
 
 export const INITIATION_TWEET_TEXT =
-  "I am now an official assistant of TrenchLabs and I earn by carrying out tasks. TrenchLabs got some crazy Alpha's - check it out here www.trenchlabshq.xyz @Trenchlabshq $H42 #SOL #Trenchlabs";
+  "I am now an official assistant of TrenchLabs and I earn by carrying out tasks. TrenchLabs got some crazy Alpha's - check it out here www.trenchlabshq.xyz @Trenchlabshq #SOL #Trenchlabs";
 
 export const INITIATION_INTENT_URL = `https://x.com/intent/tweet?text=${encodeURIComponent(
   INITIATION_TWEET_TEXT
@@ -191,7 +191,7 @@ export const SocialInitiationCard: React.FC<SocialInitiationCardProps> = ({
                 www.trenchlabshq.xyz
               </span>{' '}
               <span className="font-mono font-bold text-mint-300">
-                @Trenchlabshq $H42 #SOL #Trenchlabs
+                @Trenchlabshq #SOL #Trenchlabs
               </span>
               &rdquo;
             </blockquote>

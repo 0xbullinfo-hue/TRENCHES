@@ -37,8 +37,8 @@ import {
   resolveUserEntitlement,
 } from '@/server/entitlements';
 
-const TELEGRAM_MEMBER_RULE = `Hold at least $${MEMBER_USD_THRESHOLD} in $H42 (no holding-period delay)`;
-const TELEGRAM_PRO_RULE = `Stake at least $${PRO_STAKE_USD_THRESHOLD} USD worth of $H42 at deposit time through the approved StakePoint pool with a pool-enforced lockup of at least ${PRO_STAKE_MIN_LOCK_DAYS} days (active only while locked, on-chain, and eligible)`;
+const TELEGRAM_MEMBER_RULE = `Hold at least $${MEMBER_USD_THRESHOLD} USD of the qualifying access token (no holding-period delay)`;
+const TELEGRAM_PRO_RULE = `Stake at least $${PRO_STAKE_USD_THRESHOLD} USD worth of the qualifying access token at deposit time through the approved StakePoint pool with a pool-enforced lockup of at least ${PRO_STAKE_MIN_LOCK_DAYS} days (active only while locked, on-chain, and eligible)`;
 import {
   bindTelegramIdentityAndPendingInvite,
   claimVerificationSession,
@@ -595,7 +595,7 @@ export async function handleTelegramVerification(
       return {
         replyText:
           `⚠️ <b>Pro Eligibility Not Met (${shortWallet})</b>\n\n` +
-          `Your wallet qualifies as <b>Member</b> (Hold at least $${MEMBER_USD_THRESHOLD} in $H42), but does not have an active qualifying $${PRO_STAKE_USD_THRESHOLD} USD StakePoint stake in $H42 with a ${PRO_STAKE_MIN_LOCK_DAYS}-day lockup for Pro.\n\n` +
+          `Your wallet qualifies as <b>Member</b> (Hold at least $${MEMBER_USD_THRESHOLD} USD of the qualifying access token), but does not have an active qualifying $${PRO_STAKE_USD_THRESHOLD} USD StakePoint stake with a ${PRO_STAKE_MIN_LOCK_DAYS}-day lockup for Pro.\n\n` +
           `No Pro group invitation was generated.\n` +
           `Start Member verification on your dashboard or stake at least $${PRO_STAKE_USD_THRESHOLD} USD through StakePoint for ${PRO_STAKE_MIN_LOCK_DAYS} days for Pro:\n` +
           `🔗 ${siteUrl}/dashboard/stake`,
@@ -712,7 +712,7 @@ export async function handleTelegramVerification(
         `👉 ${invite.inviteLink}\n\n` +
         `Group status will update to <b>Joined</b> once you enter the group.\n` +
         `Private Notifications: <b>${formatNotifStatusLabel(bindRes.member.notification_status)}</b>\n\n` +
-        `Want all Alpha Calls, MAX Alpha &amp; Submit Alpha? Stake at least $${PRO_STAKE_USD_THRESHOLD} USD worth of $H42 at deposit time through the approved StakePoint pool (${PRO_STAKE_MIN_LOCK_DAYS}-day lock, active while locked &amp; eligible):\n` +
+        `Want all Alpha Calls, MAX Alpha &amp; Submit Alpha? Stake at least $${PRO_STAKE_USD_THRESHOLD} USD worth of the qualifying access token at deposit time through the approved StakePoint pool (${PRO_STAKE_MIN_LOCK_DAYS}-day lock, active while locked &amp; eligible):\n` +
         `🔗 ${siteUrl}/dashboard/stake`,
       success: true,
       replyMarkup,
@@ -883,7 +883,7 @@ export async function handleTelegramChatMemberUpdate(
           member.telegram_chat_id,
           `⚠️ <b>Pro Community Access Restricted</b>\n\n` +
             `Your wallet qualifies as <b>Member</b>, not <b>Pro</b>, so access to the Pro group was removed.\n\n` +
-            `${memberLine}\n\nTo unlock Pro, stake at least $${PRO_STAKE_USD_THRESHOLD} USD worth of $H42 through StakePoint (${PRO_STAKE_MIN_LOCK_DAYS}-day lock): ${siteUrl}/dashboard/stake`
+            `${memberLine}\n\nTo unlock Pro, stake at least $${PRO_STAKE_USD_THRESHOLD} USD worth of the qualifying access token through StakePoint (${PRO_STAKE_MIN_LOCK_DAYS}-day lock): ${siteUrl}/dashboard/stake`
         );
       } else {
         await tgSend(
@@ -962,13 +962,13 @@ export async function handleTelegramChatMemberUpdate(
       group_status: 'revoked',
       group_id: chatIdStr,
       entitlement_tier: 'free',
-      revoked_reason: `Wallet no longer holds $${MEMBER_USD_THRESHOLD} minimum in $H42`,
+      revoked_reason: `Wallet no longer holds $${MEMBER_USD_THRESHOLD} USD minimum in the qualifying access token`,
     });
     if (member.telegram_chat_id) {
       await tgSend(
         member.telegram_chat_id,
         `⚠️ <b>Member Access Restricted</b>\n\n` +
-          `Your wallet does not currently hold at least $25 in $H42. Visit ${siteUrl}/dashboard to re-verify once qualified.`
+          `Your wallet does not currently hold at least $${MEMBER_USD_THRESHOLD} USD of the qualifying access token. Visit ${siteUrl}/dashboard to re-verify once qualified.`
       );
     }
     return { handled: true, action: 'revoked_unqualified_member' };
@@ -1201,7 +1201,7 @@ export async function handleStatusCommand(
     actionLine = '\n\nAction Required:\nOn-chain verification is temporarily unavailable. Run /status again shortly.';
   } else if (entitlement.tier === 'free' && !entitlement.isAdmin) {
     actionLine =
-      `\n\nAction Required:\nYour wallet does not currently meet Member ($${MEMBER_USD_THRESHOLD} in $H42, no holding-period delay) or Pro ($${PRO_STAKE_USD_THRESHOLD} USD StakePoint stake, ${PRO_STAKE_MIN_LOCK_DAYS}-day lock) eligibility. Check ${dashboard}.`;
+      `\n\nAction Required:\nYour wallet does not currently meet Member ($${MEMBER_USD_THRESHOLD} USD qualifying holding, no holding-period delay) or Pro ($${PRO_STAKE_USD_THRESHOLD} USD StakePoint stake, ${PRO_STAKE_MIN_LOCK_DAYS}-day lock) eligibility. Check ${dashboard}.`;
   } else if (member.group_status === 'invite_pending') {
     actionLine = `\n\nAction Required:\nUse your personal invitation to join the ${communityName} community (or re-verify from ${dashboard} if expired).`;
   } else if (member.group_status !== 'joined') {
@@ -1352,7 +1352,7 @@ export async function handleCallbackQuery(
     if (entitlement.tier === 'free' && !entitlement.isAdmin) {
       await tgAnswerCallbackQuery(
         cb.id,
-        `Member ($${MEMBER_USD_THRESHOLD}+ $H42) or Pro ($${PRO_STAKE_USD_THRESHOLD} StakePoint stake, ${PRO_STAKE_MIN_LOCK_DAYS}d lock) required for alerts.`,
+        `Member ($${MEMBER_USD_THRESHOLD}+ USD holding) or Pro ($${PRO_STAKE_USD_THRESHOLD} StakePoint stake, ${PRO_STAKE_MIN_LOCK_DAYS}d lock) required for alerts.`,
         true
       );
       return { handled: true };
@@ -1731,9 +1731,9 @@ export async function sweepGroupMembers(
                 await tgSend(
                   chatId,
                   `⚠️ <b>Your Pro Access Has Ended</b>\n\n` +
-                    `Your ${PRO_STAKE_MIN_LOCK_DAYS}-day stake has ended or is no longer eligible. Because your wallet still holds $${MEMBER_USD_THRESHOLD}+ in $H42, you remain qualified as a <b>Member</b>.\n\n` +
+                    `Your ${PRO_STAKE_MIN_LOCK_DAYS}-day stake has ended or is no longer eligible. Because your wallet still holds $${MEMBER_USD_THRESHOLD}+ USD in the qualifying access token, you remain qualified as a <b>Member</b>.\n\n` +
                     memberInviteLine +
-                    `To regain full Pro access and all Alpha Calls, stake at least $${PRO_STAKE_USD_THRESHOLD} USD worth of $H42 through StakePoint (${PRO_STAKE_MIN_LOCK_DAYS}-day lock):\n` +
+                    `To regain full Pro access and all Alpha Calls, stake at least $${PRO_STAKE_USD_THRESHOLD} USD worth of the qualifying access token through StakePoint (${PRO_STAKE_MIN_LOCK_DAYS}-day lock):\n` +
                     `🔗 ${siteUrl}/dashboard/stake`
                 );
               } else {
@@ -1755,7 +1755,7 @@ export async function sweepGroupMembers(
                 await tgSend(
                   chatId,
                   `⚠️ <b>Access Expired</b>\n\n` +
-                    `Your Pro stake has ended and your wallet no longer holds the minimum $${MEMBER_USD_THRESHOLD} in $H42.\n\n` +
+                    `Your Pro stake has ended and your wallet no longer holds the minimum $${MEMBER_USD_THRESHOLD} USD in the qualifying access token.\n\n` +
                     `Top up or re-stake on the dashboard to regain access:\n` +
                     `🔗 ${siteUrl}/dashboard`
                 );
@@ -1784,7 +1784,7 @@ export async function sweepGroupMembers(
 
               await tgSend(
                 chatId,
-                `⚠️ Your wallet no longer holds the minimum $${MEMBER_USD_THRESHOLD} in $H42 required for Member access. You have been removed from the Member group.\n\n` +
+                `⚠️ Your wallet no longer holds the minimum $${MEMBER_USD_THRESHOLD} USD in the qualifying access token required for Member access. You have been removed from the Member group.\n\n` +
                   `Top up at ${siteUrl}/dashboard to get a new invite.`
               );
             }

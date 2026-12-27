@@ -103,7 +103,7 @@ test('Phase C [1/4]: DashboardOverview surfaces state-based primary CTA for Memb
           membershipTier: 'pro',
           isAdmin: false,
           stakedAmount: 1000,
-          tokenSymbol: '$H42',
+          tokenSymbol: 'Tokens',
           tierExpiresAt: null,
           telegramConnected: true,
           onboardingComplete: false,

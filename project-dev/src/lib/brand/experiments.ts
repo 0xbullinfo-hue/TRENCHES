@@ -1,7 +1,7 @@
 import { getAllExperiments } from '@/lib/experiments/data';
-import { getTokenLaunchState } from '@/lib/config/token';
+import { getTokenLaunchState, tokenConfig } from '@/lib/config/token';
 
-export type ExperimentStageStatus = 'SEALED' | 'ACTIVE' | 'DOCUMENTED' | 'COMPLETED';
+export type ExperimentStageStatus = 'LIVE' | 'IN_PROGRESS' | 'SEALED' | 'LOCKED';
 
 export interface ExperimentRecordLegacy {
   id: string;
@@ -27,10 +27,12 @@ export function getFeaturedExperiment(): ExperimentRecordLegacy {
     id: exp01.code,
     number: exp01.number,
     title: exp01.title,
-    status: tokenState.isBuyLive ? 'ACTIVE' : 'SEALED',
+    status: tokenState.isBuyLive ? 'LIVE' : 'IN_PROGRESS',
     headline:
       tokenState.isBuyLive && !isPrelaunchBrandMode()
-        ? 'EXP01 $GGOAT LIVE'
+        ? tokenConfig.ticker
+          ? `EXP01 ${tokenConfig.ticker} LIVE`
+          : 'EXP01 LIVE'
         : 'EXP01 // LAUNCHING — EXPERIMENT 01',
     summary: exp01.summary,
     artworkSrc: exp01.artworkSrc,

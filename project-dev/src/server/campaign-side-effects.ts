@@ -202,7 +202,7 @@ export async function recordCampaignRewardAllocation(params: {
       status: 'CREATED',
       payload: {
         rewardAmount: campaign.rewardAmount,
-        rewardToken: campaign.rewardToken || '$H42',
+        rewardToken: campaign.rewardToken || 'Tokens',
         rewardType,
       },
       attemptCount: 0,

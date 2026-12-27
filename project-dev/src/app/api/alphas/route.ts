@@ -196,7 +196,9 @@ export async function GET(req: NextRequest) {
         {
           ok: false,
           error: 'ACCESS_DENIED_ZERO_BALANCE',
-          message: `Access restricted. Holding at least $25 worth of $H42 (${GENESIS_MINT}) or staking $100 on StakePoint for 60 days is required.`,
+          message: GENESIS_MINT
+            ? `Access restricted. Holding at least $25 worth of the access token (${GENESIS_MINT}) or staking $100 on StakePoint for 60 days is required.`
+            : 'Access restricted. Token details will be announced after contract deployment.',
           balance,
           items: [],
         },

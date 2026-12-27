@@ -7,7 +7,7 @@ import {
   unpackAccount,
 } from '@solana/spl-token';
 import { formatUnits } from '@/lib/math/tokenMath';
-import { GENESIS_MINT, SOLANA_RPC, TOKEN_DECIMALS, isBase58Address } from '@/lib/config';
+import { getGenesisMint, SOLANA_RPC, TOKEN_DECIMALS, isBase58Address } from '@/lib/config';
 import {
   resolveStakePointConfig,
   STAKEPOINT_MAINNET_PROGRAM_ID,
@@ -631,11 +631,20 @@ export async function verifyAndRecordStakePointPosition(
       };
     }
 
-    if (decodedPool.tokenMint !== GENESIS_MINT) {
+    const genesisMint = getGenesisMint();
+    if (!isBase58Address(genesisMint)) {
       return {
         success: false,
         status: 'REJECTED',
-        error: `Configured StakePoint pool mint (${decodedPool.tokenMint}) does not match $H42 (${GENESIS_MINT}).`,
+        error: 'Access token contract address is not yet configured. Token details will be announced after contract deployment.',
+      };
+    }
+
+    if (decodedPool.tokenMint !== genesisMint) {
+      return {
+        success: false,
+        status: 'REJECTED',
+        error: `Configured StakePoint pool mint (${decodedPool.tokenMint}) does not match configured access token (${genesisMint}).`,
       };
     }
 
@@ -689,7 +698,7 @@ export async function verifyAndRecordStakePointPosition(
       };
     }
 
-    // Verify staking_vault account on-chain (mint === H42, owner === Project PDA, Token-2022 program)
+    // Verify staking_vault account on-chain (mint === configured access token, owner === Project PDA, Token-2022 program)
     const expectedVault = decodedPool.stakingVault;
     const vaultInfo = await fetchVaultAcc(expectedVault);
     if (!vaultInfo) {
@@ -706,35 +715,35 @@ export async function verifyAndRecordStakePointPosition(
         error: `Pool staking vault (${expectedVault}) is not owned by the Token-2022 program.`,
       };
     }
-    if (vaultInfo.mint !== GENESIS_MINT || vaultInfo.owner !== configuredPoolId) {
+    if (vaultInfo.mint !== genesisMint || vaultInfo.owner !== configuredPoolId) {
       return {
         success: false,
         status: 'REJECTED',
-        error: `Pool staking vault (${expectedVault}) mint/owner does not match $H42 and Project PDA (${configuredPoolId}).`,
+        error: `Pool staking vault (${expectedVault}) mint/owner does not match configured access token and Project PDA (${configuredPoolId}).`,
       };
     }
 
-    // SP-09: Verify $H42 mint extensions and transfer-fee configuration at finalized commitment
-    const mintInfo = await fetchMintAcc(GENESIS_MINT);
+    // SP-09: Verify configured access token mint extensions and transfer-fee configuration at finalized commitment
+    const mintInfo = await fetchMintAcc(genesisMint);
     if (!mintInfo) {
       return {
         success: false,
         status: 'REJECTED',
-        error: '$H42 token mint could not be verified at finalized commitment.',
+        error: 'Access token mint could not be verified at finalized commitment.',
       };
     }
     if (mintInfo.ownerProgram !== TOKEN_2022_PROGRAM_ID_STR || mintInfo.decimals !== TOKEN_DECIMALS) {
       return {
         success: false,
         status: 'REJECTED',
-        error: `$H42 mint program/decimals mismatch (expected Token-2022 with ${TOKEN_DECIMALS} decimals).`,
+        error: `Access token mint program/decimals mismatch (expected Token-2022 with ${TOKEN_DECIMALS} decimals).`,
       };
     }
     if (!Array.isArray(mintInfo.extensionTypes)) {
       return {
         success: false,
         status: 'REJECTED',
-        error: '$H42 Token-2022 mint extensionTypes metadata is missing.',
+        error: 'Access token Token-2022 mint extensionTypes metadata is missing.',
       };
     }
     const extListsTransferFee = mintInfo.extensionTypes.includes(ExtensionType.TransferFeeConfig);
@@ -745,7 +754,7 @@ export async function verifyAndRecordStakePointPosition(
       return {
         success: false,
         status: 'REJECTED',
-        error: '$H42 Token-2022 mint extension mismatch between extensionTypes and TransferFeeConfig.',
+        error: 'Access token Token-2022 mint extension mismatch between extensionTypes and TransferFeeConfig.',
       };
     }
 
@@ -870,7 +879,7 @@ export async function verifyAndRecordStakePointPosition(
       const decodedIx = decodeStakePointDepositInstructionData(ix.data);
       if (!decodedIx) continue;
       if (decodedIx.variant !== decodedPool.variant) continue;
-      if (decodedIx.tokenMint !== GENESIS_MINT) continue;
+      if (decodedIx.tokenMint !== genesisMint) continue;
       if (decodedIx.poolId !== decodedPool.poolId) continue;
       if (decodedIx.amount <= 0n) continue;
 
@@ -886,7 +895,7 @@ export async function verifyAndRecordStakePointPosition(
       const userTokenAccount = accts[DEPOSIT_IX_ACCOUNT_INDEX.USER_TOKEN_ACCOUNT];
       const feeCollectorTokenAccount = accts[DEPOSIT_IX_ACCOUNT_INDEX.FEE_COLLECTOR_TOKEN_ACCOUNT];
       if (!isBase58Address(userTokenAccount) || !isBase58Address(feeCollectorTokenAccount)) continue;
-      if (accts[DEPOSIT_IX_ACCOUNT_INDEX.TOKEN_MINT] !== GENESIS_MINT) continue;
+      if (accts[DEPOSIT_IX_ACCOUNT_INDEX.TOKEN_MINT] !== genesisMint) continue;
       if (accts[DEPOSIT_IX_ACCOUNT_INDEX.USER] !== walletAddress) continue;
       if (accts[DEPOSIT_IX_ACCOUNT_INDEX.TOKEN_PROGRAM] !== TOKEN_2022_PROGRAM_ID_STR) continue;
       if (accts[DEPOSIT_IX_ACCOUNT_INDEX.SYSTEM_PROGRAM] !== SYSTEM_PROGRAM_ID_STR) continue;
@@ -914,7 +923,7 @@ export async function verifyAndRecordStakePointPosition(
         const authority = typeof info?.authority === 'string' ? info.authority : '';
         const mint = typeof info?.mint === 'string' ? info.mint : null;
 
-        if (mint && mint !== GENESIS_MINT) {
+        if (mint && mint !== genesisMint) {
           unexpectedTransfer = true;
           break;
         }
@@ -991,20 +1000,20 @@ export async function verifyAndRecordStakePointPosition(
     const preSource = preBalances.find(
       (b) =>
         b.accountIndex === sourceAcctIndex &&
-        b.mint === GENESIS_MINT &&
+        b.mint === genesisMint &&
         b.owner === walletAddress
     );
     if (!preSource?.uiTokenAmount?.amount || !/^\d+$/.test(preSource.uiTokenAmount.amount)) {
       return {
         success: false,
         status: 'REJECTED',
-        error: 'Transaction does not include a valid pre-transaction $H42 balance for the user source token account.',
+        error: 'Transaction does not include a valid pre-transaction balance for the user source token account.',
       };
     }
     const preSourceRaw = BigInt(preSource.uiTokenAmount.amount);
 
     const postSource = postBalances.find(
-      (b) => b.accountIndex === sourceAcctIndex && b.mint === GENESIS_MINT
+      (b) => b.accountIndex === sourceAcctIndex && b.mint === genesisMint
     );
 
     let postSourceRaw: bigint;
@@ -1034,7 +1043,7 @@ export async function verifyAndRecordStakePointPosition(
         return {
           success: false,
           status: 'REJECTED',
-          error: 'Source $H42 token account disappeared without a verified full-balance closeAccount.',
+          error: 'Source token account disappeared without a verified full-balance closeAccount.',
         };
       }
       postSourceRaw = 0n;
@@ -1045,24 +1054,24 @@ export async function verifyAndRecordStakePointPosition(
       return {
         success: false,
         status: 'REJECTED',
-        error: 'User outgoing $H42 token delta is smaller than the decoded deposit amount.',
+        error: 'User outgoing token delta is smaller than the decoded deposit amount.',
       };
     }
 
     const preVault = preBalances.find(
-      (b) => b.accountIndex === vaultAcctIndex && b.mint === GENESIS_MINT
+      (b) => b.accountIndex === vaultAcctIndex && b.mint === genesisMint
     );
     const postVault = postBalances.find(
       (b) =>
         b.accountIndex === vaultAcctIndex &&
-        b.mint === GENESIS_MINT &&
+        b.mint === genesisMint &&
         b.owner === configuredPoolId
     );
     if (!postVault?.uiTokenAmount?.amount || !/^\d+$/.test(postVault.uiTokenAmount.amount)) {
       return {
         success: false,
         status: 'REJECTED',
-        error: `No finalized post-transaction $H42 balance found for pool staking vault (${expectedVault}).`,
+        error: `No finalized post-transaction balance found for pool staking vault (${expectedVault}).`,
       };
     }
     const preVaultRaw =
@@ -1260,7 +1269,7 @@ export async function verifyAndRecordStakePointPosition(
       transactionSignature: txSignature,
       transactionSlot: tx.slot,
       transactionBlockTime: tx.blockTime,
-      tokenMint: GENESIS_MINT,
+      tokenMint: genesisMint,
       amountRaw: linkedVaultReceivedRaw,
       validatedPrice: histPrice,
       depositValueUsdMicros: depositUsdMicros,
@@ -1311,7 +1320,7 @@ export async function verifyAndRecordStakePointPosition(
       staking_provider: 'stakepoint',
       staked_at: stakedAtIso,
       unlocks_at: unlocksAtIso,
-      token_mint: GENESIS_MINT,
+      token_mint: genesisMint,
       decoded_ix_amount_raw: matchedDeposit.decodedAmountRaw.toString(),
       fee_amount_raw: matchedDeposit.feeTransferRaw.toString(),
       transfer_fee_withheld_raw: transferFeeWithheldRaw.toString(),
@@ -1496,7 +1505,8 @@ export async function verifyLiveOnChainStakePointPosition(
     if (!decodedPool) {
       return unknown('Malformed on-chain StakePoint pool account data.');
     }
-    if (!decodedPool.isInitialized || decodedPool.tokenMint !== GENESIS_MINT) {
+    const genesisMint = getGenesisMint();
+    if (!isBase58Address(genesisMint) || !decodedPool.isInitialized || decodedPool.tokenMint !== genesisMint) {
       return ineligible('Configured StakePoint pool layout/mint is invalid or uninitialized.');
     }
     if (decodedPool.isPaused) {

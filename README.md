@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/License-Proprietary-red.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-Passing%20(295%2F295)-brightgreen.svg)](tests/)
 
-**TrenchLabsHQ** is a high-performance, token-gated terminal and automated signal telemetry system built for **$H42** holders on Solana. It provides real-time multi-chain alpha calls, verifiable closed-trade P&L ledgers, 90-day **StakePoint** staking, live StakePoint pool telemetry, and automated multi-tier Telegram community management.
+**TrenchLabsHQ** is a meme-first community hub around Greg the Grinding Goat, Public CA Analyst, Experiments Archive, and a token-gated research terminal with **StakePoint** 60-day staking, live StakePoint pool telemetry, and automated multi-tier Telegram community management. *(Token details will be announced after contract deployment.)*
 
 ---
 
@@ -26,13 +26,13 @@
 
 ## 💎 Access Model & Tier Gates
 
-TrenchLabsHQ has completely eliminated legacy fixed token gates (such as flat 1,000,000 $H42 rules). Access is governed dynamically by **USD-denominated targets** calculated from token market value:
+TrenchLabsHQ has completely eliminated legacy fixed token gates. Once the official token contract is deployed and configured (`NEXT_PUBLIC_GENESIS_MINT`), access is governed dynamically by **USD-denominated targets** calculated from token market value (and fails closed when unset):
 
 | Tier | Requirement | Terminal & Feature Access | Telegram Benefits |
 | :--- | :--- | :--- | :--- |
-| **Free** | Public ($0) | Closed calls, verifiable P&L ledger, educational content | Public announcements channel |
-| **Member** | **Buy & Hold $\ge$ $20 USD** in **$H42** | Full incubator dashboard, live trade call feed, contract address inspection, market telemetry | Access to the official **Member Group** (<set in environment, never committed>) |
-| **Pro** | **Buy & Stake $\ge$ $250 USD** in **$H42** on **StakePoint** (90-day lock) | Priority high-conviction calls, push alerts, TP/SL triggers, analyst commentary, allocation caps | Direct bot DM call alerts + **Pro Group** (<set in environment, never committed>) |
+| **Free** | Public ($0) | Public CA Analyst, EXP01–EXP50 archive, closed calls, verifiable P&L ledger | Public announcements channel |
+| **Member** | **Buy & Hold $\ge$ $25 USD** of the qualifying access token | Incubator dashboard, 40% cohort live trade call feed, market telemetry | Access to the official **Member Group** (<set in environment, never committed>) |
+| **Pro** | **Buy & Stake $\ge$ $100 USD** (deposit-time) of the qualifying access token on **StakePoint** (60-day lock) | Priority high-conviction calls, MAX Alpha, Submit Alpha, push alerts, TP/SL triggers | Direct bot DM call alerts + **Pro Group** (<set in environment, never committed>) |
 
 > **Dynamic Recalculation:** Token requirements are recalculated dynamically from the 7-day TWAP/market price (`token_amount = usd_target / twap_price_usd`).
 
@@ -42,7 +42,7 @@ TrenchLabsHQ has completely eliminated legacy fixed token gates (such as flat 1,
 
 **StakePoint** is the primary staking tool powering TrenchLabsHQ Pro membership:
 
-- **90-Day Lock:** Stakers lock their $H42 for a minimum of 90 days on StakePoint to earn pool APR and qualify for Pro tier.
+- **60-Day Lock:** Stakers lock qualifying access tokens for a minimum of 60 days on StakePoint to earn pool APR and qualify for Pro tier.
 - **Live Pool Telemetry:** The dApp queries `/api/stakepoint/pools`, fetching live APR, total value locked (TVL), and direct pool links from `https://stakepoint.app/api/pools/by-token/[mint]`.
 - **One-Click CTA & Auto-Verification:** Dashboard surfaces direct one-click links to the official StakePoint pool and provides an on-chain transaction verification flow (`POST /api/stake/confirm`) to activate Pro tier immediately upon staking.
 - **Zero Streamflow Dependency:** Streamflow staking has been completely removed from the platform.
@@ -60,7 +60,7 @@ An automated Telegram bot (`@Trenchlabs_bot`) verifies on-chain holdings and sta
                                          │
                     ┌────────────────────┴────────────────────┐
                     ▼                                         ▼
-      Hold >= $20 in $H42                       Stake >= $250 on StakePoint
+      Hold >= $25 qualifying token             Stake >= $100 on StakePoint (60d)
                     │                                         │
                     ▼                                         ▼
       ┌───────────────────────────┐             ┌───────────────────────────┐
@@ -99,14 +99,14 @@ An automated Telegram bot (`@Trenchlabs_bot`) verifies on-chain holdings and sta
 3. User opens Telegram via deep-link: `https://t.me/Trenchlabs_bot?start=vs_<session_id>`.
 4. Bot claims the session atomically, resolves the tier on-chain, and issues the single-use invite link:
    - **Pro verified:** Receives the Pro Group link (<set in environment, never committed>).
-   - **Member verified:** Receives the Member Group link (<set in environment, never committed>) with a prompt to stake $250 on StakePoint for Pro.
+   - **Member verified:** Receives the Member Group link (<set in environment, never committed>) with a prompt to stake $100 for 60 days on StakePoint for Pro.
    - **Unqualified:** Warns user of insufficient balance/stake and provides links to buy or stake.
 
 ### 2. Automated Stake Expiry & Demotion Worker (`/api/telegram/sweep`)
 Runs periodically (hourly or daily via `vercel.json` cron) to audit group members against live blockchain state:
-- **Pro Stake Expiration:** When a 90-day stake expires (`unlocks_at <= now`), the worker evicts the user from the Pro group (ban + unban kick).
-- **Member Transition:** If the user still maintains the $20 token balance, they are automatically demoted to Member in the database, sent the Member group link, and prompted via direct message to re-stake $250 via StakePoint to regain Pro access.
-- **Token Dumps:** If the balance has fallen below $20, the user is removed from all groups.
+- **Pro Stake Expiration:** When a 60-day stake expires (`unlocks_at <= now`), the worker evicts the user from the Pro group (ban + unban kick).
+- **Member Transition:** If the user still maintains the $25 token balance, they are automatically demoted to Member in the database, sent the Member group link, and prompted via direct message to re-stake $100 via StakePoint to regain Pro access.
+- **Insufficient Balance:** If the balance has fallen below $25, the user is removed from all groups.
 
 ---
 
@@ -143,7 +143,7 @@ Trench_Lab/
 │   │   ├── context/                 # GenesisContext (Wallet & balance state)
 │   │   ├── lib/                     # Client helpers, config, tier definitions
 │   │   │   ├── config.ts            # Mint, admin wallet, URLs
-│   │   │   ├── tiers.ts             # $20 Member / $250 Pro definitions
+│   │   │   ├── tiers.ts             # $25 Member / $100 Pro definitions
 │   │   │   └── stakepoint/          # StakePoint API client & types
 │   │   └── server/                  # Server-only logic (DB, Auth, KV, Telegram)
 │   ├── tests/                       # Automated test suite
@@ -171,8 +171,8 @@ UPSTASH_REDIS_REST_TOKEN=your_upstash_rest_token
 SOLANA_RPC=https://api.mainnet-beta.solana.com
 NEXT_PUBLIC_SOLANA_RPC=https://api.mainnet-beta.solana.com
 
-# Official Token Mint & Master Admin
-NEXT_PUBLIC_GENESIS_MINT=EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump
+# Official Token Mint & Master Admin (unset until contract deployment)
+NEXT_PUBLIC_GENESIS_MINT=
 ADMIN_WALLET=FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e
 SITE_URL=https://trenchlabshq.xyz
 
@@ -191,8 +191,8 @@ CRON_SECRET=your_cron_bearer_token
 # StakePoint Configuration
 NEXT_PUBLIC_STAKEPOINT_URL=https://stakepoint.app
 NEXT_PUBLIC_STAKEPOINT_POOL_ID=
-STAKE_MINIMUM_USD=250
-STAKE_LOCK_DAYS=90
+STAKE_MINIMUM_USD=100
+STAKE_LOCK_DAYS=60
 ```
 
 ---

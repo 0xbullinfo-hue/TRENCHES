@@ -15,9 +15,10 @@ import { WalletReadyState } from '@solana/wallet-adapter-base';
 import { PublicKey } from '@solana/web3.js';
 import {
   ADMIN_WALLET,
-  DEFAULT_GENESIS_MINT,
   GENESIS_MINT,
+  MINT_CONFIGURED,
   isAdminWallet,
+  isBase58Address,
 } from '@/lib/config';
 import { clearVerificationReturnTo } from '@/lib/verification-gate';
 import {
@@ -421,16 +422,14 @@ export function WalletProvider({
 
   // Compute ATA address for display without issuing client-side RPC token queries
   useEffect(() => {
-    if (!wallet.publicKey) {
+    if (!wallet.publicKey || !MINT_CONFIGURED || !isBase58Address(GENESIS_MINT)) {
       queueMicrotask(() => setAtaAddress(null));
       return;
     }
     try {
       const mintKey = new PublicKey(GENESIS_MINT);
-      const tokenProgram =
-        GENESIS_MINT === DEFAULT_GENESIS_MINT ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
       const [ata] = PublicKey.findProgramAddressSync(
-        [wallet.publicKey.toBuffer(), tokenProgram.toBuffer(), mintKey.toBuffer()],
+        [wallet.publicKey.toBuffer(), TOKEN_2022_PROGRAM_ID.toBuffer(), mintKey.toBuffer()],
         ASSOCIATED_TOKEN_PROGRAM_ID
       );
       queueMicrotask(() => setAtaAddress(ata.toBase58()));

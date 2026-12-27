@@ -1,5 +1,5 @@
 import { canonicalUrl, isIndexableExperiment } from '@/lib/seo/config';
-import { POST_LAUNCH } from '@/lib/config/token';
+import { POST_LAUNCH, tokenConfig } from '@/lib/config/token';
 import type { ExperimentRecord } from '@/lib/experiments/data';
 
 const ORG_ID = `${canonicalUrl('/')}#organization`;
@@ -7,6 +7,7 @@ const WEBSITE_ID = `${canonicalUrl('/')}#website`;
 const GREG_ID = `${canonicalUrl('/')}#greg-the-grinding-goat`;
 
 export function buildHomeJsonLd() {
+  const ticker = tokenConfig.ticker;
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -17,19 +18,21 @@ export function buildHomeJsonLd() {
         alternateName: 'TrenchLabsHQ',
         url: canonicalUrl('/'),
         logo: canonicalUrl('/images/brand/greg/greg-hero.webp'),
-        description: POST_LAUNCH
-          ? 'An internet-native meme community built around Greg the Grinding Goat, $GGOAT, The Herd and the EXP01–EXP50 experiment series.'
-          : 'An internet-native meme community built around Greg the Grinding Goat, The Herd and the EXP01–EXP50 public experiment series.',
+        description:
+          POST_LAUNCH && ticker
+            ? `An internet-native meme community built around Greg the Grinding Goat, ${ticker}, The Herd and the EXP01–EXP50 experiment series.`
+            : 'An internet-native meme community built around Greg the Grinding Goat, The Herd and the EXP01–EXP50 public experiment series.',
         sameAs: ['https://x.com/TrenchLabsHQ', 'https://t.me/TrenchLabsHQ'],
       },
       {
         '@type': 'WebSite',
         '@id': WEBSITE_ID,
         url: canonicalUrl('/'),
-        name: POST_LAUNCH ? 'TRENCHLABS — $GGOAT & EXP01–EXP50' : 'TRENCHLABS — EXP01–EXP50',
-        description: POST_LAUNCH
-          ? 'Official website for TRENCHLABS, Greg the Grinding Goat, $GGOAT, and the EXP01–EXP50 experiment archive.'
-          : 'Official website for TRENCHLABS, Greg the Grinding Goat, the Herd, and the EXP01–EXP50 public experiment archive.',
+        name: POST_LAUNCH && ticker ? `TRENCHLABS — ${ticker} & EXP01–EXP50` : 'TRENCHLABS — EXP01–EXP50',
+        description:
+          POST_LAUNCH && ticker
+            ? `Official website for TRENCHLABS, Greg the Grinding Goat, ${ticker}, and the EXP01–EXP50 experiment archive.`
+            : 'Official website for TRENCHLABS, Greg the Grinding Goat, the Herd, and the EXP01–EXP50 public experiment archive.',
         publisher: {
           '@id': ORG_ID,
         },
@@ -110,7 +113,7 @@ export function buildExperimentDetailJsonLd(exp: ExperimentRecord) {
     '@type': 'WebPage',
     '@id': pageUrl,
     url: pageUrl,
-    name: `${exp.code} — Sealed Experiment Container`,
+    name: `${exp.code} — Locked Experiment Slot`,
     description: exp.summary,
     isPartOf: {
       '@id': `${canonicalUrl('/experiments')}#collection`,

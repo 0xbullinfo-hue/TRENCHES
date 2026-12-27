@@ -26,7 +26,7 @@ export function StakePointCardError({ onRetry, errorMessage }: StakePointCardErr
         {/* Title */}
         <div className="flex items-center justify-between">
           <h3 className="font-sans text-base font-extrabold text-text-primary uppercase tracking-tight">
-            Staking — $H42
+            Staking — Access Token
           </h3>
           <span className="text-2xs font-mono text-text-secondary uppercase">STAKEPOINT</span>
         </div>

@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getTokenLaunchState, POST_LAUNCH, tokenConfig } from '@/lib/config/token';
-import { canonicalUrl, getIndexableExperiments } from '@/lib/seo/config';
+import { canonicalUrl, isIndexableExperiment } from '@/lib/seo/config';
+import { getResolvedExperiments } from '@/server/experiments';
 
 export const dynamic = 'force-dynamic';
 
-function buildLlmsTxtContent(): string {
-  const indexable = getIndexableExperiments();
+async function buildLlmsTxtContent(): Promise<string> {
+  const resolved = await getResolvedExperiments();
+  const indexable = resolved.filter((exp) => isIndexableExperiment(exp));
   const tokenState = getTokenLaunchState();
 
   const experimentLines = indexable
@@ -69,7 +71,7 @@ Do not infer token statistics, contract addresses, market capitalizations, liqui
 }
 
 export async function GET() {
-  return new NextResponse(buildLlmsTxtContent(), {
+  return new NextResponse(await buildLlmsTxtContent(), {
     status: 200,
     headers: {
       'Content-Type': 'text/plain; charset=utf-8',

@@ -174,12 +174,15 @@ test('server and client env validators accept valid config and reject malformed 
   }
 
   const okClient = parseClientEnv({});
-  assert.equal(okClient.NEXT_PUBLIC_GENESIS_MINT, DEFAULT_GENESIS_MINT);
+  assert.equal(okClient.NEXT_PUBLIC_GENESIS_MINT, undefined);
   assert.throws(
     () => parseClientEnv({ NEXT_PUBLIC_SITE_URL: 'not-a-url' }),
     /Invalid client environment/
   );
-  assert.equal(typeof getClientEnv().NEXT_PUBLIC_GENESIS_MINT, 'string');
+  assert.ok(
+    getClientEnv().NEXT_PUBLIC_GENESIS_MINT === undefined ||
+      typeof getClientEnv().NEXT_PUBLIC_GENESIS_MINT === 'string'
+  );
 });
 
 test('withRouteAuth enforces rate limit, session auth, and Zod schema validation', async () => {

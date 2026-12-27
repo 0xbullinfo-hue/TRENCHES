@@ -254,7 +254,7 @@ test('Phase 3 [2/8]: hasPublishedAlpha server helper and /api/auth/session expos
     assert.equal(unauthJson.authenticated, false);
     assert.equal(unauthJson.cryptoVerified, false);
     assert.equal(typeof unauthJson.hasPublishedAlpha, 'boolean');
-    assert.equal(unauthJson.tokenSymbol, 'GENESIS');
+    assert.equal(unauthJson.tokenSymbol, 'TOKEN');
     assert.equal(unauthJson.stakedAmount, null);
     assert.equal('items' in unauthJson, false);
     assert.equal('ticker' in unauthJson, false);
@@ -290,7 +290,7 @@ test('Phase 3 [2/8]: hasPublishedAlpha server helper and /api/auth/session expos
     assert.equal(authRes.status, 200);
     const authJson = await authRes.json();
     assert.equal(typeof authJson.hasPublishedAlpha, 'boolean');
-    assert.equal(authJson.tokenSymbol, 'GENESIS');
+    assert.equal(authJson.tokenSymbol, 'TOKEN');
     assert.equal('items' in authJson, false);
   } finally {
     process.env.SESSION_SECRET = prevSecret;
@@ -493,7 +493,7 @@ test('Phase 3 [4/8]: Raids renders real reward + timing and unverified Overview 
   const raidWithExpiry = makeSampleCampaign({
     id: 'raid-timed-1',
     title: 'Weekend Blitz',
-    rewardAmount: '12,000 $H42',
+    rewardAmount: '12,000 Tokens',
     expiresAt: '2027-01-30T12:00:00.000Z',
   });
   assert.equal(formatRaidTiming(raidWithExpiry, now), '64d left · Ends 30 JAN');
@@ -521,7 +521,7 @@ test('Phase 3 [4/8]: Raids renders real reward + timing and unverified Overview 
     assert.equal(unverifiedView.container.querySelector('[data-testid="overview-stake-nav-btn"]'), null);
     assert.equal(unverifiedView.container.textContent.includes('Upgrade on Stake'), false);
     const raidBlock = unverifiedView.container.querySelector('[data-testid="overview-block-raids-available"]');
-    assert.ok(raidBlock.textContent.includes('12,000 $H42'));
+    assert.ok(raidBlock.textContent.includes('12,000 Tokens'));
     assert.ok(raidBlock.textContent.includes('Ends 30 JAN'));
     assert.equal(raidBlock.className.includes('raid-'), false, 'Raids Block must use neutral Ink D6 styling');
   } finally {
@@ -906,7 +906,7 @@ test('Phase 3 [9/9]: Relocated Account Drawer tabs execute real interactive work
   const raidCamp = makeSampleCampaign({
     id: 'raid-pin-1',
     title: 'Pinned Raid Nine',
-    rewardAmount: '2,500 $H42',
+    rewardAmount: '2,500 Tokens',
     userSubmission: {
       id: 'sub-p9',
       campaignId: 'raid-pin-1',

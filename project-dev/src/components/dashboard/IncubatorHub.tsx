@@ -68,7 +68,7 @@ const WORKSPACE_TITLES: Record<Workspace, { title: string; subtitle: string }> =
   ALPHA_FEED: { title: 'Alpha Feed', subtitle: 'Curated multi-chain Alpha Calls and Max Alpha research setups' },
   SUBMIT_ALPHA: { title: 'Submit Alpha', subtitle: 'PRO research submissions and editorial status tracker' },
   RAIDS: { title: 'Raids', subtitle: 'Community X reward campaigns and proof submissions' },
-  STAKE: { title: 'Stake $H42', subtitle: 'StakePoint 60-day staking, transaction verification and PRO access' },
+  STAKE: { title: 'Stake & PRO Access', subtitle: 'StakePoint 60-day staking, transaction verification and PRO access' },
   REVIEW_QUEUE: { title: 'Review Queue', subtitle: 'Submission triage, content publishing, drafts and campaign management' },
 };
 
@@ -1226,7 +1226,7 @@ export const IncubatorHub: React.FC = () => {
                       UNLOCK PRO ACCESS
                     </div>
                     <h3 className="font-sans text-xl font-extrabold text-text-primary uppercase tracking-tight">
-                      Stake $H42 for PRO Access
+                      Stake for PRO Access
                     </h3>
                   </div>
 

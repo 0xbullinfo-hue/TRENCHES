@@ -59,8 +59,8 @@ test('Crawlability [1/6]: robots.ts allows search/AI search bots, disallows priv
   }
 });
 
-test('Crawlability [2/6]: sitemap.ts includes canonical public URLs + published experiments and excludes private/sealed/redirect URLs', () => {
-  const entries = sitemapMod.default();
+test('Crawlability [2/6]: sitemap.ts dynamically resolves indexable LIVE and SEALED experiments and excludes LOCKED/unavailable/private URLs', async () => {
+  const entries = await sitemapMod.default();
   const urls = entries.map((e) => e.url);
 
   assert.ok(urls.includes(`${CANONICAL_SITE_URL}/`));
@@ -80,6 +80,81 @@ test('Crawlability [2/6]: sitemap.ts includes canonical public URLs + published 
     assert.ok(entry.url.startsWith(`${CANONICAL_SITE_URL}/`), `Non-canonical URL in sitemap: ${entry.url}`);
     assert.equal('lastModified' in entry, false, 'Sitemap must not fabricate lastModified dates');
   }
+
+  // Dynamic LIVE + SEALED inclusion and LOCKED / DRAFT / UNAVAILABLE exclusion
+  const dynamicEntries = await sitemapMod.generateDynamicSitemap({
+    loadOverrides: async () => ({
+      exp02: { slug: 'exp02', linkedCallId: 'call-live-02' },
+      exp03: { slug: 'exp03', linkedCallId: 'call-sealed-03' },
+      exp04: { slug: 'exp04', linkedCallId: 'call-draft-04' },
+    }),
+    loadCalls: async () => [
+      {
+        id: 'call-live-02',
+        name: 'Live Two',
+        ticker: 'LIVE2',
+        chain: 'SOL',
+        ca: 'So11111111111111111111111111111111111111112',
+        status: 'LIVE',
+        entryMarketCap: '$50K',
+        entryMarketCapUsd: 50000,
+        takeProfits: [],
+        stopLoss: '-25% SL',
+        publishStatus: 'PUBLISHED',
+        updatedAt: '2026-12-25T10:00:00.000Z',
+      },
+      {
+        id: 'call-sealed-03',
+        name: 'Sealed Three',
+        ticker: 'SEAL3',
+        chain: 'SOL',
+        ca: 'So11111111111111111111111111111111111111112',
+        status: 'CLOSED',
+        outcome: 'PROFIT',
+        lifecycleState: 'CLOSED_PROFIT',
+        entryMarketCap: '$80K',
+        entryMarketCapUsd: 80000,
+        takeProfits: [],
+        stopLoss: '-20% SL',
+        publishStatus: 'PUBLISHED',
+        updatedAt: '2026-12-26T14:00:00.000Z',
+      },
+      {
+        id: 'call-draft-04',
+        name: 'Draft Four',
+        ticker: 'DRFT4',
+        chain: 'SOL',
+        ca: 'So11111111111111111111111111111111111111112',
+        status: 'LIVE',
+        entryMarketCap: '$20K',
+        entryMarketCapUsd: 20000,
+        takeProfits: [],
+        stopLoss: '',
+        publishStatus: 'DRAFT',
+      },
+    ],
+  });
+  const dynUrls = dynamicEntries.map((e) => e.url);
+  assert.ok(dynUrls.includes(`${CANONICAL_SITE_URL}/experiments/exp02`), 'Dynamic LIVE experiment must be in sitemap');
+  assert.ok(dynUrls.includes(`${CANONICAL_SITE_URL}/experiments/exp03`), 'Dynamic SEALED experiment must be in sitemap');
+  assert.equal(dynUrls.includes(`${CANONICAL_SITE_URL}/experiments/exp04`), false, 'DRAFT linked call must be excluded from sitemap');
+  assert.equal(dynUrls.includes(`${CANONICAL_SITE_URL}/experiments/exp05`), false, 'LOCKED slot must be excluded from sitemap');
+
+  const exp03Entry = dynamicEntries.find((e) => e.url === `${CANONICAL_SITE_URL}/experiments/exp03`);
+  assert.equal(exp03Entry?.lastModified, '2026-12-26T14:00:00.000Z');
+
+  // Registry failure handling: safely excludes unavailable linked records without fabricating entries
+  const failedRegistryEntries = await sitemapMod.generateDynamicSitemap({
+    loadOverrides: async () => ({
+      exp02: { slug: 'exp02', linkedCallId: 'call-live-02' },
+    }),
+    loadCalls: async () => {
+      throw new Error('KV outage');
+    },
+  });
+  const failedUrls = failedRegistryEntries.map((e) => e.url);
+  assert.ok(failedUrls.includes(`${CANONICAL_SITE_URL}/experiments/exp01`));
+  assert.equal(failedUrls.includes(`${CANONICAL_SITE_URL}/experiments/exp02`), false, 'Unavailable record must be excluded on registry failure');
 });
 
 test('Crawlability [3/6]: llms.txt serves accurate identity, channels, and published experiment links without secrets or fake stats', async () => {

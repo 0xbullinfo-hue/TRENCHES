@@ -598,6 +598,14 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
 
           <div className="flex flex-wrap items-center gap-2">
             <Link
+              href="/admin/experiments"
+              className="h-10 px-3.5 rounded-input bg-graphite-850 hover:bg-elevated border border-default hover:border-accent text-text-primary font-sans text-xs font-bold inline-flex items-center gap-1.5 transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-mint-400" />
+              <span>Experiments &amp; Comics Admin</span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-text-secondary" />
+            </Link>
+            <Link
               href="/admin/ledger"
               className="h-10 px-3.5 rounded-input bg-graphite-850 hover:bg-elevated border border-default hover:border-accent text-text-primary font-sans text-xs font-bold inline-flex items-center gap-1.5 transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2"
             >

@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: 'not_eligible',
-        reason: `Pro Telegram group requires an active $${PRO_STAKE_USD_THRESHOLD} USD ${PRO_STAKE_MIN_LOCK_DAYS}-day StakePoint stake in $H42.`,
+        reason: `Pro Telegram group requires an active $${PRO_STAKE_USD_THRESHOLD} USD ${PRO_STAKE_MIN_LOCK_DAYS}-day StakePoint stake in the qualifying access token.`,
       },
       { status: 403, headers: NO_STORE }
     );
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: 'not_eligible',
-        reason: `Member Telegram group requires holding at least $${MEMBER_USD_THRESHOLD} in $H42 (no holding-period delay).`,
+        reason: `Member Telegram group requires holding at least $${MEMBER_USD_THRESHOLD} USD of the qualifying access token (no holding-period delay).`,
       },
       { status: 403, headers: NO_STORE }
     );

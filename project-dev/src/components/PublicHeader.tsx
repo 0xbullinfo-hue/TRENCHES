@@ -18,10 +18,12 @@ const PRE_LAUNCH_SECTIONS = [
   { id: 'faq', label: 'FAQ' },
 ] as const;
 
+const ACTIVE_TOKEN_LABEL = tokenConfig.ticker || 'Token';
+
 const POST_LAUNCH_SECTIONS = [
   { id: 'about', label: 'About' },
   { id: 'the-rock', label: 'The Rock' },
-  { id: 'buy', label: '$GGOAT' },
+  { id: 'buy', label: ACTIVE_TOKEN_LABEL },
   { id: 'roadmap', label: 'Roadmap' },
   { id: 'faq', label: 'FAQ' },
 ] as const;
@@ -452,18 +454,18 @@ export const PublicHeader: React.FC = () => {
               aria-current={isHome && activeSection === 'buy' ? 'location' : undefined}
               className={getDesktopNavClass('buy')}
             >
-              $GGOAT
+              {ACTIVE_TOKEN_LABEL}
             </Link>
           )}
           <Link
             href="/experiments"
             aria-current={isExperimentsActive ? 'page' : undefined}
-            className={`inline-flex items-center justify-center h-9 px-3 rounded-[10px] uppercase font-sans text-xs font-extrabold whitespace-nowrap transition-colors tl-focus-ring ${isExperimentsActive
+            className={`inline-flex items-center justify-center h-9 px-3 rounded-[10px] font-sans text-xs font-bold whitespace-nowrap transition-colors tl-focus-ring ${isExperimentsActive
                 ? 'text-[#FFFDF2] bg-[#142015]'
-                : 'text-[#142015] hover:bg-[#EEE8D4]'
+                : 'text-[#465547] hover:text-[#142015] hover:bg-[#EEE8D4]/70'
               }`}
           >
-            EXPERIMENTS
+            Experiments
           </Link>
           <Link
             href="/#roadmap"
@@ -628,19 +630,19 @@ export const PublicHeader: React.FC = () => {
                 aria-current={isHome && activeSection === 'buy' ? 'location' : undefined}
                 className={getMobileNavClass('buy')}
               >
-                $GGOAT
+                {ACTIVE_TOKEN_LABEL}
               </Link>
             )}
             <Link
               href="/experiments"
               onClick={() => closeMobileMenu(false)}
               aria-current={isExperimentsActive ? 'page' : undefined}
-              className={`flex items-center h-12 min-h-[44px] px-4 rounded-[10px] font-sans font-bold text-sm transition-colors uppercase tracking-wider tl-focus-ring ${isExperimentsActive
+              className={`flex items-center h-12 min-h-[44px] px-4 rounded-[10px] font-sans font-bold text-sm transition-colors tl-focus-ring ${isExperimentsActive
                   ? 'text-[#FFFDF2] bg-[#142015]'
-                  : 'text-[#142015] hover:bg-[#EEE8D4]'
+                  : 'text-[#465547] hover:bg-[#EEE8D4] hover:text-[#142015]'
                 }`}
             >
-              EXPERIMENTS
+              Experiments
             </Link>
             <Link
               href="/#roadmap"

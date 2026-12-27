@@ -11,9 +11,10 @@ import {
   makeMemoryStakeStore,
   TEST_ADMIN,
   TEST_DEPLOY_SLOT,
+  TEST_GENESIS_MINT as GENESIS_MINT,
   TEST_UPGRADE_AUTHORITY,
 } from '../helpers/stakepoint-fixtures.mjs';
-import { ADMIN_WALLET, GENESIS_MINT } from '../../src/lib/config.ts';
+import { ADMIN_WALLET } from '../../src/lib/config.ts';
 
 useIsolatedDataDir('trench-sp-five-priorities-');
 
@@ -487,11 +488,11 @@ test('Priority 3: Exact Token-2022 epoch transfer fees, maximumFee cap, extensio
     transferFeeConfigAuthority: TEST_ADMIN,
     withdrawWithheldAuthority: TEST_ADMIN,
     withheldAmount: 0n,
-    olderTransferFee: { epoch: 700n, maximumFee: 50_000_000_000n, transferFeeBasisPoints: 200 }, // 2%, max 50,000 H42
-    newerTransferFee: { epoch: 750n, maximumFee: 10_000_000_000n, transferFeeBasisPoints: 500 }, // 5%, max 10,000 H42
+    olderTransferFee: { epoch: 700n, maximumFee: 50_000_000_000n, transferFeeBasisPoints: 200 }, // 2%, max 50,000 tokens
+    newerTransferFee: { epoch: 750n, maximumFee: 10_000_000_000n, transferFeeBasisPoints: 500 }, // 5%, max 10,000 tokens
   };
 
-  // 1. Epoch 740 < 750 -> olderTransferFee (2% of 1,050,000 = 21,000 H42 < 50,000 cap -> net = 1,029,000 H42)
+  // 1. Epoch 740 < 750 -> olderTransferFee (2% of 1,050,000 = 21,000 tokens < 50,000 cap -> net = 1,029,000 tokens)
   const gross = 1_050_000_000_000n;
   const oldFee = 21_000_000_000n;
   const fixOldEpoch = buildCanonicalStakePointFixture({
@@ -516,7 +517,7 @@ test('Priority 3: Exact Token-2022 epoch transfer fees, maximumFee cap, extensio
   assert.equal(s1.stakes[0].verified_vault_delta_raw, (gross - oldFee).toString());
   assert.equal(s1.stakes[0].transfer_fee_withheld_raw, oldFee.toString());
 
-  // 2. Epoch 750 >= 750 -> newerTransferFee (5% of 1,050,000 = 52,500 > 10,000 max -> capped at 10,000 H42!)
+  // 2. Epoch 750 >= 750 -> newerTransferFee (5% of 1,050,000 = 52,500 > 10,000 max -> capped at 10,000 tokens!)
   const cappedFee = 10_000_000_000n;
   const fixNewEpoch = buildCanonicalStakePointFixture({
     wallet,

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { POST_LAUNCH } from '@/lib/config/token';
+import { POST_LAUNCH, tokenConfig } from '@/lib/config/token';
 import { JetBrains_Mono, Luckiest_Guy, Permanent_Marker, Space_Grotesk, Titan_One } from 'next/font/google';
 import { Toaster } from 'sonner';
 import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar';
@@ -62,15 +62,16 @@ function resolveMetadataBase(): URL {
 
 export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),
-  title: POST_LAUNCH
-    ? '$GGOAT | Greg the Grinding Goat — TRENCHLABS EXP01'
-    : 'TRENCHLABS | Greg the Grinding Goat — EXP01–EXP50',
+  title:
+    POST_LAUNCH && tokenConfig.ticker
+      ? `${tokenConfig.ticker} | Greg the Grinding Goat — TRENCHLABS EXP01`
+      : 'TRENCHLABS | Greg the Grinding Goat — EXP01–EXP50',
   description:
     'Meet Greg the Grinding Goat, join the Herd, and explore the TRENCHLABS experiment series. Fifty experiments. One direction: up the rock.',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
-    title: POST_LAUNCH ? 'TRENCHLABS $GGOAT' : 'TRENCHLABS EXP01',
+    title: POST_LAUNCH && tokenConfig.ticker ? `TRENCHLABS ${tokenConfig.ticker}` : 'TRENCHLABS EXP01',
     statusBarStyle: 'default',
   },
   other: {
@@ -88,9 +89,10 @@ export const metadata: Metadata = {
     shortcut: '/favicon.png',
   },
   openGraph: {
-    title: POST_LAUNCH
-      ? '$GGOAT | Greg the Grinding Goat — TRENCHLABS EXP01'
-      : 'TRENCHLABS | Greg the Grinding Goat — EXP01–EXP50',
+    title:
+      POST_LAUNCH && tokenConfig.ticker
+        ? `${tokenConfig.ticker} | Greg the Grinding Goat — TRENCHLABS EXP01`
+        : 'TRENCHLABS | Greg the Grinding Goat — EXP01–EXP50',
     description:
       'Meet Greg the Grinding Goat, join the Herd, and explore the TRENCHLABS experiment series. Fifty experiments. One direction: up the rock.',
     url: 'https://www.trenchlabshq.xyz',
@@ -108,9 +110,10 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: POST_LAUNCH
-      ? '$GGOAT | Greg the Grinding Goat — TRENCHLABS EXP01'
-      : 'TRENCHLABS | Greg the Grinding Goat — EXP01–EXP50',
+    title:
+      POST_LAUNCH && tokenConfig.ticker
+        ? `${tokenConfig.ticker} | Greg the Grinding Goat — TRENCHLABS EXP01`
+        : 'TRENCHLABS | Greg the Grinding Goat — EXP01–EXP50',
     description:
       'Meet Greg the Grinding Goat, join the Herd, and explore the TRENCHLABS experiment series. Fifty experiments. One direction: up the rock.',
     images: ['/images/brand/banners/hero-desktop.webp'],

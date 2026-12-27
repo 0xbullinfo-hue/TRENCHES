@@ -92,7 +92,7 @@ test('TabularValue formats bigint, number, string, and empty values with tabular
         value: 123456789012345678n,
         decimals: 6,
         showSign: true,
-        suffix: ' $H42',
+        suffix: ' Tokens',
       }),
       ' | ',
       React.createElement(TabularValue, {
@@ -108,7 +108,7 @@ test('TabularValue formats bigint, number, string, and empty values with tabular
       ' | ',
       React.createElement(TabularValue, {
         value: '1,250,000',
-        suffix: ' $H42',
+        suffix: ' Tokens',
       }),
       ' | ',
       React.createElement(TabularValue, {
@@ -120,10 +120,10 @@ test('TabularValue formats bigint, number, string, and empty values with tabular
   try {
     const spans = Array.from(view.container.querySelectorAll('span'));
     assert.equal(spans.length, 5);
-    assert.equal(spans[0].textContent, '+123456789012.345678 $H42');
+    assert.equal(spans[0].textContent, '+123456789012.345678 Tokens');
     assert.equal(spans[1].textContent, '-4.2');
     assert.equal(spans[2].textContent, '$125.00');
-    assert.equal(spans[3].textContent, '1,250,000 $H42');
+    assert.equal(spans[3].textContent, '1,250,000 Tokens');
     assert.equal(spans[4].textContent, '—');
 
     for (const span of spans) {

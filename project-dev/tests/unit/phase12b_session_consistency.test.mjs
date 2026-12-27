@@ -248,7 +248,7 @@ test('Phase 12B [4/4]: Overview and DashboardSidebar stay synchronized under one
     membershipTier: 'pro',
     isAdmin: false,
     stakedAmount: 30000,
-    tokenSymbol: '$H42',
+    tokenSymbol: 'Tokens',
     telegramConnected: true,
   };
 

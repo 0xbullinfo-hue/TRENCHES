@@ -86,7 +86,7 @@ const baseState = {
   stakeUsd: 0,
 };
 
-test('resolveUserState handles all 12 onboarding transitions and uses $H42 branding without # links', () => {
+test('resolveUserState handles all 12 onboarding transitions and uses neutral branding without # links', () => {
   assert.equal(resolveUserState({ ...baseState, connected: false }), 'disconnected');
   assert.equal(resolveUserState({ ...baseState, needsSignature: true }), 'wallet_unsigned');
   assert.equal(resolveUserState({ ...baseState, tier: 'unknown' }), 'session_unavailable');
@@ -123,7 +123,8 @@ test('resolveUserState handles all 12 onboarding transitions and uses $H42 brand
 
   for (const meta of Object.values(stateMeta)) {
     const serialized = `${meta.title} ${meta.subtitle} ${meta.checklist.map((c) => c.label).join(' ')}`;
-    assert.equal(serialized.includes('$GENESIS'), false, 'UI copy must use $H42 rather than $GENESIS');
+    assert.equal(serialized.includes('$GENESIS'), false, 'UI copy must not use $GENESIS');
+    assert.equal(serialized.includes('$H42'), false, 'UI copy must not use $H42');
     if (meta.primaryCTA?.href) {
       assert.equal(meta.primaryCTA.href.startsWith('#'), false, 'CTAs must not use dead # href placeholders');
     }
@@ -131,7 +132,7 @@ test('resolveUserState handles all 12 onboarding transitions and uses $H42 brand
   assert.ok(roles.focusRing.includes('focus:ring-2'));
 });
 
-test('formats, NextStepCard, TrustStrip, and skeletons render cleanly with $H42 formatting', async () => {
+test('formats, NextStepCard, TrustStrip, and skeletons render cleanly with neutral token formatting', async () => {
   const fmtView = await renderComponent(
     React.createElement(
       React.Fragment,
@@ -156,7 +157,7 @@ test('formats, NextStepCard, TrustStrip, and skeletons render cleanly with $H42 
     )
   );
   assert.ok(fmtView.container.textContent.includes('$0.25'));
-  assert.ok(fmtView.container.textContent.includes('5 $H42'));
+  assert.ok(fmtView.container.textContent.includes('5 TOKEN'));
   assert.ok(fmtView.container.textContent.includes('$250.00'));
   assert.ok(fmtView.container.textContent.includes('+14.25%'));
   assert.ok(fmtView.container.textContent.includes('FzFu…7p3e'));
@@ -301,16 +302,16 @@ test('TelegramVerificationCard renders QRCodeSVG and countdown on session initia
 
 test('GET /api/signals/[id]/share-image rejects unknown signal IDs and returns PNG OpenGraph card for verified entries', async () => {
   const unknownReq = new NextRequest(
-    'http://localhost/api/signals/sig-unverified/share-image?ticker=H42&chain=SOL&multiplier=4.2&entry=$180K',
+    'http://localhost/api/signals/sig-unverified/share-image?ticker=BONK&chain=SOL&multiplier=4.2&entry=$180K',
     { headers: { 'x-forwarded-for': '198.51.100.88' } }
   );
   const unknownRes = await shareImageGet(unknownReq, { params: Promise.resolve({ id: 'sig-unverified' }) });
   assert.equal(unknownRes.status, 404);
 
   const created = await createLedgerEntry({
-    ticker: 'H42',
+    ticker: 'BONK',
     chain: 'solana',
-    contract_address: 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump',
+    contract_address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
     multiplier: '4.2',
     entry_price: '180000',
     closed_at: new Date().toISOString(),

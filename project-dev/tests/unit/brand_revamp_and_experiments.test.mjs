@@ -27,6 +27,8 @@ const {
   summarizeExperimentProgress,
   TOTAL_EXPERIMENT_SLOTS,
 } = await import('../../src/lib/experiments/data.ts');
+const { resolveExperiments } = await import('../../src/lib/experiments/resolve.ts');
+const { EXPERIMENT_EPISODES } = await import('../../src/lib/experiments/comics.ts');
 const { AppRouterContext, SearchParamsContext } = await import(
   'next/dist/shared/lib/app-router-context.shared-runtime.js'
 ).then(async (m) => {
@@ -82,7 +84,7 @@ async function mount(element) {
 }
 
 test('Brand Revamp [1/6]: tokenConfig fails closed when contractAddress or pumpFunUrl is missing or fake', () => {
-  assert.equal(tokenConfig.ticker, '$GGOAT');
+  assert.equal(tokenConfig.ticker, '');
   assert.equal(tokenConfig.chain, 'Solana');
 
   assert.equal(isValidContractAddress(''), false);
@@ -101,7 +103,7 @@ test('Brand Revamp [1/6]: tokenConfig fails closed when contractAddress or pumpF
   );
 
   const emptyState = getTokenLaunchState({
-    ticker: '$GGOAT',
+    ticker: '',
     name: 'Greg the Grinding Goat',
     chain: 'Solana',
     contractAddress: '',
@@ -113,7 +115,7 @@ test('Brand Revamp [1/6]: tokenConfig fails closed when contractAddress or pumpF
   assert.equal(emptyState.displayCa.includes('UNPUBLISHED'), true);
 
   const validState = getTokenLaunchState({
-    ticker: '$GGOAT',
+    ticker: '$SOLTEST',
     name: 'Greg the Grinding Goat',
     chain: 'Solana',
     contractAddress: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
@@ -135,13 +137,14 @@ test('Brand Revamp [2/6]: 50-experiment data source renders all 50 slots honestl
   const exp50 = getExperimentBySlug('EXP50');
   assert.ok(exp01);
   assert.ok(exp50);
-  assert.equal(exp50.status, 'SEALED');
+  assert.equal(exp50.status, 'LOCKED');
   assert.equal(getExperimentBySlug('exp999'), null);
 
   const progress = summarizeExperimentProgress(all);
   assert.equal(progress.total, 50);
-  assert.equal(progress.live + progress.documented + progress.inProgress + progress.sealed, 50);
-  assert.equal(progress.sealed, 49);
+  assert.equal(progress.live + progress.inProgress + progress.sealed + progress.locked, 50);
+  assert.equal(progress.locked, 49);
+  assert.equal(progress.sealed, 0);
 });
 
 test('Brand Revamp [3/6]: HeroTerminal and Footer enforce fail-closed CTAs, preserve CA Analyst, and omit fake claims', async () => {
@@ -211,25 +214,36 @@ test('Brand Revamp [3/6]: HeroTerminal and Footer enforce fail-closed CTAs, pres
   }
 });
 
-test('Brand Revamp [4/6]: ExperimentsDirectoryClient renders 50 cards and supports status filtering', async () => {
-  const experiments = getAllExperiments();
+test('Brand Revamp [4/6]: ExperimentsDirectoryClient renders Live, Sealed, and 49 Locked slots cleanly', async () => {
+  const experiments = resolveExperiments(getAllExperiments(), [], EXPERIMENT_EPISODES);
   const progress = summarizeExperimentProgress(experiments);
   const mounted = await mount(
     React.createElement(ExperimentsDirectoryClient, { experiments, progress })
   );
   try {
-    const cardsAll = mounted.container.querySelectorAll('article');
-    assert.equal(cardsAll.length, 50);
+    const text = mounted.container.textContent || '';
+    assert.ok(text.includes('Live experiments'), 'Must render Live experiments section heading');
+    assert.ok(text.includes('Sealed experiments'), 'Must render Sealed experiments section heading');
+    assert.ok(text.includes('Locked slots'), 'Must render Locked slots section heading');
 
-    const sealedTab = Array.from(mounted.container.querySelectorAll('[role="tab"]')).find((b) =>
-      b.textContent?.includes('Sealed')
+    const exp01Card = mounted.container.querySelector('[data-testid="experiment-card-exp01"]');
+    assert.ok(exp01Card, 'Must render EXP01 card');
+    assert.ok((exp01Card.textContent || '').includes('PREPARING'), 'EXP01 must show PREPARING badge in pre-launch');
+
+    assert.ok(
+      text.includes('Nothing sealed yet. Every closed experiment — win or loss — stays here forever.'),
+      'Must render Sealed empty state copy'
     );
-    assert.ok(sealedTab);
-    await act(async () => {
-      sealedTab.click();
-    });
-    const cardsSealed = mounted.container.querySelectorAll('article');
-    assert.equal(cardsSealed.length, 49);
+
+    const lockedLinks = Array.from(mounted.container.querySelectorAll('a')).filter((a) =>
+      (a.getAttribute('data-testid') || '').startsWith('locked-slot-')
+    );
+    assert.equal(lockedLinks.length, 49, 'Must render 49 locked slot links');
+    assert.equal(mounted.container.querySelectorAll('article').length, 1, 'Locked slots must not be <article> elements');
+
+    if (!POST_LAUNCH) {
+      assert.equal(text.includes('$GGOAT'), false, 'Experiments directory must not leak $GGOAT during PRE_LAUNCH');
+    }
   } finally {
     await mounted.unmount();
   }
@@ -287,4 +301,17 @@ test('Brand Revamp [6/6]: Global cream tokens, typography fonts, metadata, and S
   assert.equal(isPublicUpdateSurface('/experiments/exp01'), true);
   assert.ok(sw.includes('/images/brand/panels/01-grind.webp'));
   assert.ok(sw.includes('/images/brand/stickers/08-position.webp'));
+  assert.ok(sw.includes('/images/brand/stickers/32-one-herd.webp'));
+
+  const stickerSection = fs.readFileSync(
+    path.join(ROOT, 'src/components/landing/StickerWallSection.tsx'),
+    'utf8'
+  );
+  const stickerPaths = [...stickerSection.matchAll(/imageSrc:\s*'([^']+)'/g)].map((m) => m[1]);
+  assert.equal(stickerPaths.length, 32, 'StickerWallSection must expose 32 sticker cards');
+  assert.equal(new Set(stickerPaths).size, 32, 'All 32 sticker image paths must be unique');
+  for (const relPath of stickerPaths) {
+    assert.ok(sw.includes(relPath), `sw.js must allowlist ${relPath}`);
+    assert.ok(fs.existsSync(path.join(ROOT, 'public', relPath)), `Asset missing on disk: ${relPath}`);
+  }
 });

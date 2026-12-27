@@ -1,6 +1,6 @@
 import { getTokenLaunchState, POST_LAUNCH, tokenConfig } from '@/lib/config/token';
 
-export type ExperimentStatus = 'LIVE' | 'DOCUMENTED' | 'IN_PROGRESS' | 'SEALED';
+export type ExperimentStatus = 'LIVE' | 'IN_PROGRESS' | 'SEALED' | 'LOCKED';
 
 export interface ExperimentRecord {
   id: string;
@@ -18,6 +18,13 @@ export interface ExperimentRecord {
   artworkSrc?: string;
   artworkAlt?: string;
   note?: string;
+  /**
+   * Explicit, code-reviewed opt-in link to an Admin Call Editor record (`AlphaRecord.id`).
+   * Linking makes that call's CA, entry market cap, planned TP/SL levels, and outcome
+   * PUBLIC on /experiments. Never infer links from `serialTag`.
+   * An experiment with `linkedCallId` must not be `LOCKED`.
+   */
+  linkedCallId?: string;
   /** Optional factual ISO-8601 modification date when verified; omit if unknown. */
   updatedAt?: string;
 }
@@ -71,20 +78,20 @@ export function getAllExperiments(): ExperimentRecord[] {
     slug: 'exp02',
     number: 2,
     title: 'The Next Ascent',
-    subtitle: 'Sealed Utility & Community Quests',
-    status: 'SEALED',
+    subtitle: 'Locked Utility & Community Quests',
+    status: 'LOCKED',
     category: 'NEXT EXPEDITION',
     summary:
       'Opens only after EXP01 launches publicly and stabilizes. Reserved for the second documented milestone in the 50-experiment climb.',
     details: [
-      'Container EXP02 remains sealed until EXP01 deployment milestones are verified.',
+      'Container EXP02 remains locked until EXP01 deployment milestones are verified.',
       'No launch date, token allocation, or unbuilt utility promise is published prior to verification.',
     ],
     purpose: 'Reserve slot EXP02 for the second public TRENCHLABS milestone following EXP01 deployment.',
-    documentation: ['EXP02 container remains sealed until EXP01 deployment stabilizes and is verified in public.'],
+    documentation: ['EXP02 container remains locked until EXP01 deployment stabilizes and is verified in public.'],
     artworkSrc: '/images/brand/experiments/exp01-sealed.webp',
-    artworkAlt: 'Sealed TRENCHLABS laboratory containment canister awaiting deployment',
-    note: 'Sealed — opens only after EXP01 launch verification.',
+    artworkAlt: 'Locked TRENCHLABS laboratory containment canister awaiting deployment',
+    note: 'Locked — opens only after EXP01 launch verification.',
   };
 
   const exp03: ExperimentRecord = {
@@ -94,20 +101,20 @@ export function getAllExperiments(): ExperimentRecord[] {
     number: 3,
     title: 'Above The Rock',
     subtitle: 'Future Field Deployment Slot',
-    status: 'SEALED',
+    status: 'LOCKED',
     category: 'EXPEDITION ARCHIVE',
     summary:
-      'Sealed container reserved for the third milestone in the 50-experiment TRENCHLABS climb.',
+      'Locked slot reserved for the third milestone in the 50-experiment TRENCHLABS climb.',
     details: [
-      'All EXP03 deliverables remain sealed inside the archive until formally documented.',
+      'All EXP03 deliverables remain locked until formally documented.',
       'Outcomes are recorded only when observable in public.',
     ],
     purpose: 'Reserve slot EXP03 for the third TRENCHLABS milestone in the climb up The Rock.',
-    documentation: ['EXP03 container remains sealed until scope, implementation, and verification are published.'],
-    note: 'Sealed — details release only after verified deployment.',
+    documentation: ['EXP03 container remains locked until scope, implementation, and verification are published.'],
+    note: 'Locked — details release only after verified deployment.',
   };
 
-  const sealedSlots: ExperimentRecord[] = Array.from({ length: 47 }, (_, idx) => {
+  const lockedSlots: ExperimentRecord[] = Array.from({ length: 47 }, (_, idx) => {
     const num = idx + 4;
     const code = formatExpCode(num);
     return {
@@ -115,22 +122,22 @@ export function getAllExperiments(): ExperimentRecord[] {
       code,
       slug: code.toLowerCase(),
       number: num,
-      title: `Sealed Container ${code}`,
+      title: `Locked Slot ${code}`,
       subtitle: 'Unopened Experiment Slot',
-      status: 'SEALED',
-      category: 'SEALED SLOT',
-      summary: `${code} is currently sealed inside the 50-experiment series. Scope and documentation open only when the experiment goes live.`,
+      status: 'LOCKED',
+      category: 'LOCKED SLOT',
+      summary: `${code} is still in the crate. It opens only when the experiment goes live.`,
       details: [
         `${code} has not been deployed or documented yet.`,
-        'TRENCHLABS never backfills synthetic metrics, outcomes, or release dates for sealed slots.',
+        'TRENCHLABS never backfills synthetic metrics, outcomes, or release dates for locked slots.',
       ],
       purpose: `Reserve numbered slot ${code} in the 50-experiment TRENCHLABS sequence.`,
-      documentation: [`${code} container has not been opened or deployed yet.`],
-      note: 'Sealed until verified public release.',
+      documentation: [`${code} has not been opened or deployed yet.`],
+      note: 'Locked until verified public release.',
     };
   });
 
-  return [exp01, exp02, exp03, ...sealedSlots];
+  return [exp01, exp02, exp03, ...lockedSlots];
 }
 
 export function getExperimentBySlug(slug: string): ExperimentRecord | null {
@@ -138,27 +145,27 @@ export function getExperimentBySlug(slug: string): ExperimentRecord | null {
   return getAllExperiments().find((exp) => exp.slug === normalized) ?? null;
 }
 
-export function summarizeExperimentProgress(items = getAllExperiments()): {
+export function summarizeExperimentProgress(items: ReadonlyArray<Pick<ExperimentRecord, 'status'>> = getAllExperiments()): {
   total: number;
   live: number;
-  documented: number;
   inProgress: number;
   sealed: number;
+  locked: number;
   activeCount: number;
   progressPct: number;
 } {
   let live = 0;
-  let documented = 0;
   let inProgress = 0;
   let sealed = 0;
+  let locked = 0;
   for (const item of items) {
     if (item.status === 'LIVE') live += 1;
-    else if (item.status === 'DOCUMENTED') documented += 1;
     else if (item.status === 'IN_PROGRESS') inProgress += 1;
-    else sealed += 1;
+    else if (item.status === 'SEALED') sealed += 1;
+    else locked += 1;
   }
   const total = items.length;
-  const activeCount = live + documented + inProgress;
+  const activeCount = live + inProgress + sealed;
   const progressPct = total > 0 ? Math.round((activeCount / total) * 100) : 0;
-  return { total, live, documented, inProgress, sealed, activeCount, progressPct };
+  return { total, live, inProgress, sealed, locked, activeCount, progressPct };
 }

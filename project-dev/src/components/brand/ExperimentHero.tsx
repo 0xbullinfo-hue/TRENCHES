@@ -47,7 +47,7 @@ export const ExperimentHero: React.FC<ExperimentHeroProps> = ({ actionsSlot }) =
       </div>
 
       <p className="font-sans text-sm sm:text-base text-[#D8C89E]/85 leading-relaxed">
-        An underground research laboratory and mountain expedition led by Greg. Fifty vessels sit on the bunker racks — {exp01.id} stands in laboratory green while the remaining forty-nine stay sealed until verified field deployment.
+        An underground research laboratory and mountain expedition led by Greg. Fifty vessels sit on the bunker racks — {exp01.id} stands in laboratory green while the remaining forty-nine stay locked until verified field deployment, and closed chapters are sealed permanently into the archive.
       </p>
     </div>
   );

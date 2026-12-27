@@ -6,25 +6,25 @@ const STATUS_STYLE_MAP: Record<
   ExperimentStageStatus,
   { badge: string; dot: string; label: string }
 > = {
+  LIVE: {
+    badge: 'bg-mint-900/50 border-mint-700 text-mint-300',
+    dot: 'bg-mint-400',
+    label: 'STATUS: LIVE',
+  },
+  IN_PROGRESS: {
+    badge: 'bg-[#141615] border-[#B8923A]/60 text-[#F2E5C6]',
+    dot: 'bg-[#B8923A]',
+    label: 'STATUS: PREPARING',
+  },
   SEALED: {
-    badge: 'bg-[#1C2B22] border-[#5A6340] text-[#D8C89E]',
+    badge: 'bg-[#1C2B22] border-[#57C97B]/50 text-[#E0F5EC]',
     dot: 'bg-[#57C97B]',
     label: 'STATUS: SEALED',
   },
-  ACTIVE: {
-    badge: 'bg-mint-900/50 border-mint-700 text-mint-300',
-    dot: 'bg-mint-400',
-    label: 'STATUS: ACTIVE',
-  },
-  DOCUMENTED: {
-    badge: 'bg-[#141615] border-[#B8923A]/60 text-[#F2E5C6]',
-    dot: 'bg-[#B8923A]',
-    label: 'STATUS: DOCUMENTED',
-  },
-  COMPLETED: {
-    badge: 'bg-[#1C2B22] border-[#57C97B]/50 text-[#E0F5EC]',
-    dot: 'bg-[#57C97B]',
-    label: 'STATUS: COMPLETED',
+  LOCKED: {
+    badge: 'bg-[#141615] border-[#5A6340]/60 text-[#D8C89E]',
+    dot: 'bg-[#667365]',
+    label: 'STATUS: LOCKED',
   },
 };
 
@@ -36,8 +36,8 @@ export interface ExperimentStatusProps {
 }
 
 /**
- * Vintage expedition stencil badge for experiment documentation states
- * (`EXP01 // STATUS: SEALED`, `ACTIVE`, `DOCUMENTED`, or `COMPLETED`).
+ * Vintage expedition stencil badge for canonical experiment lifecycle states
+ * (`LIVE`, `IN_PROGRESS`, `SEALED` for closed/archived, or `LOCKED` for unopened).
  */
 export const ExperimentStatus: React.FC<ExperimentStatusProps> = ({
   id,

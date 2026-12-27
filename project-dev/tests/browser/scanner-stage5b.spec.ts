@@ -149,7 +149,7 @@ test.describe('Stage 5B & Entitlement Landing — Public Scanner & Navigation Ve
     { name: 'mobile-375', width: 375, height: 812, mobile: true },
     { name: 'mobile-320', width: 320, height: 700, mobile: true },
   ] as const) {
-    test(`${vp.name}: Landing displays visible CA Scanner card, removes 4 old blocks, shows updated tier copy, and links nav/footer to /scanner`, async ({
+    test(`${vp.name}: Landing displays below-the-fold CA Scanner card, omits retired membership/wallet blocks, and navigates cleanly`, async ({
       browser,
     }) => {
       const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
@@ -164,55 +164,51 @@ test.describe('Stage 5B & Entitlement Landing — Public Scanner & Navigation Ve
         );
         expect(hasOverflow, `${vp.name} zero horizontal overflow`).toBe(false);
 
-        // Scanner card visible on landing page hero with non-zero box
+        // Pre-launch Greg hero and below-the-fold CA Scanner card with non-zero bounding box
         const hero = page.locator('#hero-section');
+        await expect(hero.getByTestId('hero-above-fold')).toBeVisible({ timeout: 15_000 });
+        await expect(hero.getByTestId('hero-above-fold')).toContainText('GRINDING');
         const scannerCard = hero.getByTestId('trench-scanner-card');
+        await scannerCard.scrollIntoViewIfNeeded();
         await expect(scannerCard).toBeVisible({ timeout: 15_000 });
         await expect(scannerCard).toContainText('CA ANALYST');
         await expect(scannerCard.getByTestId('scanner-submit-btn')).toBeVisible();
         const cardBox = await scannerCard.boundingBox();
         expect(cardBox && cardBox.width >= 260 && cardBox.height >= 120).toBe(true);
 
-        // Removed 4-card feature strip must NOT reappear
+        // Removed feature strip, retired membership section, wallet CTA, and legacy token tickers must NOT appear
+        await expect(page.locator('#choose-your-access')).toHaveCount(0);
         for (const removed of [
           'MEMBER ACCESS',
           'TRADE INTELLIGENCE',
           'MULTI-CHAIN COVERAGE',
           'NON-CUSTODIAL EXECUTION',
+          'Connect Wallet',
+          '$H42',
+          '$GGOAT',
+          'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump',
         ]) {
-          await expect(hero).not.toContainText(removed);
+          await expect(page.locator('body')).not.toContainText(removed);
         }
 
-        // Landing TierSection + Access Comparison updated to $25 / $100 / 60 days / 40% / Free Scanner
-        const tierSection = page.locator('#choose-your-access');
-        await expect(tierSection).toContainText('$25');
-        await expect(tierSection).toContainText('$100');
-        await expect(tierSection).toContainText('60 days');
-        await expect(tierSection).toContainText('Public CA Scanner');
-        await expect(tierSection).not.toContainText('$20');
-        await expect(tierSection).not.toContainText('$250');
-        await expect(tierSection).not.toContainText('90 days');
-        await expect(tierSection).not.toContainText('5m delay');
-        await expect(tierSection).not.toContainText('5-minute delayed');
-
-        // Footer contains /scanner navigation link
-        const footerScannerLink = page.locator('footer a[href="/scanner"]');
-        await expect(footerScannerLink).toBeVisible();
-        await expect(footerScannerLink).toContainText('CA Security Scanner');
-
-        // Header desktop OR mobile drawer SCANNER navigation navigates to /scanner cleanly
+        // Header desktop OR mobile drawer preserves pre-launch meme-first navigation (/experiments)
         if (!vp.mobile) {
-          const headerScannerLink = page.locator('header nav a[href="/scanner"]');
-          await expect(headerScannerLink).toBeVisible();
-          await headerScannerLink.click();
+          await expect(page.locator('header nav a[href="/experiments"]')).toBeVisible();
+          await expect(page.locator('header a', { hasText: /Join the Herd/i }).first()).toBeVisible();
         } else {
           const menuBtn = page.locator('header button[aria-controls="mobile-navigation-drawer"]');
           await expect(menuBtn).toBeVisible();
           await menuBtn.click();
-          const drawerScannerLink = page.locator('#mobile-navigation-drawer a[href="/scanner"]');
-          await expect(drawerScannerLink).toBeVisible();
-          await drawerScannerLink.click();
+          await expect(page.locator('#mobile-navigation-drawer a[href="/experiments"]')).toBeVisible();
+          await menuBtn.click();
         }
+
+        // Footer contains /scanner navigation link and navigates to /scanner cleanly
+        const footerScannerLink = page.locator('footer a[href="/scanner"]');
+        await footerScannerLink.scrollIntoViewIfNeeded();
+        await expect(footerScannerLink).toBeVisible();
+        await expect(footerScannerLink).toContainText('CA Analyst');
+        await footerScannerLink.click();
 
         await page.waitForURL(/\/scanner/);
         await expect(page.getByTestId('trench-scanner-card')).toBeVisible();

@@ -163,7 +163,7 @@ export const AlphaInspectorModal: React.FC<AlphaInspectorModalProps> = ({
           {token.locked ? (
             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge border border-status-warning/40 bg-status-warning/10 text-status-warning text-[10px] font-semibold uppercase tracking-[0.05em]">
               <Lock className="w-3 h-3" />
-              <span>~$25 $H42 REQUIRED</span>
+              <span>~$25 HOLDING REQUIRED</span>
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 text-mint-300 text-[10px] font-semibold uppercase tracking-[0.05em]">
@@ -504,13 +504,19 @@ export const AlphaInspectorModal: React.FC<AlphaInspectorModalProps> = ({
                 <Lock className="w-5 h-5 text-status-warning shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <div className="font-sans text-sm font-bold text-text-primary">
-                    Requires ~$25 $H42 in Login Wallet
+                    Requires ~$25 USD Qualifying Balance in Login Wallet
                   </div>
                   <p className="font-sans text-xs text-text-secondary leading-relaxed">
                     Your current balance is{' '}
-                    <strong className="text-text-primary">{formattedBalance} $H42</strong>.
-                    Hold at least <strong className="text-status-warning">~$25 worth of $H42</strong>{' '}
-                    from contract <span className="font-mono text-text-primary">{GENESIS_MINT}</span>{' '}
+                    <strong className="text-text-primary">{formattedBalance} Tokens</strong>.
+                    Hold at least <strong className="text-status-warning">~$25 worth of the access token</strong>{' '}
+                    {GENESIS_MINT ? (
+                      <>
+                        from contract <span className="font-mono text-text-primary">{GENESIS_MINT}</span>{' '}
+                      </>
+                    ) : (
+                      '(token details will be announced after contract deployment) '
+                    )}
                     (or stake $100 for 60 days on StakePoint) to unmask this Contract Address (CA) and open market links.
                   </p>
                 </div>
@@ -519,7 +525,7 @@ export const AlphaInspectorModal: React.FC<AlphaInspectorModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-default">
                 {BUY_LOCK ? (
                   <LaunchLockedButton className="h-10 px-4 rounded-input font-sans text-xs font-extrabold inline-flex items-center gap-1.5">
-                    <span>Buy $H42 on Pump.fun</span>
+                    <span>Access Token Pending Deployment</span>
                   </LaunchLockedButton>
                 ) : (
                   <a
@@ -528,7 +534,7 @@ export const AlphaInspectorModal: React.FC<AlphaInspectorModalProps> = ({
                     rel="noreferrer"
                     className="h-10 px-4 rounded-input bg-transparent border border-accent hover:bg-mint-900/40 text-mint-400 font-sans text-xs font-extrabold inline-flex items-center gap-1.5 focus:ring-2 focus:ring-focus focus:ring-offset-2"
                   >
-                    <span>Buy $H42 on Pump.fun</span>
+                    <span>Acquire Access Token on Pump.fun</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 )}
@@ -542,7 +548,7 @@ export const AlphaInspectorModal: React.FC<AlphaInspectorModalProps> = ({
                     className="h-10 px-3.5 rounded-input bg-surface border border-default font-sans text-xs font-bold text-text-primary inline-flex items-center gap-1.5"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-mint-400 mr-1" />
-                    <span>Preview 1M $H42 Member →</span>
+                    <span>Preview 1M Member →</span>
                   </Button>
                 )}
               </div>

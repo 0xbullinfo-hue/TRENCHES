@@ -404,7 +404,7 @@ test.describe('Phase 3 — Overview, Contextual Notices, Header & Account Drawer
                   title: 'Wallet A Actionable Raid',
                   description: 'Completed raid reward.',
                   tweetUrl: 'https://x.com/trenchlabs/status/1',
-                  rewardAmount: '1,000 $H42',
+                  rewardAmount: '1,000 Tokens',
                   status: 'ACTIVE',
                   createdAt: '2026-11-20T00:00:00.000Z',
                   expiresAt: '2030-01-01T00:00:00.000Z',

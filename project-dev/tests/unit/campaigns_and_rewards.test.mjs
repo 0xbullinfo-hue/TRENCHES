@@ -24,7 +24,7 @@ test('Campaigns & Rewards: Address and URL validators', () => {
   // Valid Solana addresses
   assert.equal(isValidSolanaAddress('11111111111111111111111111111111'), true);
   assert.equal(isValidSolanaAddress('FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e'), true);
-  assert.equal(isValidSolanaAddress('EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump'), true);
+  assert.equal(isValidSolanaAddress('DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'), true);
 
   // Invalid addresses
   assert.equal(isValidSolanaAddress(''), false);
@@ -102,7 +102,7 @@ test('Campaigns & Rewards: Complete lifecycle, duplicate submission prevention, 
   // 5. Invalid tweet URL is rejected
   const badUrlResult = await submitCampaignCompletion({
     campaignId: campaign.id,
-    walletAddress: 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump',
+    walletAddress: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
     xHandle: '@test',
     xRetweetLink: 'https://phishing-site.com/fake',
   });

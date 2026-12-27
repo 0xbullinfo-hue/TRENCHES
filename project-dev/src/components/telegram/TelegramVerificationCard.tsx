@@ -745,7 +745,7 @@ export function TelegramVerificationCard({
                 ? 'Connect your Solana wallet to check entitlement, connect Telegram, and unlock community access.'
                 : isUnauthenticated
                 ? 'Sign with your wallet first to verify ownership and inspect your Telegram status.'
-                : 'Telegram community access requires holding ~$25 in $H42 (Member) or staking $100 for 60 days via StakePoint (Pro).'}
+                : 'Telegram community access requires holding ~$25 in the qualifying access token (Member) or staking $100 for 60 days via StakePoint (Pro).'}
             </p>
           )}
         </div>

@@ -51,6 +51,7 @@ process.env.TELEGRAM_WEBHOOK_SECRET = 'admin-indep-webhook-secret';
 process.env.TELEGRAM_MEMBER_GROUP_ID = '-100111222333';
 process.env.TELEGRAM_PRO_GROUP_ID = '-100444555666';
 process.env.SOLANA_RPC = 'https://mock-admin-rpc.local';
+process.env.NEXT_PUBLIC_GENESIS_MINT = Keypair.generate().publicKey.toBase58();
 delete process.env.SOLANA_RPC_FALLBACK;
 delete process.env.UPSTASH_REDIS_REST_URL;
 delete process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -196,7 +197,7 @@ function installMockFetch() {
           pairs: [
             {
               chainId: 'solana',
-              baseToken: { address: GENESIS_MINT, symbol: 'H42', name: 'Genesis' },
+              baseToken: { address: GENESIS_MINT, symbol: 'TOKEN', name: 'Access Token' },
               priceUsd: String(TOKEN_PRICE_USD),
               liquidity: { usd: 250000 },
               volume: { h24: 100000 },
@@ -403,7 +404,7 @@ test('Admin Independence [3/7]: Authorized Admin wallet with membershipTier=unkn
   }
 });
 
-test('Admin Independence [1/7]: Authorized Admin wallet with zero $H42 verifies cleanly and retains full Admin access across nav, Alpha, Review Queue, verification, and Telegram', async () => {
+test('Admin Independence [1/7]: Authorized Admin wallet with zero access token balance verifies cleanly and retains full Admin access across nav, Alpha, Review Queue, verification, and Telegram', async () => {
   rpcMode = 'ok';
   oracleMode = 'ok';
   mockBalancesRaw.set(ADMIN_PUB, '0');
@@ -488,7 +489,7 @@ test('Admin Independence [1/7]: Authorized Admin wallet with zero $H42 verifies 
   assert.equal(createCallJson.ok, true);
   assert.ok(
     createCallJson.adminItems.some((c) => c.ticker === '$AZERO'),
-    'Zero-H42 Admin must be able to create Alpha calls'
+    'Zero-token Admin must be able to create Alpha calls'
   );
 
   // 4. Review Queue access
@@ -521,10 +522,10 @@ test('Admin Independence [1/7]: Authorized Admin wallet with zero $H42 verifies 
   const linkJson = await linkRes.json();
   const linkCode = String(linkJson.url).split('start=')[1];
   const completedWallet = await telegram.completeLink(linkCode, 555002, 555002);
-  assert.equal(completedWallet, ADMIN_PUB, 'Admin with zero $H42 must complete Telegram notification link');
+  assert.equal(completedWallet, ADMIN_PUB, 'Admin with zero token balance must complete Telegram notification link');
 });
 
-test('Admin Independence [2/7]: Authorized Admin wallet remains verifiable and authorized when $H42 RPC is completely unavailable', async () => {
+test('Admin Independence [2/7]: Authorized Admin wallet remains verifiable and authorized when token RPC is completely unavailable', async () => {
   rpcMode = 'down';
   oracleMode = 'ok';
   resetGenesisBalanceCachesForTests();
@@ -564,7 +565,7 @@ test('Admin Independence [2/7]: Authorized Admin wallet remains verifiable and a
   assert.equal(linkRes.status, 200);
 });
 
-test('Admin Independence [4/7 & 5/7]: Non-Admin zero-$H42 gets no privileges; non-Admin Member receives Member eligibility only', async () => {
+test('Admin Independence [4/7 & 5/7]: Non-Admin zero-balance gets no privileges; non-Admin Member receives Member eligibility only', async () => {
   rpcMode = 'ok';
   oracleMode = 'ok';
   mockBalancesRaw.set(NON_ADMIN_PUB, '0');
@@ -573,7 +574,7 @@ test('Admin Independence [4/7 & 5/7]: Non-Admin zero-$H42 gets no privileges; no
   resetGenesisPriceCacheForTests();
   installMockFetch();
 
-  // Zero-H42 non-Admin
+  // Zero-balance non-Admin
   const freePost = await sessionRoute.POST(makeSignedSessionPost(nonAdminKeypair));
   assert.equal(freePost.status, 200);
   const freeJson = await freePost.json();
@@ -601,7 +602,7 @@ test('Admin Independence [4/7 & 5/7]: Non-Admin zero-$H42 gets no privileges; no
   assert.equal(freeTgLink.status, 403);
   assert.equal(freeTgSess.status, 403);
 
-  // Member ($30 H42) non-Admin -> receives Member only (no MAX_ALPHA, no Submit Alpha, no Admin)
+  // Member ($30 qualifying token) non-Admin -> receives Member only (no MAX_ALPHA, no Submit Alpha, no Admin)
   const memPost = await sessionRoute.POST(makeSignedSessionPost(memberKeypair));
   assert.equal(memPost.status, 200);
   const memJson = await memPost.json();
@@ -734,12 +735,12 @@ test('Admin Independence [6/7 & 7/7]: Invalid signature (even for ADMIN_WALLET) 
   assert.equal(unverifiedClientAdmin.cryptoVerified, false);
 });
 
-test('Admin Independence [8/7]: DashboardOverview, OnboardingChecklist, and ProProgressBar grant full Admin UI access without $H42 balance verification', async () => {
+test('Admin Independence [8/7]: DashboardOverview, OnboardingChecklist, and ProProgressBar grant full Admin UI access without access token balance verification', async () => {
   const { DashboardOverview } = await import('../../src/components/dashboard/DashboardOverview.tsx');
   const { ProProgressBar } = await import('../../src/components/dashboard/ProProgressBar.tsx');
   const { VerificationDismissalProvider } = await import('../../src/context/GenesisContext.tsx');
 
-  // 1. Pre-signature Admin banner must not demand $H42 balance checking
+  // 1. Pre-signature Admin banner must not demand token balance checking
   const unverifiedAdminCtx = makeMockGenesisContext({
     connected: true,
     publicKeyBase58: ADMIN_PUB,
@@ -775,7 +776,7 @@ test('Admin Independence [8/7]: DashboardOverview, OnboardingChecklist, and ProP
       );
     });
     const t1 = c1.textContent || '';
-    assert.ok(t1.includes('No $H42 balance verification is required'), `Expected Admin no-H42 banner copy, got: ${t1}`);
+    assert.ok(t1.includes('No token balance verification is required'), `Expected Admin no-token-balance banner copy, got: ${t1}`);
   } finally {
     await act(async () => {
       r1.unmount();
@@ -783,7 +784,7 @@ test('Admin Independence [8/7]: DashboardOverview, OnboardingChecklist, and ProP
     if (c1.parentNode) c1.parentNode.removeChild(c1);
   }
 
-  // 2. Verified 0-$H42 Admin gets full unlocked Overview, completed Admin Step 3 checklist, and unlocked ProProgressBar
+  // 2. Verified 0-balance Admin gets full unlocked Overview, completed Admin Step 3 checklist, and unlocked ProProgressBar
   const verifiedAdminSession = {
     walletAddress: ADMIN_PUB,
     walletConnected: true,
@@ -848,7 +849,7 @@ test('Admin Independence [8/7]: DashboardOverview, OnboardingChecklist, and ProP
     assert.ok(t2.includes('ADMIN ACCESS · FULL PLATFORM ACCESS'));
     assert.ok(t2.includes('Admin Access Granted'));
     assert.ok(!t2.includes('PRO VERIFICATION UNAVAILABLE'), `Admin must not see PRO unavailable, got: ${t2}`);
-    assert.ok(!t2.includes('Stake for Pro ($100 / 60d)'), `Admin checklist must not prompt H42 staking, got: ${t2}`);
+    assert.ok(!t2.includes('Stake for Pro ($100 / 60d)'), `Admin checklist must not prompt token staking, got: ${t2}`);
     assert.equal(c2.querySelectorAll('[data-testid="pro-progress-bar"]').length, 1, 'Overview hides ProProgressBar for Admin; standalone Wallet bar shows 100% Admin access');
   } finally {
     await act(async () => {

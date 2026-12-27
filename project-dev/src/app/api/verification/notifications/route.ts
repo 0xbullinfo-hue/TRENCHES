@@ -52,7 +52,7 @@ export const POST = withRouteAuth<NextRequest, typeof notificationToggleSchema>(
       return NextResponse.json(
         {
           error: 'not_eligible',
-          message: `Member ($${MEMBER_USD_THRESHOLD} in $H42, no holding-period delay) or Pro ($${PRO_STAKE_USD_THRESHOLD} USD StakePoint stake, ${PRO_STAKE_MIN_LOCK_DAYS}-day lock) qualification is required for alerts.`,
+          message: `Member ($${MEMBER_USD_THRESHOLD} USD qualifying holding, no holding-period delay) or Pro ($${PRO_STAKE_USD_THRESHOLD} USD StakePoint stake, ${PRO_STAKE_MIN_LOCK_DAYS}-day lock) qualification is required for alerts.`,
         },
         { status: 403 }
       );

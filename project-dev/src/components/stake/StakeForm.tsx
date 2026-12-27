@@ -69,7 +69,7 @@ export function StakeForm({
   const hasValidPrice = Number.isFinite(genesisPriceUsd) && genesisPriceUsd > 0;
   const tokenPrice = hasValidPrice ? genesisPriceUsd : null;
 
-  // Compute equivalent $H42 tokens when live oracle price is available
+  // Compute equivalent tokens when live oracle price is available
   const equivalentTokens = tokenPrice ? numericAmount / tokenPrice : null;
   const walletBalanceUsd = tokenPrice ? walletBalanceTokens * tokenPrice : 0;
 
@@ -127,7 +127,7 @@ export function StakeForm({
         return;
       }
       if (!trimmedSig && isBelowMinimum) {
-        setErrorMessage('Enter at least $100 equivalent in $H42 for a 60-day PRO lock.');
+        setErrorMessage('Enter at least $100 USD equivalent for a 60-day PRO lock.');
         return;
       }
       if (!trimmedSig) {
@@ -137,7 +137,7 @@ export function StakeForm({
         return;
       }
     } else if (isBelowMinimum) {
-      setErrorMessage('Enter at least $100 equivalent in $H42 for a 60-day PRO lock.');
+      setErrorMessage('Enter at least $100 USD equivalent for a 60-day PRO lock.');
       return;
     }
 
@@ -295,11 +295,11 @@ export function StakeForm({
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono pt-1 text-text-secondary tabular-nums">
           <span>
             {equivalentTokens !== null
-              ? `≈ ${formatTokenDisplay(equivalentTokens)} $H42`
-              : '$H42 price unavailable'}
+              ? `≈ ${formatTokenDisplay(equivalentTokens)} Tokens`
+              : 'Token price unavailable'}
           </span>
           {walletBalanceTokens > 0 && (
-            <span>Balance: {formatTokenDisplay(walletBalanceTokens)} $H42</span>
+            <span>Balance: {formatTokenDisplay(walletBalanceTokens)} Tokens</span>
           )}
         </div>
         {isAboveBalance && (
@@ -333,7 +333,7 @@ export function StakeForm({
               data-testid="stakepoint-pool-link"
               className="font-mono text-mint-400 font-bold hover:text-mint-300 hover:underline inline-flex items-center gap-1 rounded tl-focus-ring"
             >
-              <span>Stake $H42 on StakePoint →</span>
+              <span>Stake on StakePoint →</span>
               <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             </a>
           ) : (
@@ -354,7 +354,7 @@ export function StakeForm({
             StakePoint staking is not yet configured.
           </p>
           <p className="font-sans text-[11px] text-text-secondary leading-relaxed">
-            The official $H42 StakePoint pool and on-chain verification program will be enabled after token launch and pool creation.
+            Token details and the StakePoint verification program will be announced after contract deployment.
           </p>
         </div>
       )}

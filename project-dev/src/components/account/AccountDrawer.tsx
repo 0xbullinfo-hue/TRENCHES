@@ -816,7 +816,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                     )}
                     <span>
                       {isVerifiedAdmin
-                        ? '3. Admin access active (no $H42 balance required)'
+                        ? '3. Admin access active (no access token balance required)'
                         : '3. Member holding or PRO stake '}
                       {!isVerifiedAdmin && authSession.tier !== 'pro' && (
                         <button

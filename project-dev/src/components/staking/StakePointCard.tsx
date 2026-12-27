@@ -46,7 +46,7 @@ export function StakePointCardView({ pools, poolConfigured }: StakePointCardView
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-sans text-base font-extrabold text-text-primary uppercase tracking-tight">
-              Staking — $H42
+              Staking — Access Token
             </h3>
             <span className="inline-flex items-center px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
               {effectiveConfigured ? 'Pool Pending' : 'Pre-Launch'}
@@ -55,10 +55,10 @@ export function StakePointCardView({ pools, poolConfigured }: StakePointCardView
 
           <div className="rounded-input bg-graphite-850 p-4 space-y-2">
             <p className="font-sans text-xs sm:text-sm font-semibold text-text-primary">
-              No staking pool is currently active for $H42.
+              No staking pool is currently active for the access token.
             </p>
             <p className="font-sans text-xs text-text-secondary leading-relaxed">
-              PRO requires at least <strong className="text-text-primary">$100 USD equivalent of $H42</strong> staked in a verified StakePoint pool with a <strong className="text-text-primary">60-day minimum lock</strong>. Withdrawing, closing, or reducing the stake below threshold revokes PRO.
+              PRO requires at least <strong className="text-text-primary">$100 USD equivalent</strong> staked in a verified StakePoint pool with a <strong className="text-text-primary">60-day minimum lock</strong>. Withdrawing, closing, or reducing the stake below threshold revokes PRO.
             </p>
           </div>
         </div>
@@ -101,7 +101,7 @@ export function StakePointCardView({ pools, poolConfigured }: StakePointCardView
         {/* Title Header with external link */}
         <div className="flex items-center justify-between">
           <h3 className="font-sans text-base font-extrabold text-text-primary uppercase tracking-tight">
-            Staking — $H42
+            Staking — Access Token
           </h3>
           <a
             href={pool.poolUrl}

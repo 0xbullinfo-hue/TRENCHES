@@ -229,11 +229,11 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
             )}
           </div>
           <div className="font-semibold text-text-primary font-sans text-xs">
-            {isAdmin ? 'Admin Access Granted' : 'Hold ~$25 in $H42 / Stake for Pro ($100, 60d)'}
+            {isAdmin ? 'Admin Access Granted' : 'Hold ~$25 USD / Stake for Pro ($100, 60d)'}
           </div>
           <p className="font-sans text-xs text-text-secondary">
             {isAdmin
-              ? 'Full Dashboard & Telegram access active — no $H42 balance check required.'
+              ? 'Full Dashboard & Telegram access active — no token balance check required.'
               : isPro
               ? 'Pro tier unlocked (all Alpha Calls, MAX Alpha & Submit Alpha).'
               : step3Done
@@ -246,9 +246,9 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
                 BUY_LOCK ? (
                   <span
                     className="font-mono text-[11px] text-text-secondary"
-                    title="Available at $H42 token launch"
+                    title="Token details will be announced after contract deployment"
                   >
-                    Get $H42 (Available at launch)
+                    Access Token (Available at launch)
                   </span>
                 ) : (
                   <a
@@ -257,7 +257,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
                     rel="noreferrer"
                     className="font-semibold text-mint-400 hover:text-mint-300 inline-flex items-center gap-1 text-xs rounded tl-focus-ring"
                   >
-                    <span>Get $H42</span>
+                    <span>Acquire Access Token</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 )

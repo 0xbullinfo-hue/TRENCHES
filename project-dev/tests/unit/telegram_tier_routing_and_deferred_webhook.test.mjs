@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
-import { createLiveStakeRpcMock, detPubkey } from '../helpers/stakepoint-fixtures.mjs';
+import { createLiveStakeRpcMock, detPubkey, TEST_GENESIS_MINT } from '../helpers/stakepoint-fixtures.mjs';
 
 const stakeMock = createLiveStakeRpcMock();
 stakeMock.applyEnv();
@@ -27,7 +27,7 @@ delete process.env.UPSTASH_REDIS_REST_TOKEN;
 delete process.env.TELEGRAM_MEMBER_INVITE_URL;
 delete process.env.TELEGRAM_PRO_INVITE_URL;
 
-const GENESIS_MINT = 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump';
+const GENESIS_MINT = TEST_GENESIS_MINT;
 const ADMIN_WALLET = 'FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e';
 
 const mockState = {
@@ -155,7 +155,7 @@ async function seedStake(wallet, amountRaw, lockDays) {
   await stakeMock.seedStake(db, { wallet, amountRaw, lockDays, priceUsd: 0.0001 });
 }
 
-test('Issue 1 [1-6]: Strict tier-group enforcement (PRO rejected from Member & redirected, Member rejected from PRO, Admin 0-H42 permitted, Member->PRO upgrade removes old Member)', async () => {
+test('Issue 1 [1-6]: Strict tier-group enforcement (PRO rejected from Member & redirected, Member rejected from PRO, Admin 0-balance permitted, Member->PRO upgrade removes old Member)', async () => {
   const memWallet = detPubkey('StrictMemberWallet');
   const proWallet = detPubkey('StrictProWallet');
   const upgWallet = detPubkey('UpgradeMemberToProWallet');
@@ -167,7 +167,7 @@ test('Issue 1 [1-6]: Strict tier-group enforcement (PRO rejected from Member & r
 
   mockState.balancesRaw.set(memWallet, '250000000000'); // $25 Member
   mockState.balancesRaw.set(upgWallet, '250000000000'); // Starts as Member ($25)
-  mockState.balancesRaw.set(ADMIN_WALLET, '0'); // Zero H42 Admin
+  mockState.balancesRaw.set(ADMIN_WALLET, '0'); // Zero balance Admin
   await seedStake(proWallet, '3000000000000', 90); // $300 90d PRO
 
   // Link all four identities cleanly via deep link verification sessions
@@ -300,7 +300,7 @@ test('Issue 1 [1-6]: Strict tier-group enforcement (PRO rejected from Member & r
   assert.equal(proPreserved?.tier, 'pro');
   assert.equal(proPreserved?.group_id, String(PRO_GID));
 
-  // 5. Admin with zero H42 allowed into PRO group and Member group; Dashboard status and bot /status agree
+  // 5. Admin with zero balance allowed into PRO group and Member group; Dashboard status and bot /status agree
   const adminSess = await (
     await sessionRoute.POST(
       new NextRequest('http://localhost/api/verification/session', {

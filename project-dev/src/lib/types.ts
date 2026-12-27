@@ -93,7 +93,7 @@ export interface AlphaItem {
   entryMarketCapUsd: number;
   minTier: TierId;
   minTierLabel: string;
-  /** Minimum liquid $H42 balance required to unlock this alpha token */
+  /** Minimum liquid qualifying token balance required to unlock this alpha token */
   minBalanceRequired: number;
   locked: boolean;
   ca: string | null;

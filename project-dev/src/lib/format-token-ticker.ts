@@ -1,11 +1,10 @@
 /**
- * Converts the legacy public ticker to the current display ticker.
+ * Neutralizes legacy access-token tickers in persisted campaign text so deprecated
+ * token symbols are never displayed in UI components.
  *
- * This is a presentation-only transformation.
- * It must never be used for token mint addresses,
- * contract verification, wallet calculations, or API identifiers.
+ * Presentation-only transformation: never use for mint addresses or contract verification.
  */
 export function formatTokenTicker(value: string): string {
-  return value.replace(/\$GENESIS\b/g, '$H42');
+  return value.replace(/\$(?:GENESIS|H42)\b/gi, 'Tokens');
 }
 

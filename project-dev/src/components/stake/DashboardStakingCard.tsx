@@ -128,7 +128,7 @@ function StakePointLiveSection({
     return (
       <div className="rounded-input bg-graphite-850 p-3.5 space-y-1">
         <div className="font-sans text-xs font-bold text-text-primary">
-          No staking pool is currently active for $H42.
+          No staking pool is currently active for the access token.
         </div>
         <div className="font-sans text-2xs text-text-secondary">
           Check back soon or follow us for updates.
@@ -339,11 +339,11 @@ export function DashboardStakingCard({
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-sans text-base sm:text-lg font-extrabold text-text-primary uppercase tracking-tight">
-              Staking — $H42
+              Staking — Access Token
             </h3>
             <div className="flex items-center gap-2">
               <span className="text-2xs font-mono text-text-secondary uppercase">
-                $25 $H42
+                $25 USD HELD
               </span>
               {stakePointReady && (
                 <a
@@ -376,7 +376,7 @@ export function DashboardStakingCard({
                 MEMBER ACCESS
               </span>
               <p className="font-sans text-xs text-text-secondary leading-relaxed">
-                Hold at least $25 worth of $H42 in your connected wallet to unlock Member access (first &amp; last of each 5-post Alpha cohort).
+                Hold at least $25 USD of the qualifying access token in your connected wallet to unlock Member access (first &amp; last of each 5-post Alpha cohort).
               </p>
             </div>
 
@@ -385,7 +385,7 @@ export function DashboardStakingCard({
                 PRO ACCESS
               </span>
               <p className="font-sans text-xs text-text-secondary leading-relaxed">
-                Stake at least $100 worth of $H42 for 60 days through StakePoint to unlock Pro access. Qualifying stakes are verified independently of your liquid wallet balance.
+                Stake at least $100 USD of the qualifying access token for 60 days through StakePoint to unlock Pro access. Qualifying stakes are verified independently of your liquid wallet balance.
               </p>
             </div>
           </div>
@@ -409,13 +409,13 @@ export function DashboardStakingCard({
 
           {!stakePointReady && (
             <p className="font-sans text-2xs text-text-secondary leading-relaxed">
-              Official $H42 StakePoint pool and verification program will be configured after token launch and pool creation.
+              Token details and the StakePoint verification pool will be announced after contract deployment.
             </p>
           )}
 
           {/* Powered by StakePoint. */}
           <p className="font-sans text-2xs text-text-tertiary pt-2.5 border-t border-default">
-            Your $H42 is locked for 60 days and cannot be withdrawn until unlock. • Powered by StakePoint
+            Qualifying stake stays locked for 60 days and cannot be withdrawn until unlock. • Powered by StakePoint
           </p>
         </div>
       </div>
@@ -442,7 +442,7 @@ export function DashboardStakingCard({
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-sans text-base sm:text-lg font-extrabold text-text-primary uppercase tracking-tight">
-              Staking — $H42
+              Staking — Access Token
             </h3>
             <div className="flex items-center gap-2">
               <span className="text-text-secondary text-xs font-mono">
@@ -480,7 +480,7 @@ export function DashboardStakingCard({
 
             <p className="font-sans text-xs text-text-secondary leading-relaxed flex items-center gap-2 flex-wrap">
               <span>
-                {formatUsd(Number(statusData?.stake?.amount_usd || 100))} staked ({formatTokenDisplay(statusData?.stake?.amount_genesis || 0)} $H42)
+                {formatUsd(Number(statusData?.stake?.amount_usd || 100))} staked ({formatTokenDisplay(statusData?.stake?.amount_genesis || 0)} Tokens)
               </span>
               <MarketDataBadge item={toGenesisProvenanceItem(statusData?.thresholds)} />
             </p>
@@ -525,7 +525,7 @@ export function DashboardStakingCard({
 
           {/* Powered by StakePoint. */}
           <p className="font-sans text-2xs text-text-tertiary pt-2.5 border-t border-default">
-            Your $H42 is locked for 60 days and cannot be withdrawn until unlock. • Powered by StakePoint
+            Qualifying stake stays locked for 60 days and cannot be withdrawn until unlock. • Powered by StakePoint
           </p>
         </div>
       </div>
@@ -548,15 +548,15 @@ export function DashboardStakingCard({
     ? `Stake $${gapToPro.toFixed(0)} more to unlock Pro`
     : 'Upgrade to Pro';
   const subtitle = isPartialStake
-    ? `You currently have ${formatUsd(currentStakedUsd)} staked. Buy and stake the remaining to reach $100.`
-    : 'Buy $100 worth of $H42 and Stake for 60 days to unlock all Alpha Calls, MAX Alpha, Submit Alpha and full Telegram access.';
+    ? `You currently have ${formatUsd(currentStakedUsd)} staked. Stake the remaining balance to reach $100.`
+    : 'Stake $100 USD worth of the qualifying access token for 60 days to unlock all Alpha Calls, MAX Alpha, Submit Alpha and full Telegram access.';
 
   const memberCard = (
     <div className="rounded-card bg-surface border border-accent hover:border-mint-500 p-5 transition-all duration-150 flex flex-col justify-between h-full">
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-sans text-base sm:text-lg font-extrabold text-text-primary uppercase tracking-tight">
-            Staking — $H42
+            Staking — Access Token
           </h3>
           <div className="flex items-center gap-2">
             <span className="text-2xs font-mono text-text-secondary uppercase">
@@ -605,7 +605,7 @@ export function DashboardStakingCard({
             <StakePointActionButton
               ready={stakePointReady}
               href={stakePointPoolUrl}
-              label="STAKE $H42"
+              label="STAKE FOR PRO"
               className="w-full sm:w-auto"
             />
           </div>
@@ -613,7 +613,7 @@ export function DashboardStakingCard({
 
         {!stakePointReady && (
           <p className="font-sans text-2xs text-text-secondary leading-relaxed">
-            Official $H42 StakePoint pool and verification program will be configured after token launch and pool creation.
+            Token details and the StakePoint verification pool will be announced after contract deployment.
           </p>
         )}
 
@@ -632,7 +632,7 @@ export function DashboardStakingCard({
 
         {/* Powered by StakePoint. */}
         <p className="font-sans text-2xs text-text-tertiary pt-2.5 border-t border-default">
-          Your $H42 is locked for 60 days and cannot be withdrawn until unlock. • Powered by StakePoint
+          Qualifying stake stays locked for 60 days and cannot be withdrawn until unlock. • Powered by StakePoint
         </p>
       </div>
     </div>

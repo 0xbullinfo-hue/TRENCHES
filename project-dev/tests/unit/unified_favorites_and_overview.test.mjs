@@ -97,7 +97,7 @@ const sampleCampaigns = [
     title: 'Solana Genesis Raid Sprint',
     description: 'Retweet and reply to boost community visibility.',
     tweetUrl: 'https://x.com/trenchlabs/status/1',
-    rewardAmount: '5000 $H42',
+    rewardAmount: '5000 Tokens',
     status: 'ACTIVE',
     createdAt: '2026-11-10T00:00:00.000Z',
   },

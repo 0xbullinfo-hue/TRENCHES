@@ -197,7 +197,7 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({
           {sessionVerifiedAdmin ? (
             <span className="text-mint-400 font-semibold inline-flex items-center gap-1">
               <Sparkles className="w-3 h-3" aria-hidden="true" />
-              No $H42 holding or stake required · Full Dashboard &amp; Telegram access
+              No token holding or stake required · Full Dashboard &amp; Telegram access
             </span>
           ) : effectiveUnavailable ? (
             <span>Price oracle unavailable — PRO entitlement unverified</span>
@@ -242,7 +242,7 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({
       {!showUnlocked && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
           <p className="font-sans text-xs text-text-secondary">
-            Stake $100 of $H42 for 60 days on StakePoint to unlock all Alpha Calls, MAX Alpha, Submit Alpha and full Telegram access.
+            Stake $100 USD of the qualifying access token for 60 days on StakePoint to unlock all Alpha Calls, MAX Alpha, Submit Alpha and full Telegram access.
           </p>
           <Link
             href="/dashboard/stake"

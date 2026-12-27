@@ -9,11 +9,11 @@ import {
   makeMemoryStakeStore,
   TEST_ADMIN,
   TEST_DEPLOY_SLOT,
+  TEST_GENESIS_MINT as GENESIS_MINT,
   TEST_PROGRAM_DATA_PDA,
   TEST_UPGRADE_AUTHORITY,
   TEST_VAULT_ATA,
 } from '../helpers/stakepoint-fixtures.mjs';
-import { GENESIS_MINT } from '../../src/lib/config.ts';
 import {
   resolveStakePointConfig,
   STAKEPOINT_MAINNET_DEPLOY_SLOT,
@@ -587,7 +587,7 @@ test('Check 3: Eliminates candle-close look-ahead across T+1s, T+30s, T+59s, T+6
   assert.equal(outage.priceUsd, null);
 
   // 10. Real verifyAndRecordStakePointPosition() wired to REAL getHistoricalGenesisPrice():
-  //     - Deposit of 1,000,000 H42 at T + 59s MUST NOT qualify using candle close (0.00012 = $120);
+  //     - Deposit of 1,000,000 tokens at T + 59s MUST NOT qualify using candle close (0.00012 = $120);
   //       uses open (0.00008 = $80 < $100) -> REJECTED!
   const w59 = detPubkey('closure-real-path-t59');
   const f59 = buildCanonicalStakePointFixture({
@@ -613,7 +613,7 @@ test('Check 3: Eliminates candle-close look-ahead across T+1s, T+30s, T+59s, T+6
   );
   assert.equal(r59.success, false, 'Post-deposit candle close must NOT qualify deposit at T+59s');
 
-  //     - Deposit of 1,000,000 H42 at EXACTLY T + 60s uses completed prior close (0.00012 = $120, distance 0s) -> VERIFIED!
+  //     - Deposit of 1,000,000 tokens at EXACTLY T + 60s uses completed prior close (0.00012 = $120, distance 0s) -> VERIFIED!
   const w60 = detPubkey('closure-real-path-t60');
   const f60 = buildCanonicalStakePointFixture({
     wallet: w60,

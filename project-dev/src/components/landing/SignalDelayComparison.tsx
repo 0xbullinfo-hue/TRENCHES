@@ -27,7 +27,7 @@ export function getTierAccessComparison(
     {
       tierId: 'PRO',
       tierLabel: 'Pro',
-      costRequirement: `Stake $${proUsdTarget} $H42 for ${proMinLockDays} days`,
+      costRequirement: `Stake $${proUsdTarget} USD for ${proMinLockDays} days`,
       cohortBadge: '100% + MAX Alpha',
       standardAlphaCoverage: 'All standard Alpha Calls',
       maxAlphaAccess: 'Included',
@@ -39,7 +39,7 @@ export function getTierAccessComparison(
     {
       tierId: 'LAB_MEMBER',
       tierLabel: 'Member',
-      costRequirement: `Hold $${memberUsdTarget} $H42`,
+      costRequirement: `Hold $${memberUsdTarget} USD`,
       cohortBadge: '40% Cohort Access',
       standardAlphaCoverage: MEMBER_COHORT_COVERAGE_LABEL,
       maxAlphaAccess: 'Locked',
@@ -56,9 +56,9 @@ export function getTierAccessComparison(
       standardAlphaCoverage: 'Closed ledger archive only',
       maxAlphaAccess: 'Locked',
       submitAlphaAccess: 'Not included',
-      scannerAccess: 'Free (no wallet or $H42 required)',
+      scannerAccess: 'Free (no wallet or token required)',
       executionNote:
-        'Use the Public CA Scanner freely without connecting a wallet, holding $H42, staking, or registering. Also includes the public ledger and Social Raids.',
+        'Use the Public CA Scanner freely without connecting a wallet, holding tokens, staking, or registering. Also includes the public ledger and Social Raids.',
     },
   ];
 }

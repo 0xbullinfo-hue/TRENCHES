@@ -54,8 +54,8 @@ function getRestrictionContent(
       categoryDescription:
         'Save Alpha Calls and Max Alpha setups to your personal watchlist with custom per-token Telegram TP/SL alerts.',
       requiredTier: userTier === 'MEMBER' ? 'PRO' : 'MEMBER',
-      restrictionMessage: 'Unlock Member or PRO access via $H42 balance or StakePoint to save calls into your personal Watchlist.',
-      recommendation: 'Hold ~$25 in $H42 for Member access or stake $100 for 60 days on StakePoint for full PRO access.',
+      restrictionMessage: 'Unlock Member or PRO access via qualifying token balance or StakePoint to save calls into your personal Watchlist.',
+      recommendation: 'Hold ~$25 in the qualifying access token for Member access or stake $100 for 60 days on StakePoint for full PRO access.',
       ctaLabel: 'UNLOCK WATCHLIST ACCESS',
       ctaHref: '/dashboard?tab=STAKE',
       badgeText: 'MEMBER+ ACCESS REQUIRED',
@@ -204,7 +204,7 @@ export const MembershipRestrictionScreen: React.FC<MembershipRestrictionScreenPr
             <span>MEMBER ACCESS</span>
           </div>
           <p className="text-text-secondary text-[11px] mt-1 leading-relaxed">
-            Hold at least <strong className="text-text-primary">$25 worth of $H42</strong> in your connected wallet to unlock Member access (first &amp; last of each 5-post Alpha cohort).
+            Hold at least <strong className="text-text-primary">$25 worth of the qualifying access token</strong> in your connected wallet to unlock Member access (first &amp; last of each 5-post Alpha cohort).
           </p>
         </div>
 
@@ -214,7 +214,7 @@ export const MembershipRestrictionScreen: React.FC<MembershipRestrictionScreenPr
             <span>PRO ACCESS</span>
           </div>
           <p className="text-text-secondary text-[11px] mt-1 leading-relaxed">
-            Stake at least <strong className="text-text-primary">$100 worth of $H42 for 60 days</strong> through StakePoint to unlock Pro access. Qualifying stakes are verified independently of your liquid wallet balance.
+            Stake at least <strong className="text-text-primary">$100 worth of the qualifying access token for 60 days</strong> through StakePoint to unlock Pro access. Qualifying stakes are verified independently of your liquid wallet balance.
           </p>
         </div>
       </div>

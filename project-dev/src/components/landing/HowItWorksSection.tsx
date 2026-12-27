@@ -32,7 +32,7 @@ const STAGES = [
     icon: Users,
     description: BUY_LOCK
       ? 'Climb with the herd, participate in community raids, and unlock verified lab research tiers when EXP01 unseals.'
-      : 'Join community expeditions, submit proof for Social Raids, and unlock tier-based research privileges via $GGOAT.',
+      : 'Join community expeditions, submit proof for Social Raids, and unlock tier-based research privileges via the qualifying access token.',
   },
 ];
 

@@ -124,14 +124,21 @@ test('Brand Identity [2/4]: Hero, HowItWorks, ExpeditionBanner, Community, and F
     assert.ok(imgSrcs.some((s) => decodeURIComponent(s).includes('/images/brand/')), 'Official Greg brand artwork must render');
     assert.equal(text.includes('$H42'), false, 'Pre-launch landing DOM must not include $H42');
     assert.equal(text.includes('$GGOAT'), false, 'Pre-launch landing DOM must not include $GGOAT');
-    assert.equal(text.includes(GENESIS_MINT), false, 'Pre-launch landing DOM must not expose contract address');
-    assert.equal(linkHrefs.some((h) => h.includes(GENESIS_MINT)), false, 'Pre-launch links must not expose contract address');
+    assert.equal(
+      text.includes('EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump'),
+      false,
+      'Pre-launch landing DOM must not expose legacy contract address'
+    );
+    if (GENESIS_MINT) {
+      assert.equal(text.includes(GENESIS_MINT), false, 'Pre-launch landing DOM must not expose contract address');
+      assert.equal(linkHrefs.some((h) => h.includes(GENESIS_MINT)), false, 'Pre-launch links must not expose contract address');
+    }
   } finally {
     await mounted.unmount();
   }
 });
 
-test('Brand Identity [3/4]: TierSection pre-launch server component renders EXP01 SEALED with zero tickers or CA', async () => {
+test('Brand Identity [3/4]: TierSection pre-launch server component renders EXP01 LOCKED with zero tickers or CA', async () => {
   const origFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({}), { status: 404 });
   try {
@@ -151,8 +158,15 @@ test('Brand Identity [3/4]: TierSection pre-launch server component renders EXP0
       assert.ok(text.includes('EXP01'));
       assert.equal(text.includes('$H42'), false, 'TierSection pre-launch output must not expose $H42');
       assert.equal(text.includes('$GGOAT'), false, 'TierSection pre-launch output must not expose $GGOAT');
-      assert.equal(text.includes(GENESIS_MINT), false, 'TierSection pre-launch output must not expose contract address');
-      assert.equal(linkHrefs.some((h) => h.includes(GENESIS_MINT)), false, 'TierSection links must not expose contract address');
+      assert.equal(
+        text.includes('EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump'),
+        false,
+        'TierSection pre-launch output must not expose legacy contract address'
+      );
+      if (GENESIS_MINT) {
+        assert.equal(text.includes(GENESIS_MINT), false, 'TierSection pre-launch output must not expose contract address');
+        assert.equal(linkHrefs.some((h) => h.includes(GENESIS_MINT)), false, 'TierSection links must not expose contract address');
+      }
     } finally {
       await mounted.unmount();
     }
@@ -161,25 +175,25 @@ test('Brand Identity [3/4]: TierSection pre-launch server component renders EXP0
   }
 });
 
-test('Brand Identity [4/4]: Reusable ExperimentStatus and GregCharacterArtwork render all approved variants and statuses', async () => {
+test('Brand Identity [4/4]: Reusable ExperimentStatus and GregCharacterArtwork render canonical LIVE, IN_PROGRESS, SEALED, and LOCKED statuses', async () => {
   const mounted = await mount(
     React.createElement(
       'div',
       null,
-      React.createElement(ExperimentStatus, { id: 'EXP01', status: 'SEALED' }),
-      React.createElement(ExperimentStatus, { id: 'EXP02', status: 'ACTIVE' }),
-      React.createElement(ExperimentStatus, { id: 'EXP03', status: 'DOCUMENTED' }),
-      React.createElement(ExperimentStatus, { id: 'EXP04', status: 'COMPLETED' }),
+      React.createElement(ExperimentStatus, { id: 'EXP01', status: 'LIVE' }),
+      React.createElement(ExperimentStatus, { id: 'EXP02', status: 'IN_PROGRESS' }),
+      React.createElement(ExperimentStatus, { id: 'EXP03', status: 'SEALED' }),
+      React.createElement(ExperimentStatus, { id: 'EXP04', status: 'LOCKED' }),
       React.createElement(GregCharacterArtwork, { variant: 'portrait' }),
       React.createElement(ExpeditionBanner)
     )
   );
   try {
     const text = mounted.container.textContent || '';
+    assert.ok(text.includes('STATUS: LIVE'));
+    assert.ok(text.includes('STATUS: PREPARING'));
     assert.ok(text.includes('STATUS: SEALED'));
-    assert.ok(text.includes('STATUS: ACTIVE'));
-    assert.ok(text.includes('STATUS: DOCUMENTED'));
-    assert.ok(text.includes('STATUS: COMPLETED'));
+    assert.ok(text.includes('STATUS: LOCKED'));
   } finally {
     await mounted.unmount();
   }

@@ -146,7 +146,7 @@ export async function GET(
             <span style={{ fontSize: '28px', fontWeight: 700, color: 'rgb(224, 245, 236)' }}>{entry}</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
-            <span style={{ fontSize: '18px', color: 'rgb(141, 184, 168)' }}>Powered by $H42</span>
+            <span style={{ fontSize: '18px', color: 'rgb(141, 184, 168)' }}>TRENCHLABS ALPHA</span>
             <span style={{ fontSize: '24px', fontWeight: 700, color: 'rgb(75, 229, 168)' }}>
               trenchlabshq.xyz
             </span>

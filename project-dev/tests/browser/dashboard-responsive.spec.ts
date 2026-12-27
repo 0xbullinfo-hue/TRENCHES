@@ -248,9 +248,7 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
     await expect(page.getByTestId('user-call-history')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(/Recent Call Performance Ledger/i);
     await expect(page.locator('body')).not.toContainText(/MASTER ADMIN DESK/i);
-    await expect(page.locator('body')).not.toContainText(/Staking — \$H42/i);
-
-    await page.getByTestId('account-drawer-trigger').click();
+    await expect(page.locator('body')).not.toContainText(/Staking — Access Token/i);
     await expect(page.getByTestId('account-drawer')).toBeVisible();
     await expect(page.getByTestId('my-pinned-posts')).toBeVisible();
     await page.getByTestId('drawer-tab-history').click();
@@ -315,8 +313,8 @@ test.describe('TRENCHLABS responsive dashboard release verification', () => {
     await expect(page).toHaveURL(/tab=STAKE/i);
     await expect(page.getByTestId('stake-workspace')).toBeVisible();
     await expect(page.getByTestId('stake-verified-form')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('body')).toContainText(/Stake \$H42 to unlock Pro/i);
-    await expect(page.locator('body')).not.toContainText(/Staking — \$H42/i);
+    await expect(page.locator('body')).toContainText(/Stake to unlock Pro/i);
+    await expect(page.locator('body')).not.toContainText(/Staking — Access Token/i);
 
     // 7. Review Queue workspace (formerly Admin)
     await page.getByTestId('tab-review-queue').click();

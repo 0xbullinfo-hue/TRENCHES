@@ -1,6 +1,6 @@
 'use client';
 
-import { TOKEN_DECIMALS } from '@/lib/config';
+import { TOKEN_DECIMALS, TOKEN_SYMBOL } from '@/lib/config';
 import { directionOf, semantic } from '@/lib/theme/semantic';
 import { TabularValue } from './TabularValue';
 
@@ -27,7 +27,7 @@ export function TokenAmount({
     <TabularValue
       value={value}
       decimals={compact ? 2 : decimals}
-      suffix=" $H42"
+      suffix={` ${TOKEN_SYMBOL}`}
     />
   );
 }

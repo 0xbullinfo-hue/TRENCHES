@@ -2,7 +2,9 @@ import {
   CANONICAL_HOSTNAME,
   canonicalUrl,
   getIndexableExperiments,
+  isIndexableExperiment,
 } from '@/lib/seo/config';
+import { getResolvedExperiments } from '@/server/experiments';
 
 const INDEXNOW_KEY_RE = /^[A-Za-z0-9-]{8,128}$/;
 export const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/indexnow';
@@ -29,8 +31,26 @@ export function getAllowedIndexNowUrlSet(): Set<string> {
   return urls;
 }
 
-export function filterPublicIndexNowUrls(candidateUrls?: string[]): string[] {
-  const allowed = getAllowedIndexNowUrlSet();
+export async function getAllowedIndexNowUrlSetAsync(): Promise<Set<string>> {
+  const urls = new Set<string>([
+    canonicalUrl('/'),
+    canonicalUrl('/experiments'),
+    canonicalUrl('/scanner'),
+  ]);
+  const resolved = await getResolvedExperiments();
+  for (const exp of resolved) {
+    if (isIndexableExperiment(exp)) {
+      urls.add(canonicalUrl(`/experiments/${exp.slug}`));
+    }
+  }
+  return urls;
+}
+
+export function filterPublicIndexNowUrls(
+  candidateUrls?: string[],
+  allowedOverride?: Set<string>
+): string[] {
+  const allowed = allowedOverride ?? getAllowedIndexNowUrlSet();
   if (!candidateUrls || candidateUrls.length === 0) {
     return Array.from(allowed);
   }
@@ -86,7 +106,8 @@ export async function submitIndexNowUrls(
     };
   }
 
-  const urlList = filterPublicIndexNowUrls(candidateUrls);
+  const allowed = await getAllowedIndexNowUrlSetAsync();
+  const urlList = filterPublicIndexNowUrls(candidateUrls, allowed);
   if (urlList.length === 0) {
     return {
       ok: false,

@@ -1,10 +1,11 @@
 import type { MetadataRoute } from 'next';
-import { POST_LAUNCH } from '@/lib/config/token';
+import { POST_LAUNCH, tokenConfig } from '@/lib/config/token';
 
 export default function manifest(): MetadataRoute.Manifest {
+  const ticker = tokenConfig.ticker;
   return {
     id: '/',
-    name: POST_LAUNCH ? 'TRENCHLABS — $GGOAT (EXP01)' : 'TRENCHLABS — EXP01',
+    name: POST_LAUNCH && ticker ? `TRENCHLABS — ${ticker} (EXP01)` : 'TRENCHLABS — EXP01',
     short_name: 'TRENCHLABS',
     description:
       'Meet Greg, join the Herd and explore the TRENCHLABS experiment series. Fifty experiments. One direction: up the rock.',

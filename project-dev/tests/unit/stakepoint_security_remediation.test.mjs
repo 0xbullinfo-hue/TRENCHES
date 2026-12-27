@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NextRequest } from 'next/server';
-import { GENESIS_MINT, TOKEN_DECIMALS } from '../../src/lib/config.ts';
+import { TOKEN_DECIMALS } from '../../src/lib/config.ts';
 import {
   resolveStakePointConfig,
   STAKEPOINT_MAINNET_DEPLOY_SLOT,
@@ -41,6 +41,7 @@ import {
   makeCanonicalSignature,
   makeMemoryStakeStore,
   TEST_ADMIN,
+  TEST_GENESIS_MINT as GENESIS_MINT,
   TEST_POOL_NUMERIC_ID,
   TEST_POOL_V0_PDA,
   TEST_PROGRAM_ID,
@@ -49,6 +50,8 @@ import {
   TEST_USER_WALLET,
   TEST_VAULT_ATA,
 } from '../helpers/stakepoint-fixtures.mjs';
+
+process.env.NEXT_PUBLIC_GENESIS_MINT = GENESIS_MINT;
 
 const TEST_DATA_DIR = useIsolatedDataDir('trench-sp-sec-');
 
@@ -239,7 +242,7 @@ test('SP-02: Rejects shuffled Anchor accounts, wrong account count, wrong discri
 
 test('SP-02: Accepts exact 12-account deposit with StakePoint platform fee (netVault + fee === decodedIx.amount)', async () => {
   const store = makeMemoryStakeStore();
-  // Gross 1,020,409 H42, fee 20,409 (2%), net vault 1,000,000 H42 @ $0.0001 = $100.00
+  // Gross 1,020,409 tokens, fee 20,409 (2%), net vault 1,000,000 tokens @ $0.0001 = $100.00
   const fx = buildCanonicalStakePointFixture({
     grossAmountRaw: '1020409000000',
     feeAmountRaw: '20409000000',
@@ -407,7 +410,7 @@ test('SP-05: Missing historical price fails closed; under-$100 deposit never bec
   const fxLow = buildCanonicalStakePointFixture({
     nowSec,
     blockTime: oldBlockTime,
-    grossAmountRaw: '1000000000000', // 1,000,000 H42 * $0.00002 = $20 at deposit time
+    grossAmountRaw: '1000000000000', // 1,000,000 tokens * $0.00002 = $20 at deposit time
     histPriceResult: {
       priceUsd: 0.00002,
       source: 'birdeye-historical',

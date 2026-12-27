@@ -25,12 +25,14 @@ export const PRE_LAUNCH = LAUNCH_STAGE === 'PRE_LAUNCH';
 export const POST_LAUNCH = !PRE_LAUNCH;
 
 const rawContractAddress =
-  (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_GGOAT_CA?.trim()) || '';
+  (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TOKEN_CA?.trim()) || '';
 const rawPumpFunUrl =
-  (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_GGOAT_PUMP_URL?.trim()) || '';
+  (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TOKEN_PUMP_URL?.trim()) || '';
+const rawTokenTicker =
+  (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TOKEN_TICKER?.trim()) || '';
 
 export const tokenConfig = {
-  ticker: '$GGOAT',
+  ticker: rawTokenTicker,
   name: 'Greg the Grinding Goat',
   chain: 'Solana',
   contractAddress: rawContractAddress,

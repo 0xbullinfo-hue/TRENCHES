@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { StatusBadge } from '@/components/ui';
-import { POST_LAUNCH } from '@/lib/config/token';
+import { POST_LAUNCH, tokenConfig } from '@/lib/config/token';
 import type { ExperimentRecord } from '@/lib/experiments/data';
 
 interface FaqItem {
@@ -48,7 +48,7 @@ const PRE_LAUNCH_FAQ: ReadonlyArray<FaqItem> = [
     id: 'what-is-exp-series',
     question: 'What is EXP01–EXP50?',
     answer:
-      'TRENCHLABS maintains fifty numbered experiment slots in public at /experiments. Each experiment opens publicly only when built, verified, and documented.',
+      'TRENCHLABS tracks fifty numbered experiment slots in public at /experiments: LIVE chapters are climbing now, SEALED experiments stay permanently in the archive once closed, and LOCKED slots remain unopened until verified public deployment.',
   },
   {
     id: 'where-community',
@@ -60,10 +60,11 @@ const PRE_LAUNCH_FAQ: ReadonlyArray<FaqItem> = [
 
 const POST_LAUNCH_FAQ: ReadonlyArray<FaqItem> = [
   {
-    id: 'what-is-ggoat',
-    question: 'What is $GGOAT?',
-    answer:
-      '$GGOAT (Greg the Grinding Goat) is TRENCHLABS Experiment 01 on Solana — led by Greg and backed by verifiable public tools.',
+    id: 'what-is-exp01-token',
+    question: tokenConfig.ticker ? `What is ${tokenConfig.ticker}?` : 'What is the EXP01 token?',
+    answer: tokenConfig.ticker
+      ? `${tokenConfig.ticker} is TRENCHLABS Experiment 01 on Solana — led by Greg and backed by verifiable public tools.`
+      : 'Token details will be announced after contract deployment.',
   },
   ...PRE_LAUNCH_FAQ.slice(1),
 ];
@@ -140,7 +141,7 @@ export const RoadmapFaqSection: React.FC<RoadmapFaqSectionProps> = ({
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs font-bold text-[#667365]">{item.code}</span>
-                  <StatusBadge tone="sealed">SEALED</StatusBadge>
+                  <StatusBadge tone="sealed">LOCKED</StatusBadge>
                 </div>
                 <h3 className="heading-section text-2xl text-[#142015]">{item.title}</h3>
                 <p className="font-sans text-sm text-[#465547] leading-relaxed">

@@ -241,7 +241,7 @@ test('DashboardOverview renders simplified dynamic blocks (no relocated cards) w
           title: 'Active Community Raid',
           description: 'Participate on X.',
           tweetUrl: 'https://x.com/TrenchLabsHQ/status/1',
-          rewardAmount: '5,000 $H42',
+          rewardAmount: '5,000 Tokens',
           status: 'ACTIVE',
           createdAt: '2026-11-20T00:00:00.000Z',
           postedBy: 'admin',
@@ -262,7 +262,7 @@ test('DashboardOverview renders simplified dynamic blocks (no relocated cards) w
   try {
     const text = view.container.textContent;
     assert.ok(text.includes('MEMBER ACTIVE · ALPHA CALLS UNLOCKED · PRO REQUIRED FOR MAX ALPHA'));
-    assert.ok(text.includes('Buy $H42'));
+    assert.ok(text.includes('Token Pending Deployment') || text.includes('Available at launch'));
     assert.ok(view.container.querySelector('[data-testid="overview-block-membership"]'));
     assert.ok(view.container.querySelector('[data-testid="overview-block-latest-alpha"]'));
     assert.ok(view.container.querySelector('[data-testid="overview-block-raids-available"]'));

@@ -25,7 +25,7 @@ function makeWalletContext(overrides = {}) {
     publicKeyBase58: null,
     shortAddress: '',
     ataAddress: null,
-    genesisMint: 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump',
+    genesisMint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
     balance: 0,
     formattedBalance: '0',
     tier: { id: 'free', name: 'Free', minTokens: 0 },

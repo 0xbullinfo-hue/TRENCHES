@@ -45,7 +45,8 @@ delete process.env.UPSTASH_REDIS_REST_TOKEN;
 delete process.env.TELEGRAM_MEMBER_INVITE_URL;
 delete process.env.TELEGRAM_PRO_INVITE_URL;
 
-const { ADMIN_WALLET, GENESIS_MINT, TOKEN_DECIMALS } = await import('../../src/lib/config.ts');
+const { ADMIN_WALLET, getGenesisMint, TOKEN_DECIMALS } = await import('../../src/lib/config.ts');
+const GENESIS_MINT = getGenesisMint();
 
 const mockState = {
   balancesRaw: new Map(),

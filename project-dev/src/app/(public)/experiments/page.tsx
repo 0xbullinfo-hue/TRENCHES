@@ -1,16 +1,18 @@
 import React from 'react';
 import type { Metadata } from 'next';
-import { getAllExperiments, summarizeExperimentProgress } from '@/lib/experiments/data';
+import { summarizeExperimentProgress } from '@/lib/experiments/data';
+import { getResolvedExperiments } from '@/server/experiments';
 import { ExperimentsDirectoryClient } from '@/components/experiments/ExperimentsDirectoryClient';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { canonicalUrl } from '@/lib/seo/config';
 import { buildExperimentsDirectoryJsonLd } from '@/lib/seo/structured-data';
-import { POST_LAUNCH } from '@/lib/config/token';
+import { POST_LAUNCH, tokenConfig } from '@/lib/config/token';
 
 export const metadata: Metadata = {
-  title: POST_LAUNCH
-    ? 'Experiments Archive (EXP01–EXP50) | TRENCHLABS $GGOAT'
-    : 'Experiments Archive (EXP01–EXP50) | TRENCHLABS',
+  title:
+    POST_LAUNCH && tokenConfig.ticker
+      ? `Experiments Archive (EXP01–EXP50) | TRENCHLABS ${tokenConfig.ticker}`
+      : 'Experiments Archive (EXP01–EXP50) | TRENCHLABS',
   description:
     'Browse all fifty numbered TRENCHLABS experiment slots from EXP01 through EXP50. Fifty experiments. One direction: up the rock.',
   alternates: {
@@ -46,8 +48,8 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default function ExperimentsPage() {
-  const experiments = getAllExperiments();
+export default async function ExperimentsPage() {
+  const experiments = await getResolvedExperiments();
   const progress = summarizeExperimentProgress(experiments);
 
   return (

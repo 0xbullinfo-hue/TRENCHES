@@ -1,4 +1,4 @@
-import { GENESIS_MINT, isBase58Address } from '@/lib/config';
+import { getGenesisMint, isBase58Address } from '@/lib/config';
 import { getGenesisPrice } from '@/server/price';
 
 /**
@@ -212,10 +212,14 @@ async function fetchBirdeyeHistoricalPrice(
   nowSec: number,
   maxDistanceSec: number
 ): Promise<HistoricalPriceResult | null> {
+  const genesisMint = getGenesisMint();
+  if (!isBase58Address(genesisMint)) {
+    return null;
+  }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 5000);
   try {
-    const url = `https://public-api.birdeye.so/defi/historical_price_unix?address=${encodeURIComponent(GENESIS_MINT)}&unixtime=${depositBlockTimeSec}`;
+    const url = `https://public-api.birdeye.so/defi/historical_price_unix?address=${encodeURIComponent(genesisMint)}&unixtime=${depositBlockTimeSec}`;
     const res = await fetchImpl(url, {
       headers: {
         Accept: 'application/json',
@@ -377,7 +381,7 @@ async function fetchGeckoTerminalHistoricalPrice(
 }
 
 /**
- * Authoritative deposit-time historical USD price resolver for $H42 (Option A).
+ * Authoritative deposit-time historical USD price resolver for the configured access token (Option A).
  * - Contemporaneous live quote permitted ONLY within 60 seconds of deposit blockTime.
  * - Deposits older than 60s require independent historical providers (max 300s distance, max 10% spread).
  * - Never substitutes current spot price for missing, stale, future, or contradictory historical data.

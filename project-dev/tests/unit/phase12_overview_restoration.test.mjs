@@ -57,7 +57,7 @@ test('Phase 12 [1/4]: Campaign provenance isolates synthetic fixtures without su
     title: 'UX Test Camp 6',
     description: 'Fixture',
     tweetUrl: 'https://x.com/TrenchLabsHQ/status/1000000000000000006',
-    rewardAmount: '1,000 $H42',
+    rewardAmount: '1,000 Tokens',
     status: 'ACTIVE',
     createdAt: '2026-11-25T00:00:00.000Z',
     expiresAt: '2026-11-26T00:00:00.000Z',
@@ -67,7 +67,7 @@ test('Phase 12 [1/4]: Campaign provenance isolates synthetic fixtures without su
     title: 'Explicit Fixture',
     description: 'Fixture',
     tweetUrl: 'https://x.com/real/status/999',
-    rewardAmount: '1,000 $H42',
+    rewardAmount: '1,000 Tokens',
     status: 'ACTIVE',
     createdAt: '2026-11-25T00:00:00.000Z',
     expiresAt: '2026-11-26T00:00:00.000Z',
@@ -78,7 +78,7 @@ test('Phase 12 [1/4]: Campaign provenance isolates synthetic fixtures without su
     title: 'E2E Stress Test Community Raid',
     description: 'Genuine live campaign whose title includes test & e2e.',
     tweetUrl: 'https://x.com/trenchlabs/status/2119887254965702747',
-    rewardAmount: '50,000 $H42',
+    rewardAmount: '50,000 Tokens',
     status: 'ACTIVE',
     createdAt: '2026-11-25T00:00:00.000Z',
     expiresAt: '2026-11-26T00:00:00.000Z',
@@ -188,7 +188,7 @@ test('Phase 12 [3/4]: PRO Overview displays welcome, countdown, Telegram status,
       membershipTier: 'pro',
       isAdmin: false,
       stakedAmount: 35000,
-      tokenSymbol: '$H42',
+      tokenSymbol: 'Tokens',
       tierExpiresAt: futureExpiry,
       telegramConnected: true,
       onboardingComplete: false,
@@ -215,7 +215,7 @@ test('Phase 12 [3/4]: PRO Overview displays welcome, countdown, Telegram status,
 
   try {
     const details = view.container.querySelector('[data-testid="overview-account-details"]')?.textContent || '';
-    assert.ok(details.includes('35,000 $H42'));
+    assert.ok(details.includes('35,000 Tokens'));
     assert.ok(details.includes('Telegram: Connected'));
     assert.ok(view.container.querySelector('[data-testid="overview-expiry-countdown"]'));
     assert.equal(view.container.querySelector('[data-testid="overview-quick-actions"]'), null);
@@ -243,7 +243,7 @@ test('Phase 12 [4/4]: Overview keeps 3 persistent blocks max and preserves conte
       membershipTier: 'member',
       isAdmin: false,
       stakedAmount: 1000,
-      tokenSymbol: '$H42',
+      tokenSymbol: 'Tokens',
       tierExpiresAt: null,
       telegramConnected: false,
       onboardingComplete: false,

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { DEFAULT_GENESIS_MINT } from '@/lib/config';
 
 const optionalUrl = z.preprocess(
   (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
@@ -18,7 +17,8 @@ const optionalBooleanFlag = z.preprocess(
 
 export const clientEnvSchema = z.object({
   NEXT_PUBLIC_SOLANA_RPC: optionalUrl,
-  NEXT_PUBLIC_GENESIS_MINT: optionalNonEmpty.default(DEFAULT_GENESIS_MINT),
+  NEXT_PUBLIC_GENESIS_MINT: optionalNonEmpty,
+  NEXT_PUBLIC_TOKEN_TICKER: optionalNonEmpty,
   NEXT_PUBLIC_SITE_URL: optionalUrl,
   NEXT_PUBLIC_TELEGRAM_ALERTS: optionalBooleanFlag,
   NEXT_PUBLIC_MAINTENANCE_MODE: optionalBooleanFlag,
@@ -52,6 +52,7 @@ export function getClientEnv(): ClientEnv {
     cachedClientEnv = parseClientEnv({
       NEXT_PUBLIC_SOLANA_RPC: process.env.NEXT_PUBLIC_SOLANA_RPC,
       NEXT_PUBLIC_GENESIS_MINT: process.env.NEXT_PUBLIC_GENESIS_MINT,
+      NEXT_PUBLIC_TOKEN_TICKER: process.env.NEXT_PUBLIC_TOKEN_TICKER,
       NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
       NEXT_PUBLIC_TELEGRAM_ALERTS: process.env.NEXT_PUBLIC_TELEGRAM_ALERTS,
       NEXT_PUBLIC_MAINTENANCE_MODE: process.env.NEXT_PUBLIC_MAINTENANCE_MODE,

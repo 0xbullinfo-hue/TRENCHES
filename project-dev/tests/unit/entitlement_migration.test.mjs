@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { ADMIN_WALLET, GENESIS_MINT, TOKEN_DECIMALS } from '../../src/lib/config.ts';
+import { ADMIN_WALLET, TOKEN_DECIMALS } from '../../src/lib/config.ts';
 import {
   MEMBER_USD_THRESHOLD,
   PRO_STAKE_MIN_LOCK_DAYS,
@@ -36,7 +36,7 @@ import { loadCallsRegistry, saveCallsRegistry } from '../../src/server/alphas-da
 import { POST as stakeConfirmPost } from '../../src/app/api/stake/confirm/route.ts';
 import { signSession } from '../../src/server/auth.ts';
 import { verifyAndRecordStakePointPosition } from '../../src/server/stakepoint.ts';
-import { createLiveStakeRpcMock, detPubkey, makeCanonicalSignature } from '../helpers/stakepoint-fixtures.mjs';
+import { createLiveStakeRpcMock, detPubkey, makeCanonicalSignature, TEST_GENESIS_MINT as GENESIS_MINT } from '../helpers/stakepoint-fixtures.mjs';
 import { useIsolatedDataDir } from '../helpers/isolated-data-dir.mjs';
 
 const _entMigDataDir = useIsolatedDataDir('trench-ent-mig-');
@@ -207,7 +207,7 @@ test('E1: /api/stake/confirm rejects 59-day lock and StakePoint adapter enforces
               liquidity: { usd: 500000 },
               marketCap: 100000,
               volume: { h24: 25000 },
-              baseToken: { address: GENESIS_MINT, symbol: 'H42' },
+              baseToken: { address: GENESIS_MINT, symbol: 'TOKEN' },
             },
           ],
         }),
@@ -585,7 +585,7 @@ test('E3: GET /api/alphas enforces Member 40% cohort rule, blocks MAX_ALPHA, gra
               liquidity: { usd: 500000 },
               marketCap: 100000,
               volume: { h24: 25000 },
-              baseToken: { address: GENESIS_MINT, symbol: 'H42' },
+              baseToken: { address: GENESIS_MINT, symbol: 'TOKEN' },
             },
           ],
         }),

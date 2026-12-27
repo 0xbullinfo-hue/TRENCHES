@@ -66,7 +66,7 @@ test('Phase E [3/4]: Tooltip wraps text cleanly without uppercase paragraphs and
   const view = await render(
     React.createElement(
       Tooltip,
-      { content: 'Hold $25 in $H42 for Member access.' },
+      { content: 'Hold $25 in the qualifying access token for Member access.' },
       React.createElement('button', { type: 'button' }, 'Info')
     )
   );

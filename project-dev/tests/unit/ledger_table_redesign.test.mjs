@@ -79,12 +79,12 @@ test('Ledger Table Redesign [1/6]: PnL calculations for values below, equal to, 
 test('Ledger Table Redesign [2/6]: DexScreener link generation and chain mapping', () => {
   // Solana mapping
   assert.equal(
-    getDexScreenerUrl('solana', 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump'),
-    'https://dexscreener.com/solana/EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump'
+    getDexScreenerUrl('solana', 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'),
+    'https://dexscreener.com/solana/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
   );
   assert.equal(
-    getDexScreenerUrl('SOL', 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump'),
-    'https://dexscreener.com/solana/EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump'
+    getDexScreenerUrl('SOL', 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'),
+    'https://dexscreener.com/solana/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
   );
 
   // Ethereum mapping
@@ -310,7 +310,7 @@ test('Ledger Table Redesign [7/7]: LedgerGrid table headers, row counts, and das
       id: 'entry-1',
       ticker: 'SOLX',
       chain: 'solana',
-      contract_address: 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump',
+      contract_address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
       multiplier: '3x',
       entry_price: '$100K',
       exit_price: '$300K',

@@ -61,7 +61,7 @@ export function CurrentStakeCard({
               type="button"
               className="font-mono text-xs text-text-secondary hover:text-mint-400 underline underline-offset-4 transition-colors rounded tl-focus-ring"
             >
-              Stake additional $H42 →
+              Stake additional qualifying tokens →
             </button>
           )}
         </div>
