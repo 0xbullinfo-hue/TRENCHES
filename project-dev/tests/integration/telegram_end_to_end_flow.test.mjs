@@ -12,6 +12,7 @@ e2eStakeMock.applyEnv();
 
 const TMP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'trench-tg-e2e-'));
 process.chdir(TMP_DIR);
+delete process.env.TRENCH_DATA_DIR;
 
 process.env.NODE_ENV = 'test';
 process.env.ALLOW_FILE_PERSISTENCE = 'true';

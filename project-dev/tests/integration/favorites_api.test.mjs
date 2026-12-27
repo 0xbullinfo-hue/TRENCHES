@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NextRequest } from 'next/server';
 import { Keypair } from '@solana/web3.js';
-import { createLiveStakeRpcMock } from '../helpers/stakepoint-fixtures.mjs';
+import { createLiveStakeRpcMock, TEST_GENESIS_MINT as GENESIS_MINT } from '../helpers/stakepoint-fixtures.mjs';
 
 const favStakeMock = createLiveStakeRpcMock();
 favStakeMock.applyEnv();
@@ -10,7 +10,7 @@ favStakeMock.applyEnv();
 process.env.UPSTASH_REDIS_REST_URL = 'https://mock-redis-favorites.io';
 process.env.UPSTASH_REDIS_REST_TOKEN = 'mock-redis-favorites-token';
 
-import { GENESIS_MINT, ADMIN_WALLET, TOKEN_DECIMALS } from '../../src/lib/config.ts';
+const { ADMIN_WALLET, TOKEN_DECIMALS } = await import('../../src/lib/config.ts');
 
 const mockRedisStore = new Map();
 const walletBalancesRaw = new Map(); // wallet -> BigInt token raw amount string
@@ -60,13 +60,19 @@ globalThis.fetch = async (url, options = {}) => {
 
   // Jupiter / DexScreener price oracle mock ($0.00002 -> 2M tokens = $40 = MEMBER)
   if (urlStr.includes('api.jup.ag/price') || urlStr.includes('dexscreener.com')) {
-    return new Response(
-      JSON.stringify({
-        data: { [GENESIS_MINT]: { price: '0.00002' } },
-        pairs: [{ baseToken: { address: GENESIS_MINT }, priceUsd: '0.00002', liquidity: { usd: 50000 } }],
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
+    const pair = {
+      chainId: 'solana',
+      baseToken: { address: GENESIS_MINT },
+      priceUsd: '0.00002',
+      liquidity: { usd: 50000 },
+    };
+    const payload = urlStr.includes('/tokens/v1/')
+      ? [pair]
+      : { data: { [GENESIS_MINT]: { price: '0.00002' } }, pairs: [pair] };
+    return new Response(JSON.stringify(payload), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
   // Mock Upstash Redis REST
