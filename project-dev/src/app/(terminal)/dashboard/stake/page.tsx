@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/server/auth';
+import { SESSION_COOKIE_NAME, verifySessionTokenAsync } from '@/server/auth';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { StakeClientView } from '@/components/stake/StakeClientView';
 import { StakeRouteGuard } from '@/components/stake/StakeRouteGuard';
@@ -16,7 +16,7 @@ export default async function StakePage() {
     redirect('/dashboard?tab=STAKE');
   }
 
-  const verified = verifySessionToken(sessionToken);
+  const verified = await verifySessionTokenAsync(sessionToken);
   if (!verified?.wallet) {
     redirect('/dashboard?tab=STAKE');
   }

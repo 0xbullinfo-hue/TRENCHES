@@ -81,33 +81,33 @@ test('Phase 1 [1/4]: Graphite × Mint Color System v1.0 exact hex tokens are def
   });
 
   const globalsCss = fs.readFileSync(path.join(process.cwd(), 'src/app/globals.css'), 'utf8');
-  for (const hex of Object.values(expectedGraphite).concat(Object.values(expectedMint))) {
+  for (const hex of ['#F7F0D9', '#142015', '#263B2A', '#E67E22', '#FFFDF2']) {
     assert.ok(globalsCss.includes(hex), `globals.css must declare ${hex}`);
   }
-  assert.ok(globalsCss.includes('--brand-primary: #34D399'), 'Legacy CSS variables must be preserved before Phase H');
-  assert.ok(globalsCss.includes('--graphite-900: #0E0E10'));
-  assert.ok(globalsCss.includes('--mint-400: #4BE5A8'));
+  assert.ok(globalsCss.includes('--brand-primary: #142015'));
+  assert.ok(globalsCss.includes('--graphite-900: #F7F0D9'));
+  assert.ok(globalsCss.includes('--mint-400: #142015'));
   assert.ok(globalsCss.includes('.tl-focus-ring'));
 });
 
-test('Phase 1 [2/4]: tailwind.config.ts extends graphite, mint, text-*, and status tokens while preserving legacy palette', () => {
+test('Phase 1 [2/4]: tailwind.config.ts extends Cream × Trench Green × Orange tokens while preserving semantic keys', () => {
   const colors = tailwindConfig.theme.extend.colors;
   const bgColors = tailwindConfig.theme.extend.backgroundColor;
-  assert.equal(bgColors.canvas, '#0E0E10');
-  assert.equal(bgColors.surface, '#16161A');
-  assert.equal(bgColors.elevated, '#1C1C22');
-  assert.equal(bgColors.input, '#09090C');
-  assert.equal(colors.graphite[950], '#09090C');
-  assert.equal(colors.graphite[900], '#0E0E10');
-  assert.equal(colors.graphite[500], '#4A4A56');
-  assert.equal(colors.mint[50], '#E8FFF7');
-  assert.equal(colors.mint[400], '#4BE5A8');
-  assert.equal(colors.mint[900], '#094B34');
-  assert.equal(colors['text-primary'], '#E0F5EC');
-  assert.equal(colors['text-inverse'], '#0E0E10');
-  assert.equal(colors.status.warning, '#F5B850');
-  assert.equal(colors.status.error, '#F87171');
-  assert.equal(colors.status.info, '#5BA9E8');
+  assert.equal(bgColors.canvas, '#F7F0D9');
+  assert.equal(bgColors.surface, '#FFFDF2');
+  assert.equal(bgColors.elevated, '#EEE8D4');
+  assert.equal(bgColors.input, '#FFFDF2');
+  assert.equal(colors.graphite[950], '#EAE3CC');
+  assert.equal(colors.graphite[900], '#F7F0D9');
+  assert.equal(colors.graphite[500], '#667365');
+  assert.equal(colors.mint[50], '#F2F7F1');
+  assert.equal(colors.mint[400], '#142015');
+  assert.equal(colors.mint[900], '#DCE7D8');
+  assert.equal(colors['text-primary'], '#142015');
+  assert.equal(colors['text-inverse'], '#FFFDF2');
+  assert.equal(colors.status.warning, '#E67E22');
+  assert.equal(colors.status.error, '#B64032');
+  assert.equal(colors.status.info, '#263B2A');
 });
 
 test('Phase 1 [3/4]: Component recipes obey Graphite × Mint Color System v1.0 (zero neon glow, zero mint card background, focus ring)', () => {

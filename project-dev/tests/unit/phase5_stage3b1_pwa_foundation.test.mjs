@@ -50,13 +50,13 @@ test('Phase 5 Stage 3B-1 [2/6]: Web App Manifest exports required TRENCHLABS met
   const manifestMod = await import('../../src/app/manifest.ts');
   const manifest = manifestMod.default();
 
-  assert.equal(manifest.name, 'TrenchLabsHQ');
-  assert.equal(manifest.short_name, 'TrenchLabs');
+  assert.equal(manifest.name, 'TRENCHLABS — EXP01');
+  assert.equal(manifest.short_name, 'TRENCHLABS');
   assert.equal(manifest.start_url, '/');
   assert.equal(manifest.scope, '/');
   assert.equal(manifest.display, 'standalone');
-  assert.equal(manifest.background_color, '#0E0E10');
-  assert.equal(manifest.theme_color, '#0E0E10');
+  assert.equal(manifest.background_color, '#F7F0D9');
+  assert.equal(manifest.theme_color, '#142015');
   assert.ok(
     typeof manifest.description === 'string' && manifest.description.length > 10,
     'Manifest must contain a valid description'
@@ -94,10 +94,10 @@ test('Phase 5 Stage 3B-1 [3/6]: Root layout preserves brand metadata & adds iOS 
 
   assert.match(layoutSrc, /manifest:\s*['"]\/manifest\.webmanifest['"]/);
   assert.match(layoutSrc, /appleWebApp:\s*\{[\s\S]*capable:\s*true/);
-  assert.match(layoutSrc, /appleWebApp:\s*\{[\s\S]*title:\s*['"]TrenchLabsHQ['"]/);
+  assert.match(layoutSrc, /appleWebApp:\s*\{[\s\S]*title:\s*POST_LAUNCH\s*\?\s*['"]TRENCHLABS \$GGOAT['"]\s*:\s*['"]TRENCHLABS EXP01['"]/);
   assert.match(
     layoutSrc,
-    /appleWebApp:\s*\{[\s\S]*statusBarStyle:\s*['"]black-translucent['"]/
+    /appleWebApp:\s*\{[\s\S]*statusBarStyle:\s*['"]default['"]/
   );
   assert.match(layoutSrc, /['"]apple-mobile-web-app-capable['"]:\s*['"]yes['"]/);
   assert.match(layoutSrc, /url:\s*['"]\/icons\/icon-192\.png['"]/);
@@ -106,7 +106,7 @@ test('Phase 5 Stage 3B-1 [3/6]: Root layout preserves brand metadata & adds iOS 
   assert.match(layoutSrc, /apple:\s*\[\{\s*url:\s*['"]\/apple-icon\.png['"]/);
   assert.match(layoutSrc, /openGraph:\s*\{/);
   assert.match(layoutSrc, /twitter:\s*\{/);
-  assert.match(layoutSrc, /themeColor:\s*['"]rgb\(14,\s*14,\s*16\)['"]/);
+  assert.match(layoutSrc, /themeColor:\s*['"]#F7F0D9['"]/);
 });
 
 test('Phase 5 Stage 3B-1 [4/6]: next.config.mjs configures /sw.js headers & preserves strict CSP + worker/manifest directives', async () => {

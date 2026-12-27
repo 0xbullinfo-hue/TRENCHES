@@ -974,24 +974,25 @@ test('Branding [1/18]: The hero contains the exact approved paragraph', () => {
   const heroPath = path.join(ROOT_DIR, 'src/components/HeroTerminal.tsx');
   const content = fs.readFileSync(heroPath, 'utf8');
   assert.ok(
-    content.includes('Building the strongest community in the Trenches.'),
-    'Hero paragraph must contain updated approved intro'
+    content.includes('Greg doesn&apos;t ape. He checks the rock. Then he climbs.'),
+    'Hero lead line must match approved Greg copy'
   );
   assert.ok(
-    content.includes('TrenchLabs HQ is the lab — the platform. The GENESIS (<span className="text-mint-400 font-bold">$H42</span>) is your access key.'),
-    'Hero paragraph must contain exact approved copy'
+    content.includes('TrenchLabs is Greg, the Herd, and 50 experiments worth climbing for. Different adventures, one direction:'),
+    'Hero paragraph must contain approved copy'
   );
   assert.ok(
-    content.includes('TrenchLabs is a research and analytical Lab. Holding GENESIS ($H42) unlocks membership tiers and tools.'),
-    'Hero paragraph must contain updated approved copy'
+    content.includes('Every hodler forms the herd.'),
+    'Hero paragraph must contain Herd sentence'
   );
 });
 
-test('Branding [2/18]: The hero displays $H42', () => {
+test('Branding [2/18]: The hero follows pre-launch meme-first CTA and token gating rules', () => {
   const heroPath = path.join(ROOT_DIR, 'src/components/HeroTerminal.tsx');
   const content = fs.readFileSync(heroPath, 'utf8');
-  assert.ok(content.includes('$H42'), 'Hero must display $H42 ticker');
-  assert.ok(content.includes('VIEW $H42'), 'Hero CTA must say VIEW $H42');
+  assert.ok(content.includes('Follow X'), 'Hero CTA must include Follow X');
+  assert.ok(content.includes('Meet Greg'), 'Hero CTA must include Meet Greg');
+  assert.ok(!content.includes('$H42'), 'Hero must not hardcode legacy $H42 ticker');
 });
 
 test('Branding [3/18]: The hero no longer displays $GENESIS', () => {
@@ -1000,14 +1001,15 @@ test('Branding [3/18]: The hero no longer displays $GENESIS', () => {
   assert.ok(!content.includes('$GENESIS'), 'Hero must not display $GENESIS');
 });
 
-test('Branding [4/18]: The public navigation and footer use $H42 wherever the ticker is shown', () => {
+test('Branding [4/18]: The public footer uses TRENCHLABSHQ branding without legacy $GENESIS or $H42 ticker', () => {
   const footerPath = path.join(ROOT_DIR, 'src/components/Footer.tsx');
   const footerContent = fs.readFileSync(footerPath, 'utf8');
-  assert.ok(footerContent.includes('Token: $H42 • Solana Native'), 'Footer must show Token: $H42');
-  assert.ok(!footerContent.includes('Token: $GENESIS'), 'Footer must not show Token: $GENESIS');
+  assert.ok(footerContent.includes('TRENCHLABSHQ'), 'Footer must display TRENCHLABSHQ');
+  assert.ok(!footerContent.includes('$H42'), 'Footer must not display $H42');
+  assert.ok(!footerContent.includes('$GENESIS'), 'Footer must not display $GENESIS');
 });
 
-test('Branding [5/18]: The membership screens display $H42', () => {
+test('Branding [5/18]: The membership screens display $H42 while pre-launch TierSection stays sealed', () => {
   const lockedPath = path.join(ROOT_DIR, 'src/components/LockedTerminal.tsx');
   const lockedContent = fs.readFileSync(lockedPath, 'utf8');
   assert.ok(lockedContent.includes('$H42'), 'LockedTerminal must display $H42');
@@ -1020,7 +1022,7 @@ test('Branding [5/18]: The membership screens display $H42', () => {
 
   const tierPath = path.join(ROOT_DIR, 'src/components/landing/TierSection.tsx');
   const tierContent = fs.readFileSync(tierPath, 'utf8');
-  assert.ok(tierContent.includes('$H42'), 'TierSection must display $H42');
+  assert.ok(tierContent.includes('EXP01 SEALED'), 'Pre-launch TierSection must keep EXP01 SEALED');
   assert.ok(!tierContent.includes('$GENESIS'), 'TierSection must not display $GENESIS');
 });
 
@@ -1067,12 +1069,18 @@ test('Branding [8/18]: Admin campaign placeholders use $H42', () => {
   assert.ok(!adminContent.includes('$GENESIS'), 'AdminCampaignManager must not contain $GENESIS');
 });
 
-test('Branding [9/18]: Telegram user-facing messages use $H42', () => {
+test('Branding [9/18]: Telegram user-facing messages use $H42', async () => {
   const tgPath = path.join(ROOT_DIR, 'src/server/telegram.ts');
   const tgContent = fs.readFileSync(tgPath, 'utf8');
-  assert.ok(tgContent.includes('Hold at least $25 in $H42'), 'Telegram message must use $H42');
-  assert.ok(tgContent.includes('Stake $100 in $H42 for 60 days'), 'Telegram message must use $H42');
+  assert.ok(tgContent.includes('MEMBER_USD_THRESHOLD'), 'Telegram messages must reuse canonical MEMBER_USD_THRESHOLD');
+  assert.ok(tgContent.includes('PRO_STAKE_USD_THRESHOLD'), 'Telegram messages must reuse canonical PRO_STAKE_USD_THRESHOLD');
+  assert.ok(tgContent.includes('PRO_STAKE_MIN_LOCK_DAYS'), 'Telegram messages must reuse canonical PRO_STAKE_MIN_LOCK_DAYS');
   assert.ok(!tgContent.includes('$GENESIS'), 'Telegram server must not contain $GENESIS');
+
+  const { handleHelpCommand } = await import('../../src/server/telegram.ts');
+  const helpText = handleHelpCommand().text;
+  assert.ok(helpText.includes('Hold at least $25 in $H42'), 'Telegram help must display $25 in $H42');
+  assert.ok(helpText.includes('$100 USD worth of $H42') && helpText.includes('StakePoint') && helpText.includes('60 days'), 'Telegram help must display StakePoint $100 60-day $H42 rule');
 });
 
 test('Branding [10/18]: API user-facing access messages use $H42', () => {
@@ -1086,7 +1094,10 @@ test('Branding [10/18]: API user-facing access messages use $H42', () => {
 
   const tgLinkPath = path.join(ROOT_DIR, 'src/app/api/telegram/link/route.ts');
   const tgLinkContent = fs.readFileSync(tgLinkPath, 'utf8');
-  assert.ok(tgLinkContent.includes('Holding at least $25 worth of $H42'), 'Telegram link error must use $H42');
+  assert.ok(
+    tgLinkContent.includes('MEMBER_USD_THRESHOLD') && tgLinkContent.includes('worth of $H42'),
+    'Telegram link error must use canonical threshold + $H42'
+  );
 
   const tiersCurrentPath = path.join(ROOT_DIR, 'src/app/api/tiers/current/route.ts');
   const tiersCurrentContent = fs.readFileSync(tiersCurrentPath, 'utf8');

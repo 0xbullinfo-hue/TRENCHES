@@ -2,204 +2,174 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { BUY_LINKS, BUY_LOCK, GENESIS_MINT, SOCIAL_LINKS, SOLSCAN } from '@/lib/config';
+import { SOCIAL_LINKS } from '@/lib/config';
+import { getTokenLaunchState, POST_LAUNCH, tokenConfig } from '@/lib/config/token';
 import { trackPublicEvent } from '@/lib/analytics/public-events';
-import { HexCubeLogo } from '@/components/HexCubeLogo';
 import { ArrowUp, ArrowUpRight } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   const pathname = usePathname();
   const isHomePage = pathname === '/';
   const communityUrl = process.env.NEXT_PUBLIC_COMMUNITY_TG_URL?.trim() || SOCIAL_LINKS.telegram;
+  const xUrl = 'https://x.com/TrenchLabsHQ';
+  const tokenState = getTokenLaunchState();
 
   const handleBackToTop = (e: React.MouseEvent) => {
-    if (isHomePage) {
+    if (isHomePage && typeof window !== 'undefined') {
       e.preventDefault();
-      const el = document.getElementById('hero-section');
-      if (el) {
-        const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        el.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth' });
-        window.history.pushState(null, '', '#hero-section');
-      } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
   return (
-    <footer className="w-full bg-canvas border-t border-default font-sans text-xs text-text-secondary mt-auto">
-      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-10">
-        {/* Multi-Column Technical Structure */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
-          {/* Brand (4 cols) */}
-          <div className="lg:col-span-4 space-y-4">
+    <footer className="w-full bg-[#142015] text-[#F7F0D9] border-t-2 border-[#263B2A] font-sans text-xs mt-auto">
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8">
+          {/* Brand Column */}
+          <div className="lg:col-span-5 space-y-3">
             <Link
               href="/"
               aria-label="TrenchLabsHQ Home"
-              className="inline-flex items-center gap-2.5 rounded-input tl-focus-ring"
+              className="inline-flex items-center gap-2.5 rounded-[10px] tl-focus-ring"
             >
-              <HexCubeLogo />
-              <span className="font-sans font-extrabold tracking-tight text-xl text-text-primary">
-                Trench<span className="text-mint-400">Labs</span>HQ
+              <div className="w-8 h-8 rounded-full border border-[#F7F0D9]/40 overflow-hidden bg-[#FFFDF2] shrink-0">
+                <Image
+                  src="/images/brand/greg/greg-hero.webp"
+                  alt="Greg the Goat icon"
+                  width={32}
+                  height={32}
+                  className="w-full h-full object-cover object-top"
+                />
+              </div>
+              <span className="heading-section text-lg font-bold tracking-wide text-[#F7F0D9]">
+                TRENCHLABSHQ
               </span>
             </Link>
-            <p className="font-sans text-xs text-text-secondary leading-relaxed max-w-sm">
-              The premier crypto intelligence terminal in the trenches. Multi-chain curation, disciplined take-profit milestones, and community reward campaigns.
+
+            <p className="font-sans text-sm text-[#F7F0D9]/85 max-w-sm">
+              {POST_LAUNCH ? `${tokenConfig.ticker} · ` : ''}Greg checks the rock. Then climbs. Fifty experiments. One direction: up the rock.
             </p>
-            <div className="flex items-center gap-2 font-mono text-[11px] text-text-tertiary">
-              <span className="w-2 h-2 rounded-full bg-status-success" aria-hidden="true" />
-              <span>Token: $H42 • Solana Native</span>
-            </div>
           </div>
 
-          {/* Platform (3 cols) */}
-          <div className="lg:col-span-3 space-y-3">
-            <div className="font-sans text-xs font-bold uppercase tracking-wider text-text-primary">
-              PLATFORM
+          {/* Explore Links */}
+          <div className="lg:col-span-3 space-y-2.5">
+            <div className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F7D7A8]">
+              EXPLORE
             </div>
-            <ul className="space-y-2">
+            <ul className="space-y-2 text-[#F7F0D9]/85">
               <li>
-                <Link href="/#hero-section" className="inline-flex items-center py-0.5 hover:text-mint-400 transition-colors rounded tl-focus-ring">
-                  Home
+                <Link href="/#about" className="hover:text-[#E67E22] transition-colors tl-focus-ring">
+                  About Greg
                 </Link>
               </li>
               <li>
-                <Link href="/#how-it-works" className="inline-flex items-center py-0.5 hover:text-mint-400 transition-colors rounded tl-focus-ring">
-                  How The Lab Works
+                <Link href="/#the-rock" className="hover:text-[#E67E22] transition-colors tl-focus-ring">
+                  The Rock
                 </Link>
               </li>
               <li>
-                <Link href="/#pipeline-section" className="inline-flex items-center py-0.5 hover:text-mint-400 transition-colors rounded tl-focus-ring">
-                  Incubator Pipeline
+                <Link href="/experiments" className="hover:text-[#E67E22] transition-colors tl-focus-ring">
+                  Experiments (EXP01–EXP50)
                 </Link>
               </li>
               <li>
-                <Link href="/#choose-your-access" className="inline-flex items-center py-0.5 hover:text-mint-400 transition-colors rounded tl-focus-ring">
-                  Membership Tiers
+                <Link href="/scanner" className="hover:text-[#E67E22] transition-colors tl-focus-ring">
+                  CA Analyst
                 </Link>
               </li>
               <li>
-                <Link href="/ledger" className="py-0.5 hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded tl-focus-ring">
-                  <span>Performance Ledger</span>
-                  <ArrowUpRight className="w-3 h-3 text-mint-400" aria-hidden="true" />
+                <Link href="/#roadmap" className="hover:text-[#E67E22] transition-colors tl-focus-ring">
+                  Roadmap
                 </Link>
               </li>
               <li>
-                <Link href="/scanner" className="py-0.5 hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded tl-focus-ring">
-                  <span>CA Security Scanner</span>
-                  <ArrowUpRight className="w-3 h-3 text-mint-400" aria-hidden="true" />
+                <Link href="/#faq" className="hover:text-[#E67E22] transition-colors tl-focus-ring">
+                  FAQ
                 </Link>
               </li>
+              {POST_LAUNCH && (
+                <li>
+                  <Link href="/dashboard" prefetch={false} className="hover:text-[#E67E22] transition-colors tl-focus-ring">
+                    Member Dashboard
+                  </Link>
+                </li>
+              )}
             </ul>
           </div>
 
-          {/* Community (2 cols) */}
-          <div className="lg:col-span-2 space-y-3">
-            <div className="font-sans text-xs font-bold uppercase tracking-wider text-text-primary">
-              COMMUNITY
+          {/* Official Channels */}
+          <div className="lg:col-span-4 space-y-2.5">
+            <div className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F7D7A8]">
+              THE HERD
             </div>
-            <ul className="space-y-2">
+            <ul className="space-y-2 text-[#F7F0D9]/85">
+              <li>
+                <a
+                  href={xUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 hover:text-[#E67E22] transition-colors tl-focus-ring"
+                >
+                  <span>X (Twitter)</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </a>
+              </li>
               <li>
                 <a
                   href={communityUrl}
                   target="_blank"
                   rel="noreferrer"
                   onClick={() => trackPublicEvent('community_click', { placement: 'footer' })}
-                  className="py-0.5 hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded tl-focus-ring"
+                  className="inline-flex items-center gap-1 hover:text-[#E67E22] transition-colors tl-focus-ring"
                 >
                   <span>Telegram</span>
-                  <ArrowUpRight className="w-3 h-3 text-text-tertiary" aria-hidden="true" />
+                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </a>
               </li>
               <li>
                 <a
-                  href={SOCIAL_LINKS.x}
+                  href="https://www.trenchlabshq.xyz"
                   target="_blank"
                   rel="noreferrer"
-                  className="py-0.5 hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded tl-focus-ring"
+                  className="inline-flex items-center gap-1 hover:text-[#E67E22] transition-colors tl-focus-ring"
                 >
-                  <span>X (Twitter)</span>
-                  <ArrowUpRight className="w-3 h-3 text-text-tertiary" aria-hidden="true" />
+                  <span>trenchlabshq.xyz</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </a>
               </li>
-            </ul>
-          </div>
-
-          {/* Resources & Contracts (3 cols) */}
-          <div className="lg:col-span-3 space-y-3">
-            <div className="font-sans text-xs font-bold uppercase tracking-wider text-text-primary">
-              RESOURCES
-            </div>
-            <ul className="space-y-2">
-              <li>
-                {BUY_LOCK ? (
-                  <span
-                    className="inline-flex items-center gap-1 text-text-disabled cursor-not-allowed"
-                    aria-disabled="true"
-                    title="Available soon"
-                  >
-                    Buy on Pump.fun<span className="sr-only"> (available soon)</span>
-                  </span>
-                ) : (
+              {POST_LAUNCH && tokenState.isBuyLive && tokenState.pumpFunUrl ? (
+                <li>
                   <a
-                    href={BUY_LINKS.pump}
+                    href={tokenState.pumpFunUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="py-0.5 hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded tl-focus-ring"
+                    className="inline-flex items-center gap-1 text-[#E67E22] hover:underline font-semibold tl-focus-ring"
                   >
-                    <span>Buy on Pump.fun</span>
-                    <ArrowUpRight className="w-3 h-3 text-mint-400" aria-hidden="true" />
+                    <span>Pump.fun ({tokenConfig.ticker})</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </a>
-                )}
-              </li>
-              <li>
-                <a
-                  href={SOLSCAN.token(GENESIS_MINT)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="py-0.5 hover:text-mint-400 transition-colors inline-flex items-center gap-1 rounded tl-focus-ring"
-                >
-                  <span>Solscan SPL Explorer</span>
-                  <ArrowUpRight className="w-3 h-3 text-text-tertiary" aria-hidden="true" />
-                </a>
-              </li>
-              <li>
-                <Link href="/dashboard" prefetch={false} className="inline-flex items-center py-0.5 hover:text-mint-400 transition-colors rounded tl-focus-ring">
-                  Terminal Login
-                </Link>
-              </li>
+                </li>
+              ) : null}
             </ul>
           </div>
         </div>
 
-        {/* Legal & Risk Disclosures (Section 3.10) */}
-        <div className="pt-8 border-t border-default space-y-3">
-          <div className="font-sans text-[11px] font-bold uppercase tracking-wider text-text-tertiary">
-            LEGAL &amp; RISK DISCLOSURE
-          </div>
-          <p className="font-sans text-[11px] text-text-secondary leading-relaxed">
-            TrenchLabsHQ is an experimental crypto research and intelligence incubator. All information, trade signals, risk parameters, and take-profit milestones provided on this platform or associated community channels are strictly for educational and informational purposes. TrenchLabs does not execute trades, manage funds, or provide personalized financial or investment advice. Trading digital assets involves severe risk of loss. Always conduct independent research (DYOR) and never trade capital you cannot afford to lose.
+        {/* Disclosure & Bottom Bar */}
+        <div className="pt-6 border-t border-[#F7F0D9]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="font-sans text-[11px] text-[#F7F0D9]/70 max-w-2xl leading-relaxed">
+            TRENCHLABS is a community meme project built around Greg the Grinding Goat, the Herd, and the public EXP01–EXP50 series. Public CA Analyst checks are informational only — not financial advice. Always DYOR.
           </p>
-        </div>
 
-        {/* Bottom Copyright & Back to Top Row */}
-        <div className="pt-6 border-t border-default flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
-          <div className="flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-status-success" aria-hidden="true" />
-            <span className="text-text-primary font-medium">
-              TrenchLabsHQ © 2026 — Built in the Trenches. All rights reserved.
-            </span>
-          </div>
-
-          <Link
-            href={isHomePage ? '#hero-section' : '/#hero-section'}
+          <a
+            href="#hero-section"
             onClick={handleBackToTop}
-            className="inline-flex items-center gap-1 py-1 text-text-secondary hover:text-mint-400 font-bold uppercase transition-colors rounded tl-focus-ring"
+            className="inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase text-[#F7F0D9] hover:text-[#E67E22] transition-colors tl-focus-ring shrink-0"
           >
-            <span>BACK TO TOP</span>
+            <span>Back to Top</span>
             <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
-          </Link>
+          </a>
         </div>
       </div>
     </footer>

@@ -60,11 +60,11 @@ const STATIC_NAV_ITEMS: CommandPaletteItem[] = [
     href: '/dashboard?tab=SUBMIT_ALPHA',
   },
   {
-    id: 'nav-ledger',
-    label: 'Public Performance Ledger',
-    subtitle: 'Verified historical calls, win rate & multipliers',
+    id: 'nav-experiments',
+    label: 'Experiments Archive (EXP01–EXP50)',
+    subtitle: 'Public 50-experiment climb log & status archive',
     category: 'Navigation',
-    href: '/ledger',
+    href: '/experiments',
   },
   {
     id: 'nav-home',

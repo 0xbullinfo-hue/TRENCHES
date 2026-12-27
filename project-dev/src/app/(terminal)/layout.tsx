@@ -1,9 +1,18 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import { TerminalHeader } from '@/components/TerminalHeader';
 import { AccountDrawer } from '@/components/account/AccountDrawer';
 import { TelegramStatusBanner } from '@/components/telegram/TelegramStatusBanner';
 import { CommandPalette } from '@/components/CommandPalette';
 import { Footer } from '@/components/Footer';
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+  },
+};
 
 export default function TerminalLayout({
   children,

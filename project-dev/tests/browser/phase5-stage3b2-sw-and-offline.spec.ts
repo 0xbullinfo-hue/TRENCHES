@@ -98,7 +98,11 @@ test.describe('Phase 5 Stage 3B-2 — Custom Service Worker, Offline Fallback & 
       '/icons/icon-512.png',
       '/icons/icon-192-maskable.png',
       '/icons/icon-512-maskable.png',
-      '/images/trenchlabs-hero.webp',
+      '/images/brand/banners/hero-desktop.webp',
+      '/images/brand/mobile/hero-mobile.webp',
+      '/images/brand/greg/greg-portrait.webp',
+      '/images/brand/experiments/exp01-sealed.webp',
+      '/images/brand/expedition/expedition-summit.webp',
     ]);
 
     for (const url of allCached) {

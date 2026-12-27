@@ -92,7 +92,8 @@ function normalizeStatusData(
       : 'free';
 
   const entitlementVerified =
-    data.entitlement?.verified ?? (entitlementTier === 'member' || entitlementTier === 'pro');
+    data.entitlement?.verified ??
+    (isAdmin || entitlementTier === 'member' || entitlementTier === 'pro');
 
   const legacyConnected = Boolean(data.telegram?.connected);
   const identityStatus: TelegramIdentityStatus =
@@ -105,7 +106,7 @@ function normalizeStatusData(
     data.telegram?.community?.tier ?? data.telegram?.connected_tier ?? null;
   if (!communityTier && entitlementVerified) {
     communityTier =
-      entitlementTier === 'pro' || fallbackIsPro
+      isAdmin || entitlementTier === 'pro' || fallbackIsPro
         ? 'pro'
         : 'member';
   }
@@ -124,16 +125,18 @@ function normalizeStatusData(
 
   const canConnect = Boolean(data.actions?.canConnect ?? data.can_connect);
   const canJoinCommunity = Boolean(
-    data.actions?.canJoinCommunity ?? (entitlementVerified && communityStatus !== 'joined')
+    data.actions?.canJoinCommunity ??
+      ((entitlementVerified || isAdmin) && communityStatus !== 'joined')
   );
   const canEnableNotifications = Boolean(
-    data.actions?.canEnableNotifications ?? (entitlementVerified && identityStatus === 'connected')
+    data.actions?.canEnableNotifications ??
+      ((entitlementVerified || isAdmin) && identityStatus === 'connected')
   );
 
   const targetTier: 'member' | 'pro' | null =
     data.target_tier !== undefined
       ? data.target_tier
-      : entitlementTier === 'pro'
+      : isAdmin || entitlementTier === 'pro'
       ? 'pro'
       : entitlementTier === 'member'
       ? 'member'
@@ -158,16 +161,24 @@ function normalizeStatusData(
 }
 
 function entitlementDisplayLabel(tier: UserTier, isAdmin = false): { text: string; toneClass: string } {
-  const adminPrefix = isAdmin ? 'ADMIN · ' : '';
+  if (isAdmin) {
+    if (tier === 'pro') {
+      return { text: 'ADMIN · PRO — Verified', toneClass: 'text-mint-400' };
+    }
+    if (tier === 'member') {
+      return { text: 'ADMIN · MEMBER — Verified', toneClass: 'text-mint-400' };
+    }
+    return { text: 'ADMIN — Full Access Verified', toneClass: 'text-mint-400' };
+  }
   switch (tier) {
     case 'pro':
-      return { text: `${adminPrefix}PRO — Verified`, toneClass: 'text-mint-400' };
+      return { text: 'PRO — Verified', toneClass: 'text-mint-400' };
     case 'member':
-      return { text: `${adminPrefix}MEMBER — Verified`, toneClass: 'text-mint-400' };
+      return { text: 'MEMBER — Verified', toneClass: 'text-mint-400' };
     case 'unknown':
-      return { text: `${adminPrefix}Temporarily Unavailable`, toneClass: 'text-status-warning' };
+      return { text: 'Temporarily Unavailable', toneClass: 'text-status-warning' };
     default:
-      return { text: `${adminPrefix}FREE — Not Qualified`, toneClass: 'text-text-secondary' };
+      return { text: 'FREE — Not Qualified', toneClass: 'text-text-secondary' };
   }
 }
 
@@ -263,6 +274,7 @@ export function TelegramVerificationCard({
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [pendingDeepLink, setPendingDeepLink] = useState<string | null>(null);
   const [pendingExpiresAt, setPendingExpiresAt] = useState<number | null>(null);
+  const [localWebhookNotice, setLocalWebhookNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -450,6 +462,8 @@ export function TelegramVerificationCard({
         deep_link?: string;
         expires_at?: string | number;
         already_in_group?: boolean;
+        local_webhook_isolated?: boolean;
+        local_notice?: string;
         message?: string;
         reason?: string;
       };
@@ -480,6 +494,11 @@ export function TelegramVerificationCard({
       }
 
       setPendingDeepLink(json.deep_link);
+      setLocalWebhookNotice(
+        json.local_webhook_isolated && typeof json.local_notice === 'string'
+          ? json.local_notice
+          : null
+      );
       const parsedExpiry =
         typeof json.expires_at === 'number'
           ? json.expires_at
@@ -1010,6 +1029,16 @@ export function TelegramVerificationCard({
                   expiresAt={pendingExpiresAt}
                   onRegenerate={() => void handleStartVerification()}
                 />
+              )}
+
+              {localWebhookNotice && (
+                <div
+                  data-testid="telegram-local-webhook-notice"
+                  role="note"
+                  className="rounded-input bg-status-warning/10 border border-status-warning/40 px-2.5 py-2 font-mono text-[10px] text-status-warning leading-relaxed"
+                >
+                  {localWebhookNotice}
+                </div>
               )}
 
               {pendingDeepLink && (

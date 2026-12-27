@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ClipboardPaste, Loader2, Search, ShieldCheck, X } from 'lucide-react';
+import { ClipboardPaste, Loader2, Search, X } from 'lucide-react';
 import { MAX_SCAN_INPUT_LENGTH, validateScannerInput } from '@/lib/scanner/input';
 import { DEX_SLUG_TO_SCANNER_CHAIN, type ScannerChain } from '@/lib/scanner/types';
 
@@ -222,22 +222,16 @@ export const TrenchScannerCard: React.FC<TrenchScannerCardProps> = ({
       }
     >
       {/* Header */}
-      <div className="pb-4 mb-4 border-b border-default">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-mint-400">
-            <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>PUBLIC RESEARCH UTILITY</span>
-          </div>
-          {isLanding ? (
-            <h2 className="font-sans text-xl sm:text-2xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
-              CA ANALYST
-            </h2>
-          ) : (
-            <p className="font-sans text-sm sm:text-base font-bold text-text-primary mt-0.5">
-              Analyze a token contract or supported DexScreener pair URL
-            </p>
-          )}
-        </div>
+      <div className="pb-3.5 mb-4 border-b border-default">
+        {isLanding ? (
+          <h2 className="font-sans text-xl sm:text-2xl font-extrabold uppercase tracking-tight text-text-primary">
+            CA ANALYST
+          </h2>
+        ) : (
+          <p className="font-sans text-sm sm:text-base font-bold text-text-primary">
+            Analyze a token contract or supported DexScreener pair URL
+          </p>
+        )}
       </div>
 
       {/* Scanner Form */}

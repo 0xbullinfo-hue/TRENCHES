@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   ChevronLeft,
   ChevronRight,
@@ -10,7 +11,6 @@ import {
   LayoutDashboard,
   Menu,
   RadioTower,
-  Shield,
   ShieldCheck,
   Sparkles,
   Target,
@@ -402,13 +402,8 @@ export function DashboardSidebar({
           </button>
           <div className="min-w-0 flex items-center gap-2">
             <ActiveIcon className="h-4 w-4 text-mint-400 shrink-0" />
-            <div className="min-w-0">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-tertiary leading-none">
-                Lab Analysis
-              </div>
-              <div className="font-sans text-sm font-bold text-text-primary truncate mt-0.5">
-                {activeItem.label}
-              </div>
+            <div className="font-sans text-sm font-bold text-text-primary truncate">
+              {activeItem.label}
             </div>
           </div>
         </div>
@@ -437,14 +432,18 @@ export function DashboardSidebar({
           md:sticky md:top-20 md:h-[calc(100vh-5rem)] md:shrink-0 md:transition-[width] md:duration-200
           ${desktopWidthClass}`}
       >
-        <div className="flex h-14 items-center justify-between gap-2 px-4 border-b border-default">
-          <div className={`min-w-0 ${blockClass}`}>
-            <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-text-tertiary">
-              TrenchLabs
-            </div>
-            <div className="font-sans text-sm font-extrabold text-text-primary tracking-tight">
-              Lab Analysis
-            </div>
+        <div className="flex h-14 items-center justify-between gap-2 px-4 border-b border-default bg-[#FFFDF2]/70">
+          <div className={`min-w-0 flex items-center gap-2.5 ${blockClass}`}>
+            <Image
+              src="/images/brand/greg/greg-hero.webp"
+              alt="Greg emblem"
+              width={28}
+              height={28}
+              className="w-7 h-7 rounded-full border border-[#263B2A] object-cover object-top bg-[#FFFDF2] shrink-0"
+            />
+            <span className="font-mono text-xs font-bold uppercase tracking-[0.12em] text-[#142015] truncate">
+              TRENCHLABS
+            </span>
           </div>
 
           <div className={`flex items-center gap-1 ${collapsed ? 'md:mx-auto' : 'ml-auto'}`}>
@@ -478,17 +477,6 @@ export function DashboardSidebar({
         <nav aria-label="Dashboard sections" className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
           {availableItems.map(renderItem)}
         </nav>
-
-        <div className={`px-4 pb-5 ${blockClass}`}>
-          <div className="rounded-card border border-default bg-surface p-5">
-            <div className="flex items-center gap-2 font-sans text-[11px] font-bold text-text-primary">
-              <Shield className="h-3.5 w-3.5 text-mint-400" /> Research responsibly
-            </div>
-            <p className="mt-1 font-sans text-[10px] leading-relaxed text-text-secondary">
-              Independent research terminal. Always DYOR and manage risk.
-            </p>
-          </div>
-        </div>
       </aside>
     </>
   );

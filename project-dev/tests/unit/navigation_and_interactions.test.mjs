@@ -3,23 +3,23 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-test('Navigation Audit: PublicHeader uses root-relative anchors, active tracking and links PERFORMANCE to /ledger', () => {
+test('Navigation Audit: PublicHeader uses root-relative anchors, active tracking and links EXPERIMENTS to /experiments', () => {
   const src = fs.readFileSync(
     path.join(process.cwd(), 'src/components/PublicHeader.tsx'),
     'utf-8'
   );
 
-  // Check desktop nav uses root-relative anchors so they work from /ledger
-  assert.ok(src.includes('href="/#hero-section"'), 'Desktop HOME must point to /#hero-section');
-  assert.ok(src.includes('href="/#how-it-works"'), 'Desktop HOW IT WORKS must point to /#how-it-works');
-  assert.ok(src.includes('href="/#pipeline-section"'), 'Desktop INCUBATOR must point to /#pipeline-section');
-  assert.ok(src.includes('href="/#choose-your-access"'), 'Desktop MEMBERSHIP must point to /#choose-your-access');
+  // Check desktop nav uses root-relative anchors so they work from /experiments
+  assert.ok(src.includes('href="/#about"'), 'Desktop About must point to /#about');
+  assert.ok(src.includes('href="/#the-rock"'), 'Desktop The Rock must point to /#the-rock');
+  assert.ok(src.includes('href="/#roadmap"'), 'Desktop Roadmap must point to /#roadmap');
+  assert.ok(src.includes('href="/#faq"'), 'Desktop FAQ must point to /#faq');
 
-  // Check PERFORMANCE links to /ledger
-  assert.ok(src.includes('href="/ledger"'), 'PERFORMANCE must link to /ledger');
+  // Check EXPERIMENTS links to /experiments
+  assert.ok(src.includes('href="/experiments"'), 'EXPERIMENTS must link to /experiments');
 
-  // Check mobile drawer also uses root-relative anchors and closes menu
-  assert.ok(src.includes('onClick={() => setMobileMenuOpen(false)}'), 'Drawer links must close menu on navigation');
+  // Check mobile drawer also closes menu on navigation
+  assert.ok(src.includes('closeMobileMenu(false)'), 'Drawer links must close menu on navigation');
 
   // Check touch targets are at least 44px
   assert.ok(src.includes('min-h-[44px]'), 'Touch targets must be at least 44px');
@@ -50,7 +50,7 @@ test('Navigation Audit: Global CSS enforces scroll-padding-top and prefers-reduc
   assert.ok(css.includes('prefers-reduced-motion: reduce'), 'Global CSS must handle prefers-reduced-motion');
 });
 
-test('Navigation Audit: TerminalHeader routes PERFORMANCE to /ledger and does not use broken anchors', () => {
+test('Navigation Audit: TerminalHeader routes EXPERIMENTS to /experiments and does not use broken anchors', () => {
   const src = fs.readFileSync(
     path.join(process.cwd(), 'src/components/TerminalHeader.tsx'),
     'utf-8'
@@ -59,8 +59,8 @@ test('Navigation Audit: TerminalHeader routes PERFORMANCE to /ledger and does no
   // Must not have dead anchor jump
   assert.ok(!src.includes('href="#ledger-embed"'), 'TerminalHeader must not use #ledger-embed anchor jump');
 
-  // Must link to /ledger in desktop and mobile sub-bar
-  assert.ok(src.includes('href="/ledger"'), 'TerminalHeader must link to /ledger');
+  // Must link to /experiments in desktop and mobile sub-bar
+  assert.ok(src.includes('href="/experiments"'), 'TerminalHeader must link to /experiments');
 
   // Must link to /dashboard
   assert.ok(src.includes('href="/dashboard"'), 'TerminalHeader must link to /dashboard');
@@ -76,16 +76,17 @@ test('Navigation Audit: Footer platform links are root-relative and BACK TO TOP 
     'utf-8'
   );
 
-  assert.ok(src.includes('href="/#hero-section"'), 'Footer Home must point to /#hero-section');
-  assert.ok(src.includes('href="/#how-it-works"'), 'Footer How The Lab Works must point to /#how-it-works');
-  assert.ok(src.includes('href="/#pipeline-section"'), 'Footer Incubator Pipeline must point to /#pipeline-section');
-  assert.ok(src.includes('href="/#choose-your-access"'), 'Footer Membership Tiers must point to /#choose-your-access');
-  assert.ok(src.includes('href="/ledger"'), 'Footer Performance Ledger must link to /ledger');
-  assert.ok(src.includes('href="/dashboard"'), 'Footer Terminal Login must link to /dashboard');
+  assert.ok(src.includes('href="/#about"'), 'Footer About Greg must point to /#about');
+  assert.ok(src.includes('href="/#the-rock"'), 'Footer The Rock must point to /#the-rock');
+  assert.ok(src.includes('href="/experiments"'), 'Footer Experiments must link to /experiments');
+  assert.ok(src.includes('href="/scanner"'), 'Footer CA Analyst must link to /scanner');
+  assert.ok(src.includes('href="/#roadmap"'), 'Footer Roadmap must point to /#roadmap');
+  assert.ok(src.includes('href="/#faq"'), 'Footer FAQ must point to /#faq');
+  assert.ok(src.includes('href="/dashboard"'), 'Footer Dashboard must link to /dashboard');
 
   // Back to top adaptability
   assert.ok(src.includes('handleBackToTop'), 'Footer must handle back to top scrolling');
-  assert.ok(src.includes('isHomePage ? \'#hero-section\' : \'/#hero-section\''), 'Footer must route to /#hero-section on subpages');
+  assert.ok(src.includes('href="#hero-section"'), 'Footer must expose #hero-section back to top link');
 });
 
 test('Navigation Audit: DashboardLedgerEmbed provides direct Link to /ledger', () => {

@@ -224,7 +224,7 @@ test('formats, NextStepCard, TrustStrip, and skeletons render cleanly with $H42 
 
 test('useHotkeys sequence resolver maps g+d, g+l, g+s inside timing window', () => {
   assert.equal(resolveSequenceRoute({ key: 'g', at: 1000 }, 'd', 1500), '/dashboard');
-  assert.equal(resolveSequenceRoute({ key: 'g', at: 1000 }, 'l', 1500), '/ledger');
+  assert.equal(resolveSequenceRoute({ key: 'g', at: 1000 }, 'l', 1500), '/experiments');
   assert.equal(resolveSequenceRoute({ key: 'g', at: 1000 }, 's', 1500), '/dashboard/stake');
   assert.equal(resolveSequenceRoute({ key: 'g', at: 1000 }, 'd', 2500), null);
   assert.equal(resolveSequenceRoute({ key: 'x', at: 1000 }, 'd', 1200), null);

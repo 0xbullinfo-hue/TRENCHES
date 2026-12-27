@@ -182,7 +182,7 @@ test('Ledger Table Redesign [3/6]: Single row rendering with exact 6 columns in 
   assert.equal(link.getAttribute('target'), '_blank');
   assert.ok(link.getAttribute('rel').includes('noopener'));
   assert.ok(link.getAttribute('rel').includes('noreferrer'));
-  assert.ok(link.textContent.includes('View'));
+  assert.ok(link.textContent.includes('Chart'));
   assert.equal(link.getAttribute('aria-label'), 'View $PEPE on DexScreener');
 
   await act(async () => {

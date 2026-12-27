@@ -440,7 +440,7 @@ test('Stage 4 Integration [3/4]: HeroTerminal removes old 4-card feature strip a
     const text = view.container.textContent || '';
     assert.ok(view.container.querySelector('[data-testid="trench-scanner-card"]'));
     assert.ok(text.includes('CA ANALYST'));
-    assert.ok(text.includes('A research platform for on-chain communities'));
+    assert.ok(text.includes('GRINDING GOAT OF ALL TIME'));
 
     for (const removed of [
       'MEMBER ACCESS',

@@ -3,142 +3,117 @@
 @tailwind utilities;
 
 :root {
+  /* ══════════════════════════════════════════════════════
+     TRENCHLABS — CREAM × TRENCH GREEN × ORANGE SYSTEM
+     ══════════════════════════════════════════════════════ */
+  --color-cream: #F7F0D9;
+  --color-trench-green: #142015;
+  --color-secondary-green: #263B2A;
+  --color-accent-orange: #E67E22;
+  --color-ink: #142015;
+  --color-card: #FFFDF2;
+  --color-border: #263B2A;
+  --color-muted: #667365;
+  --color-surface-muted: #EEE8D4;
+  --color-success: #142015;
+  --color-warning: #E67E22;
+  --color-danger: #B64032;
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+  --shadow-sticker: 3px 3px 0 rgba(20, 32, 21, 0.15);
+
   /* Brand */
-  --brand-primary: #34D399;
-  --brand-hover: #6EE7B7;
+  --brand-primary: #142015;
+  --brand-hover: #263B2A;
 
   /* Backgrounds */
-  --background-main: #0A0E13;
-  --surface-primary: #11161D;
-  --surface-elevated: #161C24;
-  --surface-secondary: #1C232D;
+  --background-main: #F7F0D9;
+  --surface-primary: #FFFDF2;
+  --surface-elevated: #EEE8D4;
+  --surface-secondary: #EEE8D4;
 
   /* Text */
-  --text-primary: #F8FAFC;
-  --text-secondary: #9AA3B2;
-  --text-dim: #A5AFC0;
+  --text-primary: #142015;
+  --text-accent: #142015;
+  --text-secondary: #465547;
+  --text-tertiary: #667365;
+  --text-disabled: #8B9388;
+  --text-inverse: #FFFDF2;
+  --text-dim: #667365;
 
   /* Borders */
-  --border-default: #252D38;
+  --border-default: #C8C2AD;
+  --border-strong: #263B2A;
+  --border-accent: #142015;
 
-  /* Category colours: Alpha Calls */
-  --alpha-primary: #A78BFA;
-  --alpha-strong: #8B5CF6;
-  --alpha-background: #1E1533;
-  --alpha-border: #5B3A91;
-  --alpha-text: #EDE9FE;
+  /* Category colours (no purple/blue accents) */
+  --alpha-primary: #142015;
+  --alpha-strong: #263B2A;
+  --alpha-background: #E4EDE2;
+  --alpha-border: #263B2A;
+  --alpha-text: #142015;
 
-  /* Category colours: Social Raids */
-  --raid-primary: #FB923C;
-  --raid-strong: #F97316;
-  --raid-background: #2B1B10;
-  --raid-border: #9A4D1C;
-  --raid-text: #FFEDD5;
+  --raid-primary: #E67E22;
+  --raid-strong: #D16D16;
+  --raid-background: #FCECD8;
+  --raid-border: #C96A16;
+  --raid-text: #7C3B08;
 
   /* Status */
-  --status-danger: #F6465D;
+  --status-danger: #B64032;
+  --status-success: #142015;
+  --status-warning: #E67E22;
+  --status-error: #B64032;
+  --status-info: #263B2A;
 
-  /* ── Definitive Master Patch v1.0 (Part 3.2): Ink Navy x Mint Green Additive Tokens ── */
-  --ink-950: #060D17;
-  --ink-900: #0A1628;
-  --ink-850: #0D1B30;
-  --ink-800: #101F38;
-  --ink-750: #142640;
-  --ink-700: #1A2E4D;
-  --ink-600: #243B5C;
-  --ink-500: #3A5170;
+  /* Warm neutral & Trench Green ramps for semantic classes */
+  --graphite-950: #EAE3CC;
+  --graphite-900: #F7F0D9;
+  --graphite-850: #F4EED9;
+  --graphite-800: #FFFDF2;
+  --graphite-750: #EEE8D4;
+  --graphite-700: #C8C2AD;
+  --graphite-600: #8D9688;
+  --graphite-500: #667365;
 
-  --mint-50: #E8FFF7;
-  --mint-100: #C4FFE9;
-  --mint-200: #9BFAD5;
-  --mint-300: #6FF0BE;
-  --mint-400: #4BE5A8;
-  --mint-500: #2BD696;
-  --mint-600: #1DB47C;
-  --mint-700: #169165;
-  --mint-800: #0F6E4D;
-  --mint-900: #094B34;
+  --mint-50: #F2F7F1;
+  --mint-100: #E4EDE2;
+  --mint-200: #C6DBC1;
+  --mint-300: #142015;
+  --mint-400: #142015;
+  --mint-500: #263B2A;
+  --mint-600: #0C140D;
+  --mint-700: #263B2A;
+  --mint-800: #142015;
+  --mint-900: #DCE7D8;
 
-  --tl-text-primary: #E0F5EC;
-  --tl-text-accent: #4BE5A8;
-  --tl-text-secondary: #8DB8A8;
-  --tl-text-tertiary: #6A9686;
-  --tl-text-disabled: #3F5A50;
-  --tl-text-inverse: #0A1628;
+  /* Trading */
+  --price-up: #142015;
+  --price-down: #B64032;
+  --price-flat: #667365;
+  --chart-line: #142015;
+  --chart-grid: #D8D1BC;
 
-  --tl-status-success: #4BE5A8;
-  --tl-status-warning: #F5B850;
-  --tl-status-error: #F87171;
-  --tl-status-info: #5BA9E8;
+  /* Focus */
+  --focus-ring: rgba(20, 32, 21, 0.35);
 
-  /* ══════════════════════════════════════════════════════
-     TRENCHLABS — GRAPHITE × MINT COLOR SYSTEM v1.0
-     Do not modify without a written decision.
-     ══════════════════════════════════════════════════════ */
-
-  /* ── GRAPHITE (backgrounds, borders, surfaces) ───────── */
-  --graphite-950: #09090C;   /* inputs, insets — deeper than canvas */
-  --graphite-900: #0E0E10;   /* CANVAS — every page background */
-  --graphite-850: #121216;   /* subtle lift (chips, inline badges) */
-  --graphite-800: #16161A;   /* CARD SURFACE — default */
-  --graphite-750: #1C1C22;   /* elevated — hover, active rows */
-  --graphite-700: #22222A;   /* BORDER DEFAULT — every border */
-  --graphite-600: #2E2E38;   /* border strong — selected, mascot body */
-  --graphite-500: #4A4A56;   /* disabled border, placeholder text */
-
-  /* ── MINT (accent) ───────────────────────────────────── */
-  --mint-50:  #E8FFF7;
-  --mint-100: #C4FFE9;
-  --mint-200: #9BFAD5;
-  --mint-300: #6FF0BE;
-  --mint-400: #4BE5A8;   /* PRIMARY ACCENT — buttons, links, active */
-  --mint-500: #2BD696;   /* hover fill */
-  --mint-600: #1DB47C;   /* active fill */
-  --mint-700: #169165;   /* accent border */
-  --mint-800: #0F6E4D;   /* disabled primary fill */
-  --mint-900: #094B34;   /* subtle accent background */
-
-  /* ── TEXT ────────────────────────────────────────────── */
-  --text-primary:   #E0F5EC;
-  --text-accent:    #4BE5A8;
-  --text-secondary: #8DB8A8;
-  --text-tertiary:  #6A9686;
-  --text-disabled:  #3F5A50;
-  --text-inverse:   #0E0E10;   /* text on mint fills */
-
-  /* ── STATUS ──────────────────────────────────────────── */
-  --status-success: #4BE5A8;
-  --status-warning: #F5B850;
-  --status-error:   #F87171;
-  --status-info:    #5BA9E8;
-
-  /* ── TRADING ─────────────────────────────────────────── */
-  --price-up:   #4BE5A8;
-  --price-down: #F87171;
-  --price-flat: #8DB8A8;
-  --chart-line: #4BE5A8;
-  --chart-grid: #22222A;
-
-  /* ── FOCUS ───────────────────────────────────────────── */
-  --focus-ring: rgba(75, 229, 168, 0.4);
-
-  /* ── SEMANTIC ASSIGNMENTS (use these in components) ──── */
-  --bg-canvas:      var(--graphite-900);
-  --bg-surface:     var(--graphite-800);
-  --bg-elevated:    var(--graphite-750);
-  --bg-input:       var(--graphite-950);
-  --border-default: var(--graphite-700);
-  --border-strong:  var(--graphite-600);
-  --border-accent:  var(--mint-700);
+  /* Semantic assignments */
+  --bg-canvas: var(--color-cream);
+  --bg-surface: var(--color-card);
+  --bg-elevated: var(--color-surface-muted);
+  --bg-input: var(--color-card);
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     scroll-behavior: smooth;
     scroll-padding-top: 88px;
     overflow-x: clip;
     max-width: 100%;
+    background-color: var(--color-cream);
+    color: var(--color-ink);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -154,6 +129,8 @@
   }
   body {
     @apply bg-canvas text-text-primary font-sans antialiased;
+    background-color: var(--color-cream);
+    color: var(--color-ink);
     overflow-x: clip;
     max-width: 100%;
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -169,13 +146,13 @@
     }
   }
   ::selection {
-    background: var(--mint-900);
-    color: var(--text-primary);
+    background: var(--color-trench-green);
+    color: var(--color-card);
   }
   ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track { background: var(--graphite-950); }
-  ::-webkit-scrollbar-thumb { background: var(--graphite-700); }
-  ::-webkit-scrollbar-thumb:hover { background: var(--mint-400); }
+  ::-webkit-scrollbar-track { background: var(--color-surface-muted); }
+  ::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--color-trench-green); }
 }
 
 @layer utilities {
@@ -185,6 +162,30 @@
   .font-mono {
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum';
+  }
+  .hero-display-title {
+    font-family: var(--font-display), cursive;
+    letter-spacing: 1px;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+  .heading-display {
+    font-family: var(--font-heading), cursive;
+    letter-spacing: 0.5px;
+    line-height: 1.04;
+    text-transform: uppercase;
+  }
+  .heading-section {
+    font-family: var(--font-heading), cursive;
+    letter-spacing: 0.5px;
+    line-height: 1.08;
+    text-transform: uppercase;
+  }
+  .font-marker {
+    font-family: var(--font-marker), cursive;
+  }
+  .shadow-sticker {
+    box-shadow: var(--shadow-sticker);
   }
 }
 

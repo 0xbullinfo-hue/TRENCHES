@@ -17,6 +17,7 @@ const { createRoot } = await import('react-dom/client');
 const {
   ServiceWorkerRegistrar,
   isPublicUpdateSurface,
+  isLocalDevelopmentHost,
   registerTrenchLabsServiceWorker,
   activateWaitingServiceWorker,
   resetServiceWorkerRegistrationForTests,
@@ -27,11 +28,13 @@ const {
 
 const ROOT = path.resolve(process.cwd());
 
-function createSwHarness() {
+function createSwHarness(origin = 'https://trenchlabshq.xyz') {
   const store = new Map();
   const listeners = new Map();
   let skipWaitingCalled = false;
   let claimCalled = false;
+  let unregisterCalled = false;
+  const parsedOrigin = new URL(origin);
 
   const ensureCache = (name) => {
     if (!store.has(name)) {
@@ -84,7 +87,7 @@ function createSwHarness() {
   };
 
   const swGlobal = {
-    location: { origin: 'https://trenchlabshq.xyz' },
+    location: { origin: parsedOrigin.origin, hostname: parsedOrigin.hostname },
     caches: cachesMock,
     URL,
     Request,
@@ -94,6 +97,12 @@ function createSwHarness() {
     clients: {
       async claim() {
         claimCalled = true;
+      },
+    },
+    registration: {
+      async unregister() {
+        unregisterCalled = true;
+        return true;
       },
     },
     skipWaiting() {
@@ -155,6 +164,7 @@ function createSwHarness() {
     },
     getSkipWaitingCalled: () => skipWaitingCalled,
     getClaimCalled: () => claimCalled,
+    getUnregisterCalled: () => unregisterCalled,
     dispatchLifecycle,
     dispatchFetch,
   };
@@ -178,7 +188,7 @@ test('Phase 5 Stage 3B-2 [2/6]: SW install precaches offline fallback & essentia
 
   // Seed unrelated cache + obsolete app cache + current cache
   h.store.set('unrelated-browser-cache-v9', new Map([['/foo', { ok: true }]]));
-  h.store.set('trenchlabs-static-v0', new Map([['/old.js', { ok: true }]]));
+  h.store.set('trenchlabs-static-v1', new Map([['/old.js', { ok: true }]]));
   h.store.set('trenchlabs-offline-v0', new Map([['/offline.html', { ok: true }]]));
 
   // Make one non-critical icon fail during precache to prove graceful handling
@@ -204,15 +214,15 @@ test('Phase 5 Stage 3B-2 [2/6]: SW install precaches offline fallback & essentia
 
   assert.ok(h.store.has('trenchlabs-offline-v1'));
   assert.ok(h.store.get('trenchlabs-offline-v1').has('/offline.html'));
-  assert.ok(h.store.get('trenchlabs-static-v1').has('/icons/icon-192.png'));
-  assert.ok(h.store.get('trenchlabs-static-v1').has('/icons/icon-512.png'));
+  assert.ok(h.store.get('trenchlabs-static-v2').has('/icons/icon-192.png'));
+  assert.ok(h.store.get('trenchlabs-static-v2').has('/icons/icon-512.png'));
 
   await h.dispatchLifecycle('activate');
   assert.equal(h.getClaimCalled(), true);
-  assert.equal(h.store.has('trenchlabs-static-v0'), false, 'Obsolete trenchlabs-static-v0 deleted');
+  assert.equal(h.store.has('trenchlabs-static-v1'), false, 'Obsolete trenchlabs-static-v1 deleted');
   assert.equal(h.store.has('trenchlabs-offline-v0'), false, 'Obsolete trenchlabs-offline-v0 deleted');
   assert.equal(h.store.has('unrelated-browser-cache-v9'), true, 'Unrelated caches remain untouched');
-  assert.equal(h.store.has('trenchlabs-static-v1'), true);
+  assert.equal(h.store.has('trenchlabs-static-v2'), true);
   assert.equal(h.store.has('trenchlabs-offline-v1'), true);
 
   await h.dispatchLifecycle('message', { data: { type: 'OTHER_MESSAGE' } });
@@ -234,7 +244,7 @@ test('Phase 5 Stage 3B-2 [3/6]: SW strictly bypasses APIs, RSC, analytics, priva
     ['https://trenchlabshq.xyz/api/telegram/webhook', { method: 'POST' }],
     ['https://trenchlabshq.xyz/_vercel/insights/script.js', { method: 'GET' }],
     ['https://trenchlabshq.xyz/_vercel/insights/view', { method: 'POST' }],
-    ['https://trenchlabshq.xyz/_next/image?url=%2Fimages%2Ftrenchlabs-hero.webp', { method: 'GET' }],
+    ['https://trenchlabshq.xyz/_next/image?url=%2Fimages%2Fbrand%2Fbanners%2Fhero-desktop.webp', { method: 'GET' }],
     ['https://trenchlabshq.xyz/sw.js', { method: 'GET' }],
     ['https://trenchlabshq.xyz/manifest.webmanifest', { method: 'GET' }],
     ['https://trenchlabshq.xyz/dashboard?_rsc=xyz', { method: 'GET' }],
@@ -282,7 +292,7 @@ test('Phase 5 Stage 3B-2 [4/6]: SW caches only valid basic static assets and nev
   const secondStatic = h.dispatchFetch(staticUrl);
   await secondStatic.responsePromise;
   assert.equal(fetchCount, 1, 'Second request must serve cache-first');
-  assert.ok(h.store.get('trenchlabs-static-v1').has(staticUrl));
+  assert.ok(h.store.get('trenchlabs-static-v2').has(staticUrl));
 
   // 2. Opaque or no-store static asset is NOT cached
   h.setFetchImpl(async () => ({
@@ -294,13 +304,37 @@ test('Phase 5 Stage 3B-2 [4/6]: SW caches only valid basic static assets and nev
       return this;
     },
   }));
-  const heroReq = h.dispatchFetch('https://trenchlabshq.xyz/images/trenchlabs-hero.webp');
+  const heroReq = h.dispatchFetch('https://trenchlabshq.xyz/images/brand/banners/hero-desktop.webp');
   await heroReq.responsePromise;
   assert.equal(
-    h.store.get('trenchlabs-static-v1').has('https://trenchlabshq.xyz/images/trenchlabs-hero.webp'),
+    h.store.get('trenchlabs-static-v2').has('https://trenchlabshq.xyz/images/brand/banners/hero-desktop.webp'),
     false,
     'no-store responses must never be cached'
   );
+
+  // 2b. Mutable approved brand images use network-first online and fall back to cache offline
+  let brandVersion = 'v1';
+  h.setFetchImpl(async () => ({
+    ok: true,
+    status: 200,
+    type: 'basic',
+    bodyText: `BRAND_${brandVersion}`,
+    headers: new Headers({ 'content-type': 'image/webp', 'cache-control': 'public, max-age=0' }),
+    clone() {
+      return this;
+    },
+  }));
+  const gregUrl = 'https://trenchlabshq.xyz/images/brand/greg/greg-hero.webp';
+  const brandFirst = await h.dispatchFetch(gregUrl).responsePromise;
+  assert.equal(brandFirst.bodyText, 'BRAND_v1');
+  brandVersion = 'v2';
+  const brandSecond = await h.dispatchFetch(gregUrl).responsePromise;
+  assert.equal(brandSecond.bodyText, 'BRAND_v2', 'Updated brand images must bypass stale cache while online');
+  h.setFetchImpl(async () => {
+    throw new TypeError('Offline');
+  });
+  const brandOffline = await h.dispatchFetch(gregUrl).responsePromise;
+  assert.equal(brandOffline.bodyText, 'BRAND_v2', 'Offline brand image request falls back to latest cache');
 
   // 3. Navigation requests return live online response without persisting HTML, and serve offline.html offline
   h.setFetchImpl(async (req) => ({
@@ -320,7 +354,7 @@ test('Phase 5 Stage 3B-2 [4/6]: SW caches only valid basic static assets and nev
     assert.equal(onlineNav.intercepted, true);
     const liveRes = await onlineNav.responsePromise;
     assert.equal(liveRes.bodyText, `LIVE:${navUrl}`);
-    assert.equal(h.store.get('trenchlabs-static-v1').has(navUrl), false, `Must not cache HTML for ${navPath}`);
+    assert.equal(h.store.get('trenchlabs-static-v2').has(navUrl), false, `Must not cache HTML for ${navPath}`);
     assert.equal(h.store.get('trenchlabs-offline-v1').has(navUrl), false);
   }
 
@@ -493,4 +527,78 @@ test('Phase 5 Stage 3B-2 [6/6]: Update UI defers on /dashboard, renders cleanly 
 
   // Also sanity-check pure helper rejection
   assert.equal(activateWaitingServiceWorker(null), false);
+});
+
+test('Phase 5 Stage 3B-2 [7/7]: Local development origins bypass SW interception, clear stale caches, and unregister stale registrations', async () => {
+  assert.equal(isLocalDevelopmentHost('localhost'), true);
+  assert.equal(isLocalDevelopmentHost('127.0.0.1'), true);
+  assert.equal(isLocalDevelopmentHost('trenchlabshq.xyz'), false);
+
+  const h = createSwHarness('http://localhost:3009');
+  h.store.set('trenchlabs-static-v1', new Map([['/images/brand/greg/greg-hero.webp', { ok: true }]]));
+  await h.dispatchLifecycle('install');
+  assert.equal(h.getSkipWaitingCalled(), true, 'Local dev SW skips waiting immediately to replace stale cache');
+  await h.dispatchLifecycle('activate');
+  assert.equal(h.store.has('trenchlabs-static-v1'), false, 'Local dev SW clears stale caches on activate');
+  assert.equal(h.getUnregisterCalled(), true, 'Local dev SW self-unregisters');
+
+  const fetched = h.dispatchFetch('http://localhost:3009/images/brand/greg/greg-hero.webp');
+  assert.equal(fetched.intercepted, false, 'Local dev SW must not intercept static assets');
+
+  // Registrar cleans up registrations & caches on localhost instead of registering
+  let unregistered = 0;
+  const deletedCaches = [];
+  const prevSw = globalThis.navigator?.serviceWorker;
+  const prevCaches = globalThis.window.caches;
+  const prevHref = globalThis.window.location.href;
+  const origHostname = Object.getOwnPropertyDescriptor(globalThis.window.location, 'hostname');
+  let regCalls = 0;
+
+  try {
+    resetServiceWorkerRegistrationForTests();
+    Object.defineProperty(globalThis.window.location, 'hostname', {
+      configurable: true,
+      value: 'localhost',
+    });
+    Object.defineProperty(globalThis.navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        async register() {
+          regCalls += 1;
+          return null;
+        },
+        async getRegistrations() {
+          return [{ unregister: async () => { unregistered += 1; return true; } }];
+        },
+      },
+    });
+    globalThis.window.caches = {
+      async keys() {
+        return ['trenchlabs-static-v1', 'unrelated-v1'];
+      },
+      async delete(name) {
+        deletedCaches.push(name);
+        return true;
+      },
+    };
+    globalThis.window.isSecureContext = true;
+
+    assert.equal(await registerTrenchLabsServiceWorker(), null);
+    assert.equal(regCalls, 0);
+    assert.equal(unregistered, 1);
+    assert.deepEqual(deletedCaches, ['trenchlabs-static-v1']);
+  } finally {
+    resetServiceWorkerRegistrationForTests();
+    globalThis.window.caches = prevCaches;
+    if (origHostname) {
+      Object.defineProperty(globalThis.window.location, 'hostname', origHostname);
+    } else {
+      delete globalThis.window.location.hostname;
+    }
+    if (prevHref) void prevHref;
+    if (prevSw === undefined) delete globalThis.navigator.serviceWorker;
+    else {
+      Object.defineProperty(globalThis.navigator, 'serviceWorker', { configurable: true, value: prevSw });
+    }
+  }
 });

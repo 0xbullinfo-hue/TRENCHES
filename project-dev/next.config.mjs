@@ -26,6 +26,16 @@ const nextConfig = {
   reactStrictMode: true,
   images: { unoptimized: true }, // disables /_next/image attack surface
   ...(isDev ? { allowedDevOrigins: ['127.0.0.1'] } : {}),
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'trenchlabshq.xyz' }],
+        destination: 'https://www.trenchlabshq.xyz/:path*',
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

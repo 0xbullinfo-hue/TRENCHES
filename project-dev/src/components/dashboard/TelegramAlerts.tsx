@@ -13,16 +13,24 @@ export type TelegramLinkStatus = 'idle' | 'working' | 'waiting' | 'linked';
 
 export function useTelegramLink() {
   const {
+    authSession,
     connected,
     publicKeyBase58,
     needsSignature,
     verificationState,
     demoEnabled,
     demoPreset,
-    signRequestHeaders,
   } = useGenesisBalance();
   const hasActiveSession = canFetchSessionEndpoints(
-    { connected, publicKeyBase58, needsSignature, verificationState, demoEnabled, demoPreset },
+    {
+      connected,
+      publicKeyBase58,
+      needsSignature,
+      verificationState,
+      demoEnabled,
+      demoPreset,
+      authSession,
+    },
     false
   );
   const [status, setStatus] = useState<TelegramLinkStatus>('idle');
@@ -72,14 +80,19 @@ export function useTelegramLink() {
 
   const call = useCallback(
     async (method: 'GET' | 'POST' | 'DELETE') => {
-      const headers = await signRequestHeaders(method, LINK_PATH);
-      if (!headers) throw new Error('Sign the message in your wallet to continue.');
-      const res = await fetch(LINK_PATH, { method, headers, cache: 'no-store' });
+      if (!hasActiveSession) {
+        throw new Error('Verify your wallet in Overview to continue.');
+      }
+      const res = await fetch(LINK_PATH, {
+        method,
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.message || 'Request failed.');
       return json as { linked?: boolean; url?: string };
     },
-    [signRequestHeaders]
+    [hasActiveSession]
   );
 
   const start = async () => {

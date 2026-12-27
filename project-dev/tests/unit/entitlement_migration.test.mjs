@@ -861,6 +861,6 @@ test('E5: Public website, metadata, dashboard, and bot sources contain zero obso
   assert.ok(tierSection.includes('$25'), 'TierSection must state $25 Member threshold');
   assert.ok(tierSection.includes('$100'), 'TierSection must state $100 PRO threshold');
   assert.ok(tierSection.includes('60'), 'TierSection must state 60-day lock');
-  assert.ok(tierSection.toLowerCase().includes('public ca scanner'), 'TierSection must highlight free Public CA Scanner');
+  assert.ok(tierSection.toLowerCase().includes('public ca analyst'), 'TierSection must highlight free Public CA Analyst');
   assert.ok(tierSection.toLowerCase().includes('submit alpha'), 'TierSection must list Submit Alpha for PRO');
 });

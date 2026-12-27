@@ -2,7 +2,7 @@
 
 import { track as vercelTrack } from '@vercel/analytics';
 
-export const ALLOWED_PUBLIC_ANALYTICS_PATHS = new Set<string>(['/', '/ledger']);
+export const ALLOWED_PUBLIC_ANALYTICS_PATHS = new Set<string>(['/', '/experiments', '/ledger']);
 
 export const MAX_ANALYTICS_PROPERTIES = 2;
 

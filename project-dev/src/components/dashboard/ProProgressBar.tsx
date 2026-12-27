@@ -47,7 +47,17 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({
   const sessionVerifiedPro = Boolean(
     authSession?.walletConnected && authSession?.cryptoVerified && authSession?.tier === 'pro'
   );
+  const sessionVerifiedAdmin = Boolean(
+    authSession?.walletConnected && authSession?.cryptoVerified && authSession?.isAdmin
+  );
+  const sessionMembershipUnknown = Boolean(
+    authSession?.walletConnected &&
+      authSession?.cryptoVerified &&
+      !sessionVerifiedAdmin &&
+      authSession?.membershipTier === 'unknown'
+  );
   const authoritativePro = isPro || sessionVerifiedPro;
+  const authoritativeFullAccess = sessionVerifiedAdmin || authoritativePro;
   const isTelegramActive =
     telegramConnectedProp ??
     Boolean(drawer?.telegramConnected || authSession?.telegramConnected);
@@ -55,12 +65,12 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [gapToPro, setGapToPro] = useState<number | null>(null);
   const [targetUsd, setTargetUsd] = useState<number>(100);
-  const [unlocked, setUnlocked] = useState<boolean>(authoritativePro);
+  const [unlocked, setUnlocked] = useState<boolean>(authoritativeFullAccess);
   const [oracleUnavailable, setOracleUnavailable] = useState<boolean>(false);
   const [provenance, setProvenance] = useState<GenesisThresholdProvenanceInput | null>(null);
 
   useEffect(() => {
-    if (authoritativePro) {
+    if (authoritativeFullAccess) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setUnlocked(true);
       setGapToPro(0);
@@ -132,10 +142,10 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({
       mounted = false;
       controller.abort();
     };
-  }, [authoritativePro, canFetchStatus]);
+  }, [authoritativeFullAccess, canFetchStatus]);
 
-  // If loading and we don't have isPro, render subtle skeleton placeholder
-  if (loading && gapToPro === null && !authoritativePro) {
+  // If loading and we don't have full access or known unavailable state yet, render subtle skeleton placeholder
+  if (loading && gapToPro === null && !authoritativeFullAccess && !sessionMembershipUnknown) {
     return (
       <div className={cn('p-5 rounded-card bg-surface border border-default animate-pulse space-y-2', className)}>
         <div className="h-4 w-48 bg-graphite-850 rounded-input" />
@@ -144,12 +154,13 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({
     );
   }
 
-  const showUnlocked = authoritativePro || unlocked;
+  const effectiveUnavailable = !authoritativeFullAccess && (sessionMembershipUnknown || oracleUnavailable);
+  const showUnlocked = sessionVerifiedAdmin || (!effectiveUnavailable && (authoritativePro || unlocked));
   const effectiveGap = showUnlocked ? 0 : gapToPro ?? targetUsd;
   const currentStakedUsd = Math.max(0, targetUsd - effectiveGap);
   const percent = showUnlocked
     ? 100
-    : oracleUnavailable
+    : effectiveUnavailable
     ? 0
     : Math.min(100, Math.max(0, Math.round((currentStakedUsd / targetUsd) * 100)));
 
@@ -169,10 +180,12 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({
             <Lock className="w-4 h-4 text-text-secondary shrink-0" aria-hidden="true" />
           )}
           <span className="font-sans text-xs font-semibold uppercase tracking-wider text-text-primary">
-            {showUnlocked
-              ? 'PRO TIER UNLOCKED'
-              : oracleUnavailable
+            {sessionVerifiedAdmin
+              ? 'ADMIN ACCESS · FULL PLATFORM ACCESS'
+              : effectiveUnavailable
               ? 'PRO VERIFICATION UNAVAILABLE'
+              : showUnlocked
+              ? 'PRO TIER UNLOCKED'
               : 'PRO TIER UNLOCK PROGRESS'}
           </span>
           <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.05em] px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 tabular-nums">
@@ -181,15 +194,20 @@ export const ProProgressBar: React.FC<ProProgressBarProps> = ({
         </div>
 
         <div className="font-mono text-xs text-text-secondary flex items-center gap-2 flex-wrap">
-          {showUnlocked ? (
+          {sessionVerifiedAdmin ? (
+            <span className="text-mint-400 font-semibold inline-flex items-center gap-1">
+              <Sparkles className="w-3 h-3" aria-hidden="true" />
+              No $H42 holding or stake required · Full Dashboard &amp; Telegram access
+            </span>
+          ) : effectiveUnavailable ? (
+            <span>Price oracle unavailable — PRO entitlement unverified</span>
+          ) : showUnlocked ? (
             <span className="text-mint-400 font-semibold inline-flex items-center gap-1">
               <Sparkles className="w-3 h-3" aria-hidden="true" />
               {isTelegramActive
                 ? 'Maximum Alpha & Instant Telegram Calls Active'
                 : 'Maximum Alpha Active · Link Telegram for Alerts'}
             </span>
-          ) : oracleUnavailable ? (
-            <span>Price oracle unavailable — PRO entitlement unverified</span>
           ) : (
             <span>
               <strong className="text-text-primary font-bold">

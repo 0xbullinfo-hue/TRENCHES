@@ -37,8 +37,8 @@ test('Phase 5 Stage 3B-3 [1/5]: Manifest includes stable id: "/" alongside all a
   assert.equal(manifest.start_url, '/');
   assert.equal(manifest.scope, '/');
   assert.equal(manifest.display, 'standalone');
-  assert.equal(manifest.background_color, '#0E0E10');
-  assert.equal(manifest.theme_color, '#0E0E10');
+  assert.equal(manifest.background_color, '#F7F0D9');
+  assert.equal(manifest.theme_color, '#142015');
   assert.equal(manifest.icons.length, 4);
 });
 

@@ -7,28 +7,30 @@ import { getTierThresholds, TOKEN_DECIMALS } from '@/server/db';
 import { BUY_LINKS, BUY_LOCK, GENESIS_MINT, SOCIAL_LINKS } from '@/lib/config';
 import { LaunchLockedButton } from '@/components/LaunchLockedButton';
 import { TrackedCommunityLink } from '@/components/analytics/PublicAnalytics';
+import { getFeaturedExperiment, isPrelaunchBrandMode } from '@/lib/brand/experiments';
+import { ExperimentStatus } from '@/components/brand/ExperimentStatus';
 import {
   ArrowUpRight,
   Check,
-  FlaskConical,
   Minus,
   Send,
 } from 'lucide-react';
 
 export function formatTokenAmountDisplay(rawString: string, decimals = TOKEN_DECIMALS): string {
+  const tokenLabel = isPrelaunchBrandMode() ? 'EXP01' : '$GGOAT';
   try {
     const tokens = Number(BigInt(rawString)) / Math.pow(10, decimals);
     if (tokens >= 1_000_000) {
       const val = tokens / 1_000_000;
-      return `${val.toFixed(1)}M $H42`;
+      return `${val.toFixed(1)}M ${tokenLabel}`;
     }
     if (tokens >= 1_000) {
       const val = tokens / 1_000;
-      return `${val.toFixed(1)}K $H42`;
+      return `${val.toFixed(1)}K ${tokenLabel}`;
     }
-    return `${tokens.toFixed(1)} $H42`;
+    return `${tokens.toFixed(1)} ${tokenLabel}`;
   } catch {
-    return '1.2M $H42';
+    return `1.2M ${tokenLabel}`;
   }
 }
 
@@ -53,62 +55,67 @@ interface MatrixRow {
   pro: boolean | string;
 }
 
-const COMPARISON_MATRIX: MatrixRow[] = [
-  {
-    feature: 'Public CA Scanner (no wallet or $H42 required)',
-    free: true,
-    member: true,
-    pro: true,
-  },
-  {
-    feature: 'Public Track Record & Performance Ledger',
-    free: true,
-    member: true,
-    pro: true,
-  },
-  {
-    feature: 'Community Reward Social Raids & Airdrops',
-    free: true,
-    member: true,
-    pro: true,
-  },
-  {
-    feature: 'Standard Alpha Calls',
-    free: false,
-    member: 'First & last of each 5-post cohort (40%)',
-    pro: 'All (100%)',
-  },
-  {
-    feature: 'Telegram Signal Delivery',
-    free: 'Public Channel',
-    member: 'Selected cohort alerts (40%)',
-    pro: 'All Alpha & MAX Alpha alerts',
-  },
-  {
-    feature: 'MAX Alpha',
-    free: false,
-    member: false,
-    pro: true,
-  },
-  {
-    feature: 'Submit Alpha',
-    free: false,
-    member: false,
-    pro: true,
-  },
-  {
-    feature: 'Automated Take-Profit & Stop-Loss Push Alerts',
-    free: false,
-    member: 'Selected cohort alerts',
-    pro: true,
-  },
-  {
-    feature: 'Eligibility Requirement',
-    free: 'Free ($0)',
-    member: 'Hold $25 $H42',
-    pro: 'Stake $100 $H42 for 60 days',
-  },
-];
+function getComparisonMatrix(prelaunch: boolean): MatrixRow[] {
+  const tokenLabel = prelaunch ? 'qualifying access token' : '$GGOAT';
+  return [
+    {
+      feature: prelaunch
+        ? 'Public CA Analyst (no wallet or membership required)'
+        : 'Public CA Analyst (no wallet or $GGOAT required)',
+      free: true,
+      member: true,
+      pro: true,
+    },
+    {
+      feature: 'Public Track Record & Performance Ledger',
+      free: true,
+      member: true,
+      pro: true,
+    },
+    {
+      feature: 'Community Reward Social Raids & Airdrops',
+      free: true,
+      member: true,
+      pro: true,
+    },
+    {
+      feature: 'Standard Alpha Calls',
+      free: false,
+      member: 'First & last of each 5-post cohort (40%)',
+      pro: 'All (100%)',
+    },
+    {
+      feature: 'Telegram Signal Delivery',
+      free: 'Public Channel',
+      member: 'Selected cohort alerts (40%)',
+      pro: 'All Alpha & MAX Alpha alerts',
+    },
+    {
+      feature: 'MAX Alpha',
+      free: false,
+      member: false,
+      pro: true,
+    },
+    {
+      feature: 'Submit Alpha',
+      free: false,
+      member: false,
+      pro: true,
+    },
+    {
+      feature: 'Automated Take-Profit & Stop-Loss Push Alerts',
+      free: false,
+      member: 'Selected cohort alerts',
+      pro: true,
+    },
+    {
+      feature: 'Eligibility Requirement',
+      free: 'Free ($0)',
+      member: prelaunch ? 'Hold $25 USD equivalent' : `Hold $25 ${tokenLabel}`,
+      pro: prelaunch ? 'Stake $100 USD for 60 days' : `Stake $100 ${tokenLabel} for 60 days`,
+    },
+  ];
+}
 
 export async function TierSection() {
   let memberTokenFormatted = '';
@@ -143,10 +150,15 @@ export async function TierSection() {
   });
 
   const communityUrl = process.env.NEXT_PUBLIC_COMMUNITY_TG_URL?.trim() || SOCIAL_LINKS.telegram;
+  const prelaunch = isPrelaunchBrandMode();
+  const exp01 = getFeaturedExperiment();
+  const comparisonMatrix = getComparisonMatrix(prelaunch);
   const freeCtaDisabled = false;
 
   const freeFeatures = [
-    'Free Public CA Scanner (no wallet or $H42 required)',
+    prelaunch
+      ? 'Free Public CA Analyst (no wallet or pass required)'
+      : 'Free Public CA Analyst (no wallet or $GGOAT required)',
     'Closed calls + P&L ledger',
     'Public results channel',
     'Community Social Raids',
@@ -179,44 +191,59 @@ export async function TierSection() {
             Choose your access
           </h2>
           <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
-            The Public CA Scanner is free for everyone — no wallet, membership, or $H42 required. Hold $25 $H42 for Member access or stake $100 $H42 for 60 days to unlock PRO.
+            {prelaunch
+              ? 'The Public CA Analyst is free for everyone — no wallet or membership required. Member access requires a $25 USD qualifying wallet balance and PRO requires a $100 USD 60-day StakePoint lock once EXP01 launches.'
+              : 'The Public CA Analyst is free for everyone — no wallet, membership, or $GGOAT required. Hold $25 $GGOAT for Member access or stake $100 $GGOAT for 60 days to unlock PRO.'}
           </p>
         </div>
 
         {/* Unified Cards Grid */}
         <div className="rounded-card bg-surface border border-default p-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left Column (4 cols): $H42 Intro Text & Buy Actions */}
+            {/* Left Column (4 cols): EXP01 Expedition Pass Info & Actions */}
             <div className="lg:col-span-4 space-y-6 lg:pr-2">
-              <div className="inline-flex items-center gap-2 px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300 font-sans text-[10px] font-semibold uppercase tracking-[0.05em]">
-                <FlaskConical className="w-3.5 h-3.5" />
-                <span>OFFICIAL LAB PASS</span>
-              </div>
+              <ExperimentStatus id={exp01.id} status={exp01.status} compact />
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-sans text-xs font-bold uppercase tracking-wider text-text-secondary">
-                    REQUIRED WALLET BALANCE
+                    {prelaunch ? 'EXPERIMENT ACCESS KEY' : 'REQUIRED WALLET BALANCE'}
                   </div>
                   <MarketDataBadge item={provenanceItem} />
                 </div>
-                <div className="font-sans text-4xl sm:text-5xl font-black text-text-primary tracking-tight tnum">
-                  <span className="text-mint-400 font-extrabold">$H42</span>
+                <div className="font-sans text-3xl sm:text-4xl font-black text-text-primary tracking-tight tnum">
+                  <span className="text-mint-400 font-extrabold">
+                    {prelaunch ? 'EXP01 SEALED' : 'EXP01 $GGOAT LIVE'}
+                  </span>
                 </div>
                 <p className="font-sans text-sm text-text-secondary leading-relaxed pt-1">
-                  Hold at least <strong className="text-mint-400">$25 $H42</strong> from contract{' '}
-                  <span className="font-mono text-xs text-text-primary break-all">
-                    {GENESIS_MINT}
-                  </span>{' '}
-                  in your wallet for Member access, or stake <strong className="text-mint-400">$100 $H42 for 60 days</strong> on StakePoint for full PRO access.
+                  {prelaunch ? (
+                    <>
+                      Member access requires holding at least{' '}
+                      <strong className="text-mint-400">$25 USD</strong> of the EXP01 access token
+                      once unsealed, or staking{' '}
+                      <strong className="text-mint-400">$100 USD for 60 days</strong> on StakePoint
+                      for full PRO access. Token details publish exclusively at launch.
+                    </>
+                  ) : (
+                    <>
+                      Hold at least <strong className="text-mint-400">$25 $GGOAT</strong> from contract{' '}
+                      <span className="font-mono text-xs text-text-primary break-all">
+                        {GENESIS_MINT}
+                      </span>{' '}
+                      in your wallet for Member access, or stake{' '}
+                      <strong className="text-mint-400">$100 $GGOAT for 60 days</strong> on StakePoint
+                      for full PRO access.
+                    </>
+                  )}
                 </p>
               </div>
 
               {/* Action Buttons */}
               <div className="pt-2 space-y-3">
                 {BUY_LOCK ? (
-                  <LaunchLockedButton className="w-full h-12 px-6 rounded-input font-sans font-black text-sm uppercase tracking-wide flex items-center justify-center gap-2">
-                    <span>BUY $H42 ON PUMP.FUN</span>
+                  <LaunchLockedButton className="w-full h-12 px-6 rounded-input font-mono font-black text-xs sm:text-sm uppercase tracking-wide flex items-center justify-center gap-2">
+                    <span>EXP01 SEALED · AVAILABLE AT LAUNCH</span>
                   </LaunchLockedButton>
                 ) : (
                   <a
@@ -225,7 +252,7 @@ export async function TierSection() {
                     rel="noreferrer"
                     className="w-full h-12 px-6 rounded-input bg-transparent hover:bg-mint-900/40 active:bg-mint-900/60 text-mint-400 border border-accent hover:border-mint-500 font-sans font-medium text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer tl-focus-ring"
                   >
-                    <span>BUY $H42 ON PUMP.FUN</span>
+                    <span>BUY $GGOAT ON PUMP.FUN</span>
                     <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
                   </a>
                 )}
@@ -259,14 +286,18 @@ export async function TierSection() {
               {/* MEMBER */}
               <TierCard
                 name="Member"
-                priceLabel="$25 $H42 held"
+                priceLabel={prelaunch ? '$25 USD held' : '$25 $GGOAT held'}
                 subtitle="40% cohort access · No wait"
                 thresholdLabel={
-                  hasLiveTokenEstimate
+                  !prelaunch && hasLiveTokenEstimate
                     ? `≈ ${memberTokenFormatted} (live estimate)`
                     : 'Checked live in USD at verification'
                 }
-                thresholdNote="Varies with live $H42 market price — verified on-chain from your Solana wallet balance."
+                thresholdNote={
+                  prelaunch
+                    ? 'Varies with live market price — verified on-chain from your Solana wallet balance after launch.'
+                    : 'Varies with live $GGOAT market price — verified on-chain from your Solana wallet balance.'
+                }
                 features={memberFeatures}
                 ctaLabel="CHECK ACCESS"
                 ctaHref="/dashboard"
@@ -280,14 +311,16 @@ export async function TierSection() {
                 priceLabel="$100 staked"
                 subtitle="60-day StakePoint lock · Full Alpha & MAX Alpha"
                 thresholdLabel={
-                  hasLiveTokenEstimate
+                  !prelaunch && hasLiveTokenEstimate
                     ? `≈ ${proTokenFormatted} at deposit (est.)`
                     : 'Evaluated in USD at deposit time'
                 }
                 thresholdNote={
                   stakePoolLive
                     ? 'Active StakePoint pool requires $100 deposit-time value and ≥ 60-day lock. Withdrawal or balance reduction revokes PRO.'
-                    : 'StakePoint pool launches alongside $H42. Withdrawal, closure, or drop below threshold revokes PRO.'
+                    : prelaunch
+                    ? 'StakePoint pool unlocks once EXP01 launches. Withdrawal, closure, or drop below threshold revokes PRO.'
+                    : 'StakePoint pool launches alongside $GGOAT. Withdrawal, closure, or drop below threshold revokes PRO.'
                 }
                 features={proFeatures}
                 ctaLabel={stakePoolLive ? 'Stake on StakePoint' : 'Check PRO eligibility'}
@@ -323,7 +356,7 @@ export async function TierSection() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle font-sans text-xs">
-                {COMPARISON_MATRIX.map((row, idx) => (
+                {comparisonMatrix.map((row, idx) => (
                   <tr key={idx} className="hover:bg-elevated transition-colors">
                     <td className="py-3.5 px-6 font-medium text-text-primary">{row.feature}</td>
 
@@ -391,7 +424,7 @@ export async function TierSection() {
 
           {/* Mobile Stacked Cards Comparison */}
           <div className="md:hidden space-y-3">
-            {COMPARISON_MATRIX.map((row, idx) => (
+            {comparisonMatrix.map((row, idx) => (
               <div
                 key={idx}
                 className="p-5 rounded-card bg-surface border border-default space-y-2.5 font-sans text-xs"
@@ -465,14 +498,16 @@ export async function TierSection() {
         </div>
 
         {/* Footnote */}
-        {hasLiveTokenEstimate && recalculatedAt ? (
+        {!prelaunch && hasLiveTokenEstimate && recalculatedAt ? (
           <p className="text-center font-sans text-xs text-text-secondary max-w-xl mx-auto pt-2 leading-relaxed">
-            Estimated $H42 token quantities reflect the latest available oracle quote ({priceSource.toUpperCase()} · updated{' '}
+            Estimated $GGOAT token quantities reflect the latest available oracle quote ({priceSource.toUpperCase()} · updated{' '}
             {formatDate(recalculatedAt)}), are not fixed token amounts, and are verified in USD on-chain at check or deposit time.
           </p>
         ) : (
           <p className="text-center font-sans text-xs text-text-secondary max-w-xl mx-auto pt-2 leading-relaxed">
-            Live $H42 market pricing is currently unavailable. Token quantities are never fixed in advance and require live on-chain/oracle USD verification at eligibility check or StakePoint deposit time.
+            {prelaunch
+              ? 'Token quantities are never fixed in advance. Access thresholds are evaluated live in USD on-chain at eligibility check or StakePoint deposit time once EXP01 launches.'
+              : 'Live $GGOAT market pricing is currently unavailable. Token quantities are never fixed in advance and require live on-chain/oracle USD verification at eligibility check or StakePoint deposit time.'}
           </p>
         )}
       </div>

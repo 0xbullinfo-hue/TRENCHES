@@ -57,6 +57,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   const isUnlocked = isUnlockedOverride ?? context?.isUnlocked ?? false;
   const cryptoVerified =
     isVerified ?? context?.authSession?.cryptoVerified ?? Boolean(connected && isUnlocked);
+  const isAdmin = Boolean(cryptoVerified && context?.authSession?.isAdmin);
   const isPro = Boolean(cryptoVerified && context?.tier?.id === 'PRO');
   const isMember = Boolean(cryptoVerified && (context?.tier?.id === 'LAB_MEMBER' || isUnlocked));
   const telegramConnected =
@@ -94,7 +95,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   // 5 synchronized steps (never report wallet verification completed before cryptoVerified === true):
   const step1Done = Boolean(connected && activeWallet);
   const step2Done = Boolean(connected && cryptoVerified);
-  const step3Done = isMember || isPro;
+  const step3Done = isMember || isPro || isAdmin;
   const step4Done = Boolean(cryptoVerified && telegramConnected);
   const step5Done = Boolean(alphaExplored);
 
@@ -217,29 +218,29 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
           )}
         </div>
 
-        {/* Step 3: Membership / Staking / PRO */}
+        {/* Step 3: Membership / Staking / PRO (Admin exempt from balance verification) */}
         <div className="p-3 rounded-input bg-surface border border-default space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-text-secondary font-semibold">STEP 3</span>
-            {isPro ? (
-              <CheckCircle2 className="w-4 h-4 text-mint-400" aria-hidden="true" />
-            ) : step3Done ? (
+            {isAdmin || isPro || step3Done ? (
               <CheckCircle2 className="w-4 h-4 text-mint-400" aria-hidden="true" />
             ) : (
               <Circle className="w-4 h-4 text-text-secondary" aria-hidden="true" />
             )}
           </div>
           <div className="font-semibold text-text-primary font-sans text-xs">
-            Hold ~$25 in $H42 / Stake for Pro ($100, 60d)
+            {isAdmin ? 'Admin Access Granted' : 'Hold ~$25 in $H42 / Stake for Pro ($100, 60d)'}
           </div>
           <p className="font-sans text-xs text-text-secondary">
-            {isPro
+            {isAdmin
+              ? 'Full Dashboard & Telegram access active — no $H42 balance check required.'
+              : isPro
               ? 'Pro tier unlocked (all Alpha Calls, MAX Alpha & Submit Alpha).'
               : step3Done
               ? 'Member active — stake $100 for 60 days for PRO.'
               : 'Hold ~$25 for Member or stake $100 for 60 days for PRO.'}
           </p>
-          {!isPro && (
+          {!isAdmin && !isPro && (
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               {!step3Done && (
                 BUY_LOCK ? (

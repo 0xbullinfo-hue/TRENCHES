@@ -320,7 +320,8 @@ test('Phase 2 [4/5]: TelegramVerificationCard shows ADMIN + real tier without fa
   try {
     await view.flush(40);
     const text = view.container.textContent || '';
-    assert.ok(text.includes('ADMIN · FREE — Not Qualified'), `Expected honest Free+Admin label, got: ${text}`);
+    assert.ok(text.includes('ADMIN — Full Access Verified'), `Expected Admin full access label, got: ${text}`);
+    assert.ok(!text.includes('Not Qualified'), 'Admin must NEVER display Not Qualified on Telegram card');
     assert.ok(!text.includes('PRO — Verified'), 'Free Admin must NEVER display PRO — Verified on Telegram card');
   } finally {
     await view.unmount();

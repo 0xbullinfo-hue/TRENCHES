@@ -60,29 +60,31 @@ async function mount(element) {
 
 const ROOT = path.resolve(process.cwd());
 
-test('Phase 5 Stage 2A [1/5]: Hero uses WebP mascot and preserves copy + compact mobile badge strip', async () => {
-  const webpPath = path.join(ROOT, 'public', 'images', 'trenchlabs-hero.webp');
-  assert.ok(fs.existsSync(webpPath), 'public/images/trenchlabs-hero.webp must exist');
-  assert.ok(
-    fs.statSync(webpPath).size < 200_000,
-    'Hero WebP must remain under 200 KB'
-  );
+test('Phase 5 Stage 2A [1/5]: Hero uses WebP Greg artwork and preserves copy + CA Analyst', async () => {
+  const heroPath = path.join(ROOT, 'public', 'images', 'brand', 'greg', 'greg-hero.webp');
+  const rockPath = path.join(ROOT, 'public', 'images', 'brand', 'the-rock-climb.webp');
+  for (const p of [heroPath, rockPath]) {
+    assert.ok(fs.existsSync(p), `${path.basename(p)} must exist under public/images/brand`);
+    assert.ok(fs.statSync(p).size < 260_000, `${path.basename(p)} must remain under 260 KB`);
+  }
 
   const mounted = await mount(React.createElement(HeroTerminal));
   try {
-    const heroImg = mounted.container.querySelector('img');
-    assert.ok(heroImg, 'Hero mascot image must render');
+    const imgs = Array.from(mounted.container.querySelectorAll('img'));
+    assert.ok(imgs.length >= 1, 'Hero Greg image must render');
     assert.ok(
-      String(heroImg.getAttribute('src') || '').includes('trenchlabs-hero.webp'),
-      'Hero image src must use trenchlabs-hero.webp'
+      imgs.some((img) => String(img.getAttribute('src') || '').includes('greg-hero.webp')),
+      'Hero src must use greg-hero.webp'
     );
 
     const text = mounted.container.textContent || '';
-    assert.ok(text.includes('TOKEN:$H42'));
-    assert.ok(text.includes('SCANNER:FREE PUBLIC ACCESS'));
-    assert.ok(text.includes('PLATFORM:RESEARCH INCUBATOR'));
-    assert.ok(text.includes('A research platform for on-chain communities'));
-    assert.ok(text.includes('Check access requirements'));
+    assert.ok(text.includes('GRINDING'));
+    assert.ok(text.includes('GOAT'));
+    assert.ok(text.includes('OF ALL TIME'));
+    assert.ok(text.includes('Every hodler forms the herd.'));
+    assert.ok(text.includes('Follow X'));
+    assert.ok(text.includes('Meet Greg'));
+    assert.ok(text.includes('CA ANALYST'));
   } finally {
     await mounted.unmount();
   }

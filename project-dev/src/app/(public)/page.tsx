@@ -1,45 +1,85 @@
 import React from 'react';
-import { ErrorBoundary } from '@/components/ErrorBoundary';
+import type { Metadata } from 'next';
 import { HeroTerminal } from '@/components/HeroTerminal';
-import { HowItWorksSection } from '@/components/landing/HowItWorksSection';
-import { PipelineGrid } from '@/components/PipelineGrid';
-import { AlphaIntelligencePreview } from '@/components/landing/AlphaIntelligencePreview';
-import { TierSection } from '@/components/landing/TierSection';
-import { PerformanceTrustSection } from '@/components/landing/PerformanceTrustSection';
-import { CommunitySection } from '@/components/landing/CommunitySection';
-import { getHomepagePipelineEntries } from '@/server/ledger';
+import { MeetGregSection } from '@/components/landing/MeetGregSection';
+import { HowToBuySection } from '@/components/landing/HowToBuySection';
+import { StickerWallSection } from '@/components/landing/StickerWallSection';
+import { RoadmapFaqSection } from '@/components/landing/RoadmapFaqSection';
+import { ReadyToClimbCta } from '@/components/landing/ReadyToClimbCta';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { getAllExperiments } from '@/lib/experiments/data';
+import { canonicalUrl } from '@/lib/seo/config';
+import { buildHomeJsonLd } from '@/lib/seo/structured-data';
+import { POST_LAUNCH } from '@/lib/config/token';
 
 export const revalidate = 60;
 
-export default async function LandingPage() {
-  const resolvedEntries = await getHomepagePipelineEntries(4);
+export const metadata: Metadata = {
+  title: POST_LAUNCH
+    ? '$GGOAT | Greg the Grinding Goat — TRENCHLABS EXP01'
+    : 'TRENCHLABS | Greg the Grinding Goat — EXP01–EXP50',
+  description: POST_LAUNCH
+    ? 'Meet Greg the Grinding Goat, join the Herd community, and explore $GGOAT alongside the EXP01–EXP50 TRENCHLABS public experiment series.'
+    : 'TRENCHLABS is built around Greg the Grinding Goat, the Herd, The Rock, and a series of 50 public experiments (EXP01–EXP50). Fifty experiments. One direction: up the rock.',
+  alternates: {
+    canonical: canonicalUrl('/'),
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+  openGraph: {
+    title: POST_LAUNCH
+      ? '$GGOAT | Greg the Grinding Goat — TRENCHLABS EXP01'
+      : 'TRENCHLABS | Greg the Grinding Goat — EXP01–EXP50',
+    description:
+      'TRENCHLABS is built around Greg the Grinding Goat, the Herd, and the EXP01–EXP50 public experiment series.',
+    url: canonicalUrl('/'),
+    type: 'website',
+    images: [
+      {
+        url: canonicalUrl('/images/brand/banners/hero-desktop.webp'),
+        width: 1200,
+        height: 900,
+        alt: 'Greg the Grinding Goat climbing The Rock with Pip and the Herd',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: POST_LAUNCH
+      ? '$GGOAT | Greg the Grinding Goat — TRENCHLABS EXP01'
+      : 'TRENCHLABS | Greg the Grinding Goat — EXP01–EXP50',
+    description:
+      'TRENCHLABS is built around Greg the Grinding Goat, the Herd, and the EXP01–EXP50 experiment series.',
+    images: [canonicalUrl('/images/brand/banners/hero-desktop.webp')],
+  },
+};
+
+export default function LandingPage() {
+  const roadmapExperiments = getAllExperiments().slice(0, 3);
 
   return (
-    <div className="flex flex-col bg-canvas text-text-primary">
-      {/* 1. Hero Section & Trust Metrics */}
+    <div className="flex flex-col bg-[#F7F0D9] text-[#142015]">
+      <JsonLd data={buildHomeJsonLd()} />
+
+      {/* 1. Meme-First Hero ($GGOAT, Greg Rock Climb, CA Status, Public CA Analyst) */}
       <HeroTerminal />
 
-      {/* 2. How The Lab Works (4-Stage Process) */}
-      <HowItWorksSection />
+      {/* 2. Meet Greg (#about) & The Rock (#the-rock) */}
+      <MeetGregSection />
 
-      {/* 3. Incubator Pipeline (Authoritative Resolved Calls or Illustrative Preview) */}
-      <PipelineGrid resolvedEntries={resolvedEntries} />
+      {/* 3. How to Buy ($GGOAT / #buy) */}
+      <HowToBuySection />
 
-      {/* 4. Alpha Intelligence Preview (Anatomy of a Trade Call) */}
-      <AlphaIntelligencePreview />
+      {/* 4. Herd Sticker Wall (#stickers) */}
+      <StickerWallSection />
 
-      {/* 5. Access Tiers & Feature Matrix */}
-      <ErrorBoundary panelName="Membership Tiers">
-        <TierSection />
-      </ErrorBoundary>
+      {/* 5. EXP Roadmap (#roadmap) & FAQ Accordion (#faq) */}
+      <RoadmapFaqSection roadmapExperiments={roadmapExperiments} />
 
-      {/* 6. Performance & Trust (Verified Ledger Statistics & Disclosures) */}
-      <ErrorBoundary panelName="Performance & Trust">
-        <PerformanceTrustSection />
-      </ErrorBoundary>
-
-      {/* 7. Community Conversion (Build with the Lab) */}
-      <CommunitySection />
+      {/* 6. Final CTA Band */}
+      <ReadyToClimbCta />
     </div>
   );
 }

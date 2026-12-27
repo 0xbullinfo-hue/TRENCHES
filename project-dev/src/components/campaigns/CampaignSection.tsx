@@ -34,7 +34,7 @@ import {
   INITIATION_STORAGE_KEY,
   type InitiationRecord,
 } from './SocialInitiationCard';
-import { Gift, Lock, RefreshCw, Sparkles } from 'lucide-react';
+import { Lock, RefreshCw, Sparkles } from 'lucide-react';
 
 interface CampaignSectionProps {
   userWallet?: string | null;
@@ -192,21 +192,11 @@ export const CampaignSection: React.FC<CampaignSectionProps> = ({
         onComplete={handleCompleteInitiation}
       />
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <span className="px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 text-text-secondary font-mono text-[10px] font-semibold uppercase tracking-[0.05em] inline-flex items-center gap-1.5">
-            <Gift className="w-3.5 h-3.5 text-text-secondary" />
-            <span>COMMUNITY REWARD RAIDS ({campaigns.length})</span>
-          </span>
-          <span className="font-sans text-xs text-text-secondary hidden sm:inline">
-            Run X campaigns, retweet official announcements, and claim verified airdrops (Open to all Free, Member &amp; Pro holders)
-          </span>
-        </div>
-
+      <div className="flex items-center justify-end">
         <button
           type="button"
           onClick={handleRefresh}
-          className="inline-flex items-center gap-1 text-xs font-mono text-mint-400 hover:text-mint-300 self-start sm:self-auto cursor-pointer transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 rounded"
+          className="inline-flex items-center gap-1 text-xs font-mono text-mint-400 hover:text-mint-300 cursor-pointer transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 rounded"
           title="Refresh campaigns"
         >
           <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />

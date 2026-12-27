@@ -175,7 +175,7 @@ test('V1.4 Watchlist [2/5]: AlphaCallCard renders ALPHA with full trading fields
     assert.ok(text.includes('PROFIT ✓'));
     assert.ok(text.includes('ENTRY MC'));
     assert.ok(text.includes('RISK RATIO'));
-    assert.ok(text.includes('STOP LOSS'));
+    assert.ok(text.includes('INVALIDATION (SL)'));
     assert.ok(text.includes('TARGET TP'));
   } finally {
     await mounted.unmount();

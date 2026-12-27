@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { BUY_LOCK } from '@/lib/config';
 import { Compass, LineChart, ShieldCheck, Users } from 'lucide-react';
 
 const STAGES = [
@@ -23,14 +24,15 @@ const STAGES = [
     title: 'TRACK',
     icon: ShieldCheck,
     description:
-      'Monitor market movement, real-time data freshness, and historical outcomes logged transparently on the verified performance ledger.',
+      'Monitor market movement, real-time data freshness, and historical outcomes logged transparently on the verified field ledger.',
   },
   {
     step: '04',
     title: 'PARTICIPATE',
     icon: Users,
-    description:
-      'Join community activities, submit proof for Social Raids to earn airdrops, and unlock tier-based research privileges via $H42.',
+    description: BUY_LOCK
+      ? 'Climb with the herd, participate in community raids, and unlock verified lab research tiers when EXP01 unseals.'
+      : 'Join community expeditions, submit proof for Social Raids, and unlock tier-based research privileges via $GGOAT.',
   },
 ];
 

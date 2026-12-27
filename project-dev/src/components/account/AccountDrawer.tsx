@@ -67,6 +67,9 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
     connectWallet,
     switchWallet,
     disconnectDemoOrWallet,
+    pendingLogout,
+    logoutError,
+    retryPendingLogout,
   } = genesis;
 
   const [campaignsState, setCampaignsState] = useState<{
@@ -329,11 +332,19 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
     tabRefs.current[nextTab.id]?.focus();
   };
 
-  const resolvedTierIdForDigest = isPro ? 'PRO' : isMember ? 'LAB_MEMBER' : 'LOCKED';
+  const isVerifiedAdmin = Boolean(
+    authSession.walletConnected &&
+      authSession.cryptoVerified &&
+      (authSession.isAdmin || isAdmin)
+  );
+  const resolvedTierIdForDigest =
+    isPro || isVerifiedAdmin ? 'PRO' : isMember ? 'LAB_MEMBER' : 'LOCKED';
   const onboardingComplete =
     drawer.onboardingDismissed ||
     (authSession.cryptoVerified &&
-      (authSession.onboardingComplete || (isUnlocked && authSession.tier === 'pro')));
+      (authSession.onboardingComplete ||
+        isVerifiedAdmin ||
+        (isUnlocked && authSession.tier === 'pro')));
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -621,6 +632,30 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                   </div>
                 )}
 
+                {pendingLogout && (
+                  <div
+                    role="alert"
+                    data-testid="pending-logout-alert"
+                    className="rounded-input bg-status-error/10 border border-status-error/30 p-3 space-y-2"
+                  >
+                    <p className="font-sans text-xs text-status-error leading-snug">
+                      {logoutError || 'Logout pending — server session remains active until revocation succeeds.'}
+                    </p>
+                    {retryPendingLogout && (
+                      <Button
+                        type="button"
+                        theme="ink"
+                        variant="secondary"
+                        size="sm"
+                        data-testid="retry-logout-btn"
+                        onClick={() => void retryPendingLogout()}
+                      >
+                        Retry Logout
+                      </Button>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   {!connected ? (
                     <Button
@@ -656,7 +691,7 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                         className="text-text-secondary hover:text-status-error"
                       >
                         <LogOut className="w-3.5 h-3.5" />
-                        <span>Disconnect</span>
+                        <span>{pendingLogout ? 'Retry Disconnect' : 'Disconnect'}</span>
                       </Button>
                     </>
                   )}
@@ -772,14 +807,18 @@ export const AccountDrawer: React.FC<AccountDrawerProps> = ({
                     </span>
                   </li>
                   <li className="flex items-center gap-2 text-text-secondary">
-                    {authSession.walletConnected && (authSession.tier === 'member' || authSession.tier === 'pro') ? (
+                    {isVerifiedAdmin ||
+                    (authSession.walletConnected &&
+                      (authSession.tier === 'member' || authSession.tier === 'pro')) ? (
                       <CheckCircle2 className="w-3.5 h-3.5 text-mint-400 shrink-0" aria-hidden="true" />
                     ) : (
                       <Circle className="w-3.5 h-3.5 text-text-secondary shrink-0" aria-hidden="true" />
                     )}
                     <span>
-                      3. Member holding or PRO stake{' '}
-                      {authSession.tier !== 'pro' && (
+                      {isVerifiedAdmin
+                        ? '3. Admin access active (no $H42 balance required)'
+                        : '3. Member holding or PRO stake '}
+                      {!isVerifiedAdmin && authSession.tier !== 'pro' && (
                         <button
                           type="button"
                           onClick={() => navigateTo('STAKE')}

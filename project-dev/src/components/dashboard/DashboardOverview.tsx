@@ -135,6 +135,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     hasExpiredProStake ?? genesis?.hasExpiredProStake ?? false;
   const resolvedHasPublishedAlpha =
     hasPublishedAlpha ?? genesis?.hasPublishedAlpha ?? false;
+  const legacySessionRejected = Boolean(genesis?.legacySessionRejected);
 
   const [storedDismissedMap, setStoredDismissedMap] = useState<Record<string, string[]>>({});
   const walletDismissalScope = resolvedWallet?.trim().toLowerCase() || 'guest';
@@ -257,16 +258,22 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   );
 
   const showVerifyBanner = model.showVerificationBanner && Boolean(onVerifyWallet);
-  const isVerifiedEntitled =
-    effectiveAuthSession.walletConnected &&
-    effectiveAuthSession.cryptoVerified &&
-    (effectiveAuthSession.tier === 'member' || effectiveAuthSession.tier === 'pro');
-  const isVerifiedPro = isVerifiedEntitled && effectiveAuthSession.tier === 'pro';
   const isVerifiedAdmin = Boolean(
     effectiveAuthSession.walletConnected &&
       effectiveAuthSession.cryptoVerified &&
       effectiveAuthSession.isAdmin
   );
+  const isVerifiedEntitled =
+    effectiveAuthSession.walletConnected &&
+    effectiveAuthSession.cryptoVerified &&
+    (effectiveAuthSession.tier === 'member' ||
+      effectiveAuthSession.tier === 'pro' ||
+      isVerifiedAdmin);
+  const isVerifiedPro =
+    effectiveAuthSession.walletConnected &&
+    effectiveAuthSession.cryptoVerified &&
+    effectiveAuthSession.tier === 'pro';
+  const isPendingAdminWallet = Boolean(isAdmin || genesis?.isAdmin);
   const expiryCountdown = effectiveAuthSession.cryptoVerified
     ? formatMembershipCountdown(effectiveAuthSession.tierExpiresAt)
     : null;
@@ -337,7 +344,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                       : 'Wallet Signature Required'}
                 </div>
                 <p className="font-sans text-xs text-text-secondary leading-snug">
-                  Sign a free, read-only verification message in {shortAddress} to check your $H42 balance and load gated research. Signing does not submit a transaction or transfer funds.
+                  {legacySessionRejected
+                    ? `Your previous session expired — sign a free, read-only message in ${shortAddress} to issue a fresh session.`
+                    : isPendingAdminWallet
+                    ? `Sign a free, read-only verification message in ${shortAddress} to authenticate Admin access for the Dashboard and Telegram. No $H42 balance verification is required.`
+                    : `Sign a free, read-only verification message in ${shortAddress} to check your $H42 balance and load gated research. Signing does not submit a transaction or transfer funds.`}
                 </p>
                 <div
                   data-testid="overview-verification-steps"
@@ -354,11 +365,18 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                         : 'bg-graphite-850 border-default text-text-primary'
                     }`}
                   >
-                    2. {isVerifying ? 'Signing & Checking $H42...' : 'Sign Free Message'}
+                    2.{' '}
+                    {isVerifying
+                      ? isPendingAdminWallet
+                        ? 'Signing & Verifying Admin...'
+                        : 'Signing & Checking $H42...'
+                      : 'Sign Free Message'}
                   </span>
                   <span aria-hidden="true">→</span>
                   <span className="px-1.5 py-0.5 rounded bg-graphite-850 border border-default">
-                    3. Verify $H42 &amp; Unlock Access
+                    {isPendingAdminWallet
+                      ? '3. Unlock Dashboard & Telegram Access'
+                      : '3. Verify $H42 & Unlock Access'}
                   </span>
                 </div>
                 {verificationError && (
@@ -416,10 +434,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1.5 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                  <ShieldCheck className="w-3.5 h-3.5 text-mint-400" aria-hidden="true" />
-                  <span>Welcome to the Lab</span>
-                </span>
                 {effectiveAuthSession.walletConnected && shortAddress && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-badge border border-mint-700 bg-mint-900/40 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-mint-300 tabular-nums">
                     <Wallet className="w-3 h-3 text-mint-400" aria-hidden="true" />
@@ -586,7 +600,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             </div>
           </div>
 
-          {genesis && effectiveAuthSession.walletConnected && effectiveAuthSession.cryptoVerified && !isVerifiedPro && (
+          {genesis && effectiveAuthSession.walletConnected && effectiveAuthSession.cryptoVerified && !isVerifiedPro && !isVerifiedAdmin && (
             <ProProgressBar isPro={isVerifiedPro} className="p-4 bg-graphite-850" />
           )}
 
@@ -696,9 +710,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           >
             <div className="space-y-1.5 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
-                  <Gift className="w-3 h-3 text-text-secondary" aria-hidden="true" />
-                  <span>Raids Available ({model.raidsTeaser.activeCount})</span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-badge border border-graphite-600 bg-graphite-750 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
+                  Raids Available ({model.raidsTeaser.activeCount})
                 </span>
                 {raidParticipation && (
                   <span

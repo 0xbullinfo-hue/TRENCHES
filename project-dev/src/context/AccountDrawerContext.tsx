@@ -282,7 +282,9 @@ export function AccountDrawerProvider({
   const onboardingCompleted = Boolean(
     authSession.walletConnected &&
       authSession.cryptoVerified &&
-      (authSession.onboardingComplete || (isUnlocked && authSession.tier === 'pro'))
+      (authSession.onboardingComplete ||
+        authSession.isAdmin ||
+        (isUnlocked && authSession.tier === 'pro'))
   );
   const onboardingDoneOrDismissed = onboardingDismissed || onboardingCompleted;
 

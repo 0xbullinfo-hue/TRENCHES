@@ -663,14 +663,23 @@ test('Audit §5: Persistence failure (unconfigured production store) returns fai
   const { execFileSync } = await import('node:child_process');
   const script = `
     import assert from 'node:assert/strict';
+    import crypto from 'node:crypto';
     import { NextRequest } from 'next/server';
     import { Keypair } from '@solana/web3.js';
-    const { SESSION_COOKIE_NAME, signSession } = await import('./src/server/auth.ts');
     const { GET } = await import('./src/app/api/alpha-submissions/route.ts');
-    const wallet = Keypair.generate().publicKey.toBase58();
+    const kp = Keypair.generate();
+    const wallet = kp.publicKey.toBase58();
+    const ts = Date.now();
+    const msg = ['TrenchLabs Access', 'GET', '/api/alpha-submissions', ts].join('|');
+    const priv = crypto.createPrivateKey({
+      key: Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), Buffer.from(kp.secretKey.slice(0, 32))]),
+      format: 'der',
+      type: 'pkcs8',
+    });
+    const sig = Buffer.from(crypto.sign(null, Buffer.from(msg, 'utf8'), priv)).toString('hex');
     const res = await GET(new NextRequest('http://127.0.0.1:3000/api/alpha-submissions', {
       method: 'GET',
-      headers: { cookie: SESSION_COOKIE_NAME + '=' + signSession(wallet) },
+      headers: { 'x-wallet': wallet, 'x-timestamp': String(ts), 'x-signature': sig },
     }));
     assert.equal(res.status, 503);
     const json = await res.json();

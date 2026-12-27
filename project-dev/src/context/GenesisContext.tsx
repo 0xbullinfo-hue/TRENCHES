@@ -47,6 +47,10 @@ export interface GenesisContextValue {
   authChecking: boolean;
   hasExpiredProStake: boolean;
   hasPublishedAlpha: boolean;
+  legacySessionRejected?: boolean;
+  pendingLogout?: boolean;
+  logoutError?: string | null;
+  retryPendingLogout?: () => Promise<boolean>;
   verificationError: string | null;
   clearVerificationError: () => void;
   refreshAuthSession: () => Promise<AuthSessionState>;
@@ -110,7 +114,7 @@ export interface GenesisContextValue {
   setDemoPreset: (preset: DemoPreset) => void;
   connectWallet: () => void;
   switchWallet: () => void | Promise<void>;
-  disconnectDemoOrWallet: () => Promise<void>;
+  disconnectDemoOrWallet: () => Promise<boolean | void>;
   demoEnabled: boolean;
 }
 
@@ -121,17 +125,35 @@ function GenesisBridge({ children }: { children: React.ReactNode }) {
   const authState = useAuthState();
 
   const disconnectDemoOrWallet = useCallback(async () => {
-    authState.resetAuthState();
-    await walletState.disconnectDemoOrWallet();
+    const cleared = await walletState.disconnectDemoOrWallet();
+    if (cleared !== false) {
+      authState.resetAuthState();
+    }
+    return cleared;
   }, [authState, walletState]);
+
+  const retryPendingLogout = useCallback(async (): Promise<boolean> => {
+    const ok = walletState.retryPendingLogout
+      ? await walletState.retryPendingLogout()
+      : authState.retryPendingLogout
+      ? await authState.retryPendingLogout()
+      : true;
+    if (ok && !walletState.connected) {
+      authState.resetAuthState();
+    }
+    return ok;
+  }, [walletState, authState]);
 
   const value = useMemo<GenesisContextValue>(
     () => ({
       ...walletState,
       ...authState,
+      pendingLogout: Boolean(walletState.pendingLogout || authState.pendingLogout),
+      logoutError: walletState.logoutError ?? authState.logoutError ?? null,
+      retryPendingLogout,
       disconnectDemoOrWallet,
     }),
-    [walletState, authState, disconnectDemoOrWallet]
+    [walletState, authState, retryPendingLogout, disconnectDemoOrWallet]
   );
 
   return <GenesisContext.Provider value={value}>{children}</GenesisContext.Provider>;

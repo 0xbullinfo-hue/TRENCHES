@@ -2,32 +2,43 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useGenesisBalance } from '@/context/GenesisContext';
-import { HexCubeLogo } from '@/components/HexCubeLogo';
 import { Button } from '@/components/ui/Button';
 import { SOCIAL_LINKS, WALLET_LOCK } from '@/lib/config';
+import { getTokenLaunchState, POST_LAUNCH, PRE_LAUNCH, tokenConfig } from '@/lib/config/token';
 import { trackPublicEvent } from '@/lib/analytics/public-events';
-import { ArrowUpRight, LogOut, Menu, Send, Wallet, X } from 'lucide-react';
+import { ArrowUpRight, Lock, LogOut, Menu, Send, Wallet, X } from 'lucide-react';
 
-const LANDING_SECTIONS = [
-  { id: 'hero-section', label: 'HOME' },
-  { id: 'how-it-works', label: 'HOW IT WORKS' },
-  { id: 'pipeline-section', label: 'INCUBATOR' },
-  { id: 'choose-your-access', label: 'MEMBERSHIP' },
+const PRE_LAUNCH_SECTIONS = [
+  { id: 'about', label: 'About' },
+  { id: 'the-rock', label: 'The Rock' },
+  { id: 'roadmap', label: 'Roadmap' },
+  { id: 'faq', label: 'FAQ' },
 ] as const;
+
+const POST_LAUNCH_SECTIONS = [
+  { id: 'about', label: 'About' },
+  { id: 'the-rock', label: 'The Rock' },
+  { id: 'buy', label: '$GGOAT' },
+  { id: 'roadmap', label: 'Roadmap' },
+  { id: 'faq', label: 'FAQ' },
+] as const;
+
+const LANDING_SECTIONS = PRE_LAUNCH ? PRE_LAUNCH_SECTIONS : POST_LAUNCH_SECTIONS;
 
 export const PublicHeader: React.FC = () => {
   const pathname = usePathname();
   const effectivePath =
     pathname ?? (typeof window !== 'undefined' ? window.location.pathname : '/');
   const isHome = effectivePath === '/';
-  const isPerformanceActive = effectivePath === '/ledger';
-  const isScannerActive = effectivePath === '/scanner';
+  const isExperimentsActive = effectivePath === '/experiments' || effectivePath.startsWith('/experiments/');
   const { connected, shortAddress, connectWallet, disconnectDemoOrWallet } = useGenesisBalance();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLocalhost, setIsLocalhost] = useState(false);
-  const [activeSection, setActiveSection] = useState<string>('hero-section');
+  const [activeSection, setActiveSection] = useState<string>('about');
+  const tokenState = getTokenLaunchState();
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -41,6 +52,7 @@ export const PublicHeader: React.FC = () => {
   }, []);
 
   const enableWalletConnect =
+    POST_LAUNCH &&
     !WALLET_LOCK &&
     (isLocalhost ||
       process.env.NODE_ENV !== 'production' ||
@@ -63,7 +75,6 @@ export const PublicHeader: React.FC = () => {
     setMobileMenuOpen(false);
   }, []);
 
-  // Keyboard handling while modal mobile drawer is open: Escape dismissal + strict Tab/Shift+Tab containment
   useEffect(() => {
     if (!mobileMenuOpen) return;
 
@@ -130,7 +141,6 @@ export const PublicHeader: React.FC = () => {
     };
   }, []);
 
-  // Manage modal drawer focus, background inert/aria-hidden isolation, scroll lock, and desktop resize cleanup
   useEffect(() => {
     if (mobileMenuOpen) {
       wasMenuOpenRef.current = true;
@@ -154,7 +164,6 @@ export const PublicHeader: React.FC = () => {
         el.setAttribute('aria-hidden', 'true');
       };
 
-      // Isolate sibling layout regions (skip link, <main>, <footer>) from pointer, keyboard, and AT
       const layoutParent = headerRef.current?.parentElement;
       if (layoutParent) {
         for (const child of Array.from(layoutParent.children)) {
@@ -164,7 +173,6 @@ export const PublicHeader: React.FC = () => {
         }
       }
 
-      // Isolate non-toggle header elements (brand link, wallet/CTA controls) while keeping X toggle clickable
       markInert(headerBrandRef.current);
       if (headerSecondaryActionsRef.current) {
         for (const child of Array.from(headerSecondaryActionsRef.current.children)) {
@@ -199,24 +207,21 @@ export const PublicHeader: React.FC = () => {
         if (rafId !== null && typeof window.cancelAnimationFrame === 'function') {
           window.cancelAnimationFrame(rafId);
         }
-        if (timerId !== null) {
-          globalThis.clearTimeout(timerId);
-        }
+        if (timerId !== null) clearTimeout(timerId);
         document.body.style.overflow = prevOverflow;
-        for (const { el, prevInert, prevAriaHidden } of touchedElements) {
-          if (prevInert === null) el.removeAttribute('inert');
-          else el.setAttribute('inert', prevInert);
-          if (prevAriaHidden === null) el.removeAttribute('aria-hidden');
-          else el.setAttribute('aria-hidden', prevAriaHidden);
-        }
         mq?.removeEventListener?.('change', handleBreakpoint);
         window.removeEventListener('resize', handleResize);
+        for (const entry of touchedElements) {
+          if (entry.prevInert === null) entry.el.removeAttribute('inert');
+          else entry.el.setAttribute('inert', entry.prevInert);
+          if (entry.prevAriaHidden === null) entry.el.removeAttribute('aria-hidden');
+          else entry.el.setAttribute('aria-hidden', entry.prevAriaHidden);
+        }
       };
     } else if (wasMenuOpenRef.current) {
       wasMenuOpenRef.current = false;
       const targetEl = pendingFocusTargetRef.current;
       pendingFocusTargetRef.current = null;
-
       if (targetEl) {
         if (!targetEl.hasAttribute('tabindex')) targetEl.setAttribute('tabindex', '-1');
         targetEl.focus({ preventScroll: true });
@@ -232,7 +237,6 @@ export const PublicHeader: React.FC = () => {
     }
   }, [mobileMenuOpen, closeMobileMenu]);
 
-  // Section Observer & Scroll Tracking on the homepage
   useEffect(() => {
     if (effectivePath !== '/') return;
 
@@ -241,19 +245,11 @@ export const PublicHeader: React.FC = () => {
       const windowHeight = window.innerHeight;
       const docHeight = document.documentElement.scrollHeight;
 
-      // 1. Top of page boundary -> HOME
-      if (scrollY < 80) {
-        return 'hero-section';
-      }
+      if (scrollY < 80) return 'about';
+      if (windowHeight + scrollY >= docHeight - 80) return 'faq';
 
-      // 2. Bottom of page boundary -> MEMBERSHIP (last section)
-      if (windowHeight + scrollY >= docHeight - 80) {
-        return 'choose-your-access';
-      }
-
-      // 3. Focal point scan: check which section covers the focal point (220px below top)
       const focalY = 220;
-      if (typeof document.getElementById !== 'function') return 'hero-section';
+      if (typeof document.getElementById !== 'function') return 'about';
       for (const s of LANDING_SECTIONS) {
         const el = document.getElementById(s.id);
         if (!el) continue;
@@ -263,8 +259,7 @@ export const PublicHeader: React.FC = () => {
         }
       }
 
-      // 4. Fallback: closest section top to focalY
-      let closest = 'hero-section';
+      let closest = 'about';
       let minDistance = Infinity;
       for (const s of LANDING_SECTIONS) {
         const el = document.getElementById(s.id);
@@ -327,8 +322,6 @@ export const PublicHeader: React.FC = () => {
     window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('resize', handleScroll, { passive: true });
     window.addEventListener('popstate', handleScroll);
-
-    // Initial check
     handleScroll();
 
     return () => {
@@ -382,17 +375,17 @@ export const PublicHeader: React.FC = () => {
 
   const getDesktopNavClass = (sectionId: string) => {
     const isActive = isHome && activeSection === sectionId;
-    return `inline-flex items-center justify-center h-10 px-1.5 xl:px-2.5 rounded-input uppercase font-sans text-[11px] xl:text-xs font-extrabold whitespace-nowrap transition-colors tl-focus-ring ${isActive
-        ? 'text-mint-400 font-black bg-elevated border border-accent shadow-none'
-        : 'text-text-secondary hover:text-text-primary hover:bg-elevated border border-transparent'
+    return `inline-flex items-center justify-center h-9 px-3 rounded-[10px] font-sans text-xs font-bold whitespace-nowrap transition-colors tl-focus-ring ${isActive
+        ? 'text-[#142015] bg-[#EEE8D4]'
+        : 'text-[#465547] hover:text-[#142015] hover:bg-[#EEE8D4]/70'
       }`;
   };
 
   const getMobileNavClass = (sectionId: string) => {
     const isActive = isHome && activeSection === sectionId;
-    return `flex items-center h-12 min-h-[44px] px-4 rounded-input font-sans font-bold text-sm uppercase tracking-wider transition-colors tl-focus-ring ${isActive
-        ? 'text-mint-400 font-black bg-elevated border border-accent'
-        : 'text-text-secondary hover:bg-elevated hover:text-text-primary border border-transparent'
+    return `flex items-center h-12 min-h-[44px] px-4 rounded-[10px] font-sans font-bold text-sm transition-colors tl-focus-ring ${isActive
+        ? 'text-[#142015] bg-[#EEE8D4]'
+        : 'text-[#465547] hover:bg-[#EEE8D4] hover:text-[#142015]'
       }`;
   };
 
@@ -404,161 +397,185 @@ export const PublicHeader: React.FC = () => {
   const communityUrl = process.env.NEXT_PUBLIC_COMMUNITY_TG_URL?.trim() || SOCIAL_LINKS.telegram;
 
   return (
-    <header ref={headerRef} className="sticky top-0 z-40 w-full bg-canvas border-b border-default pt-[env(safe-area-inset-top,0px)]">
-      <div className="max-w-[1360px] mx-auto px-3 sm:px-5 xl:px-8 h-16 sm:h-20 flex items-center justify-between gap-1.5 sm:gap-2.5 xl:gap-3">
-        {/* Left: Hex Cube Icon + Bold TrenchLabsHQ Wordmark */}
+    <header
+      ref={headerRef}
+      className="sticky top-0 z-40 w-full bg-[#F7F0D9]/95 backdrop-blur-sm border-b border-[#263B2A]/20 pt-[env(safe-area-inset-top,0px)]"
+    >
+      <div className="max-w-[1360px] mx-auto px-3 sm:px-5 xl:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
+        {/* Left: Clean Brand Emblem + Wordmark (no clutter badges) */}
         <Link
           ref={headerBrandRef}
           href="/"
           onClick={() => closeMobileMenu(false)}
           aria-label="TrenchLabsHQ Home"
-          className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 group rounded-input tl-focus-ring"
+          className="flex items-center gap-2.5 shrink-0 group rounded-[10px] tl-focus-ring"
         >
-          <HexCubeLogo className="w-7 h-7 sm:w-8 sm:h-8 xl:w-9 xl:h-9 shrink-0" />
-          <span className="font-sans font-extrabold tracking-tight text-sm xs:text-base sm:text-lg xl:text-2xl text-text-primary whitespace-nowrap">
-            Trench<span className="text-mint-400">Labs</span>HQ
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-[#263B2A] overflow-hidden bg-[#FFFDF2] shrink-0">
+            <Image
+              src="/images/brand/greg/greg-hero.webp"
+              alt="Greg the Goat crest"
+              width={36}
+              height={36}
+              className="w-full h-full object-cover object-top"
+            />
+          </div>
+          <span className="heading-section font-bold tracking-wide text-base sm:text-xl text-[#142015] whitespace-nowrap">
+            TRENCHLABS<span className="text-[#142015]">HQ</span>
           </span>
         </Link>
 
-        {/* Center: Clean Navigation Menu Tabs (Desktop) */}
+        {/* Center: Navigation Links */}
         <nav
           aria-label="Public Navigation"
-          className="hidden lg:flex items-center gap-0.5 xl:gap-1 font-sans text-[11px] xl:text-xs font-extrabold uppercase tracking-normal"
+          className="hidden lg:flex items-center gap-1 font-sans"
         >
           <Link
-            href="/#hero-section"
-            onClick={(e) => handleSectionNav('hero-section', e)}
-            aria-current={isHome && activeSection === 'hero-section' ? 'location' : undefined}
-            className={getDesktopNavClass('hero-section')}
+            href="/#about"
+            onClick={(e) => handleSectionNav('about', e)}
+            aria-current={isHome && activeSection === 'about' ? 'location' : undefined}
+            className={getDesktopNavClass('about')}
           >
-            HOME
+            About
           </Link>
           <Link
-            href="/#how-it-works"
-            onClick={(e) => handleSectionNav('how-it-works', e)}
-            aria-current={isHome && activeSection === 'how-it-works' ? 'location' : undefined}
-            className={getDesktopNavClass('how-it-works')}
+            href="/#the-rock"
+            onClick={(e) => handleSectionNav('the-rock', e)}
+            aria-current={isHome && activeSection === 'the-rock' ? 'location' : undefined}
+            className={getDesktopNavClass('the-rock')}
           >
-            HOW IT WORKS
+            The Rock
           </Link>
+          {POST_LAUNCH && (
+            <Link
+              href="/#buy"
+              onClick={(e) => handleSectionNav('buy', e)}
+              aria-current={isHome && activeSection === 'buy' ? 'location' : undefined}
+              className={getDesktopNavClass('buy')}
+            >
+              $GGOAT
+            </Link>
+          )}
           <Link
-            href="/#pipeline-section"
-            onClick={(e) => handleSectionNav('pipeline-section', e)}
-            aria-current={isHome && activeSection === 'pipeline-section' ? 'location' : undefined}
-            className={getDesktopNavClass('pipeline-section')}
-          >
-            INCUBATOR
-          </Link>
-          <Link
-            href="/#choose-your-access"
-            onClick={(e) => handleSectionNav('choose-your-access', e)}
-            aria-current={isHome && activeSection === 'choose-your-access' ? 'location' : undefined}
-            className={getDesktopNavClass('choose-your-access')}
-          >
-            MEMBERSHIP
-          </Link>
-          <Link
-            href="/ledger"
-            aria-current={isPerformanceActive ? 'page' : undefined}
-            className={`inline-flex items-center justify-center h-10 px-1.5 xl:px-2.5 rounded-input uppercase font-sans text-[11px] xl:text-xs font-extrabold whitespace-nowrap transition-colors tl-focus-ring ${isPerformanceActive
-                ? 'text-mint-400 font-black bg-elevated border border-accent shadow-none'
-                : 'text-text-secondary hover:text-text-primary hover:bg-elevated border border-transparent'
+            href="/experiments"
+            aria-current={isExperimentsActive ? 'page' : undefined}
+            className={`inline-flex items-center justify-center h-9 px-3 rounded-[10px] uppercase font-sans text-xs font-extrabold whitespace-nowrap transition-colors tl-focus-ring ${isExperimentsActive
+                ? 'text-[#FFFDF2] bg-[#142015]'
+                : 'text-[#142015] hover:bg-[#EEE8D4]'
               }`}
           >
-            PERFORMANCE
+            EXPERIMENTS
           </Link>
           <Link
-            href="/scanner"
-            aria-current={isScannerActive ? 'page' : undefined}
-            className={`inline-flex items-center justify-center h-10 px-1.5 xl:px-2.5 rounded-input uppercase font-sans text-[11px] xl:text-xs font-extrabold whitespace-nowrap transition-colors tl-focus-ring ${isScannerActive
-                ? 'text-mint-400 font-black bg-elevated border border-accent shadow-none'
-                : 'text-text-secondary hover:text-text-primary hover:bg-elevated border border-transparent'
-              }`}
+            href="/#roadmap"
+            onClick={(e) => handleSectionNav('roadmap', e)}
+            aria-current={isHome && activeSection === 'roadmap' ? 'location' : undefined}
+            className={getDesktopNavClass('roadmap')}
           >
-            SCANNER
+            Roadmap
+          </Link>
+          <Link
+            href="/#faq"
+            onClick={(e) => handleSectionNav('faq', e)}
+            aria-current={isHome && activeSection === 'faq' ? 'location' : undefined}
+            className={getDesktopNavClass('faq')}
+          >
+            FAQ
           </Link>
         </nav>
 
-        {/* Right: Community CTA, Wallet Connect & Mobile Hamburger Toggle */}
+        {/* Right: Single Intentional CTA */}
         <div
           ref={headerSecondaryActionsRef}
-          className="flex items-center gap-1.5 sm:gap-2.5 xl:gap-3 shrink-0"
+          className="flex items-center gap-2 shrink-0"
         >
-          {/* Secondary CTA in Header so Landing page maintains single primary bg-mint-400 button in Hero */}
-          <a
-            href={communityUrl}
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => trackPublicEvent('community_click', { placement: 'header' })}
-            className="hidden sm:inline-flex items-center gap-1.5 h-10 px-2 xl:px-3 rounded-input bg-transparent text-mint-400 border border-accent hover:bg-mint-900/40 hover:border-mint-500 active:bg-mint-900/60 font-sans text-xs font-black uppercase tracking-wide transition-colors cursor-pointer shrink-0 tl-focus-ring whitespace-nowrap"
-          >
-            <Send className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
-            <span>JOIN COMMUNITY</span>
-            <ArrowUpRight className="w-3.5 h-3.5 stroke-[2.5] shrink-0" aria-hidden="true" />
-          </a>
-
-          {/* Wallet State: Link verified users to Dashboard, or offer direct Connect / Check Access CTA */}
-          {connected ? (
-            <Link
-              href="/dashboard"
-              prefetch={false}
-              className="h-10 px-2 sm:px-3 xl:px-4 rounded-input bg-surface border border-mint-700 hover:border-mint-500 text-text-primary font-sans text-xs xl:text-sm font-bold uppercase tracking-wide inline-flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer shrink-0 tl-focus-ring whitespace-nowrap"
+          {PRE_LAUNCH ? (
+            <a
+              href={communityUrl}
+              target="_blank"
+              rel="noreferrer"
+              data-testid="header-join-herd"
+              onClick={() => trackPublicEvent('community_click', { placement: 'header' })}
+              className="hidden sm:inline-flex items-center gap-1.5 h-10 px-4 rounded-[10px] bg-[#E67E22] hover:bg-[#D16D16] text-[#142015] border-2 border-[#142015] shadow-sticker font-heading text-xs tracking-[0.5px] uppercase transition-colors shrink-0 tl-focus-ring whitespace-nowrap"
             >
-              <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] text-mint-400 shrink-0" aria-hidden="true" />
-              <span className="hidden xl:inline">DASHBOARD ({shortAddress})</span>
-              <span className="xl:hidden">{shortAddress}</span>
-            </Link>
-          ) : enableWalletConnect ? (
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={connectWallet}
-              className="h-10 px-2.5 sm:px-4 xl:px-5 text-xs xl:text-sm font-black uppercase tracking-wide gap-1.5 sm:gap-2 shrink-0 border border-mint-700 text-mint-400 bg-transparent hover:bg-mint-900/40 hover:border-mint-500"
-              title="Connect Solana Wallet"
-            >
-              <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] shrink-0" aria-hidden="true" />
-              <span>CONNECT WALLET</span>
-            </Button>
+              <Send className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Join the Herd</span>
+            </a>
           ) : (
-            <Link
-              href="/dashboard"
-              prefetch={false}
-              title="Connect your Solana wallet in Dashboard to verify $H42 access"
-              className="h-10 px-2.5 sm:px-3.5 xl:px-4 rounded-input bg-transparent border border-mint-700 hover:bg-mint-900/40 hover:border-mint-500 text-mint-400 font-sans text-[11px] xl:text-xs font-black uppercase tracking-wide inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 tl-focus-ring whitespace-nowrap"
-            >
-              <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] shrink-0" aria-hidden="true" />
-              <span className="hidden xl:inline">CHECK ACCESS</span>
-              <span className="xl:hidden">ACCESS</span>
-            </Link>
+            <>
+              {tokenState.isBuyLive && tokenState.pumpFunUrl ? (
+                <a
+                  href={tokenState.pumpFunUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hidden sm:inline-flex items-center gap-1.5 h-10 px-4 rounded-[10px] bg-[#E67E22] hover:bg-[#D16D16] text-[#142015] border border-[#263B2A]/40 font-sans text-xs font-bold uppercase tracking-wide transition-colors shrink-0 tl-focus-ring whitespace-nowrap"
+                >
+                  <span>Buy {tokenConfig.ticker}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  title="Available once the official Solana contract launches"
+                  className="hidden sm:inline-flex items-center gap-1.5 h-10 px-4 rounded-[10px] bg-[#EEE8D4] text-[#667365] border border-[#263B2A]/25 font-sans text-xs font-bold uppercase tracking-wide cursor-not-allowed shrink-0 whitespace-nowrap"
+                >
+                  <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Buy {tokenConfig.ticker}</span>
+                </button>
+              )}
+
+              {connected ? (
+                <Link
+                  href="/dashboard"
+                  prefetch={false}
+                  className="hidden sm:inline-flex h-10 px-3 rounded-[10px] bg-[#FFFDF2] border border-[#263B2A]/35 hover:bg-[#EEE8D4] text-[#142015] font-mono text-xs font-bold items-center gap-1.5 transition-colors shrink-0 tl-focus-ring"
+                >
+                  <Wallet className="w-3.5 h-3.5 text-[#142015]" aria-hidden="true" />
+                  <span>{shortAddress}</span>
+                </Link>
+              ) : enableWalletConnect ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={connectWallet}
+                  className="hidden md:inline-flex h-10 px-3 border border-[#263B2A]/35 text-[#142015] bg-[#FFFDF2] hover:bg-[#EEE8D4] font-sans text-xs font-bold"
+                  title="Connect Solana Wallet"
+                >
+                  <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Connect Wallet</span>
+                </Button>
+              ) : null}
+
+              {connected && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleDisconnect}
+                  className="hidden sm:inline-flex h-10 w-10 min-h-[44px] min-w-[44px] p-0 border border-[#263B2A]/25 text-[#465547] hover:text-[#B64032] shrink-0"
+                  title="Disconnect Wallet"
+                  aria-label="Disconnect Wallet"
+                >
+                  <LogOut className="w-4 h-4" aria-hidden="true" />
+                </Button>
+              )}
+            </>
           )}
 
-          {connected && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleDisconnect}
-              className="hidden sm:inline-flex h-10 w-10 min-h-[44px] min-w-[44px] p-0 border border-default text-text-secondary hover:text-status-error shrink-0"
-              title="Disconnect Wallet"
-              aria-label="Disconnect Wallet"
-            >
-              <LogOut className="w-4 h-4" aria-hidden="true" />
-            </Button>
-          )}
-
-          {/* Mobile Navigation Toggle Button */}
+          {/* Mobile Navigation Toggle */}
           <Button
             ref={toggleButtonRef}
             variant="secondary"
             size="sm"
             onClick={() => (mobileMenuOpen ? closeMobileMenu(true) : setMobileMenuOpen(true))}
-            className="lg:hidden h-11 w-11 min-h-[44px] min-w-[44px] p-0 text-text-primary border border-default bg-surface hover:bg-elevated shrink-0"
+            className="lg:hidden h-11 w-11 min-h-[44px] min-w-[44px] p-0 text-[#142015] border border-[#263B2A]/35 bg-[#FFFDF2] hover:bg-[#EEE8D4] shrink-0"
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-navigation-drawer"
             aria-haspopup="dialog"
             aria-label={mobileMenuOpen ? 'Close Navigation Menu' : 'Open Navigation Menu'}
           >
             {mobileMenuOpen ? (
-              <X className="w-5 h-5 text-mint-400" aria-hidden="true" />
+              <X className="w-5 h-5 text-[#142015]" aria-hidden="true" />
             ) : (
               <Menu className="w-5 h-5" aria-hidden="true" />
             )}
@@ -566,13 +583,13 @@ export const PublicHeader: React.FC = () => {
         </div>
       </div>
 
-      {/* Dismissible backdrop below header when mobile drawer is open */}
+      {/* Dismissible backdrop */}
       {mobileMenuOpen && (
         <div
           aria-hidden="true"
           data-testid="mobile-nav-backdrop"
           onClick={() => closeMobileMenu(true)}
-          className="lg:hidden fixed inset-x-0 top-16 sm:top-20 bottom-0 bg-canvas/80 z-30"
+          className="lg:hidden fixed inset-x-0 top-16 sm:top-20 bottom-0 bg-[#142015]/45 z-30"
         />
       )}
 
@@ -584,95 +601,108 @@ export const PublicHeader: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Mobile Navigation"
-          className="lg:hidden absolute top-full left-0 right-0 z-40 border-t border-b border-default bg-surface max-h-[calc(100dvh-4rem)] sm:max-h-[calc(100dvh-5rem)] overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-150"
+          className="lg:hidden absolute top-full left-0 right-0 z-40 border-t border-b border-[#263B2A]/30 bg-[#FFFDF2] max-h-[calc(100dvh-4rem)] sm:max-h-[calc(100dvh-5rem)] overflow-y-auto"
         >
-          <nav aria-label="Mobile Navigation" className="px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] space-y-2">
+          <nav aria-label="Mobile Navigation" className="px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] space-y-1.5">
             <Link
               ref={firstMobileLinkRef}
-              href="/#hero-section"
-              onClick={(e) => handleSectionNav('hero-section', e)}
-              aria-current={isHome && activeSection === 'hero-section' ? 'location' : undefined}
-              className={getMobileNavClass('hero-section')}
+              href="/#about"
+              onClick={(e) => handleSectionNav('about', e)}
+              aria-current={isHome && activeSection === 'about' ? 'location' : undefined}
+              className={getMobileNavClass('about')}
             >
-              HOME
+              About
             </Link>
             <Link
-              href="/#how-it-works"
-              onClick={(e) => handleSectionNav('how-it-works', e)}
-              aria-current={isHome && activeSection === 'how-it-works' ? 'location' : undefined}
-              className={getMobileNavClass('how-it-works')}
+              href="/#the-rock"
+              onClick={(e) => handleSectionNav('the-rock', e)}
+              aria-current={isHome && activeSection === 'the-rock' ? 'location' : undefined}
+              className={getMobileNavClass('the-rock')}
             >
-              HOW IT WORKS
+              The Rock
             </Link>
+            {POST_LAUNCH && (
+              <Link
+                href="/#buy"
+                onClick={(e) => handleSectionNav('buy', e)}
+                aria-current={isHome && activeSection === 'buy' ? 'location' : undefined}
+                className={getMobileNavClass('buy')}
+              >
+                $GGOAT
+              </Link>
+            )}
             <Link
-              href="/#pipeline-section"
-              onClick={(e) => handleSectionNav('pipeline-section', e)}
-              aria-current={isHome && activeSection === 'pipeline-section' ? 'location' : undefined}
-              className={getMobileNavClass('pipeline-section')}
-            >
-              INCUBATOR
-            </Link>
-            <Link
-              href="/#choose-your-access"
-              onClick={(e) => handleSectionNav('choose-your-access', e)}
-              aria-current={isHome && activeSection === 'choose-your-access' ? 'location' : undefined}
-              className={getMobileNavClass('choose-your-access')}
-            >
-              MEMBERSHIP
-            </Link>
-            <Link
-              href="/ledger"
-              onClick={() => setMobileMenuOpen(false)}
-              aria-current={isPerformanceActive ? 'page' : undefined}
-              className={`flex items-center h-12 min-h-[44px] px-4 rounded-input font-sans font-bold text-sm hover:bg-elevated hover:text-text-primary transition-colors uppercase tracking-wider tl-focus-ring ${isPerformanceActive
-                  ? 'text-mint-400 font-black bg-elevated border border-accent'
-                  : 'text-text-secondary border border-transparent'
+              href="/experiments"
+              onClick={() => closeMobileMenu(false)}
+              aria-current={isExperimentsActive ? 'page' : undefined}
+              className={`flex items-center h-12 min-h-[44px] px-4 rounded-[10px] font-sans font-bold text-sm transition-colors uppercase tracking-wider tl-focus-ring ${isExperimentsActive
+                  ? 'text-[#FFFDF2] bg-[#142015]'
+                  : 'text-[#142015] hover:bg-[#EEE8D4]'
                 }`}
             >
-              PERFORMANCE
+              EXPERIMENTS
             </Link>
             <Link
-              href="/scanner"
-              onClick={() => setMobileMenuOpen(false)}
-              aria-current={isScannerActive ? 'page' : undefined}
-              className={`flex items-center h-12 min-h-[44px] px-4 rounded-input font-sans font-bold text-sm hover:bg-elevated hover:text-text-primary transition-colors uppercase tracking-wider tl-focus-ring ${isScannerActive
-                  ? 'text-mint-400 font-black bg-elevated border border-accent'
-                  : 'text-text-secondary border border-transparent'
-                }`}
+              href="/#roadmap"
+              onClick={(e) => handleSectionNav('roadmap', e)}
+              aria-current={isHome && activeSection === 'roadmap' ? 'location' : undefined}
+              className={getMobileNavClass('roadmap')}
             >
-              SCANNER
+              Roadmap
             </Link>
-            <div className="pt-2 space-y-2">
+            <Link
+              href="/#faq"
+              onClick={(e) => handleSectionNav('faq', e)}
+              aria-current={isHome && activeSection === 'faq' ? 'location' : undefined}
+              className={getMobileNavClass('faq')}
+            >
+              FAQ
+            </Link>
+
+            <div className="pt-2 space-y-2 border-t border-[#263B2A]/15">
               <a
                 href={communityUrl}
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => {
-                  setMobileMenuOpen(false);
+                  closeMobileMenu(false);
                   trackPublicEvent('community_click', { placement: 'mobile_nav' });
                 }}
-                className="flex items-center justify-between h-12 min-h-[44px] px-4 rounded-input bg-transparent border border-accent text-mint-400 hover:bg-mint-900/40 hover:border-mint-500 font-sans font-black text-sm uppercase tracking-wider transition-colors tl-focus-ring"
+                className="flex items-center justify-between h-12 min-h-[44px] px-4 rounded-[10px] bg-[#E67E22] hover:bg-[#D16D16] border-2 border-[#142015] text-[#142015] font-heading text-sm tracking-[0.5px] uppercase transition-colors tl-focus-ring"
               >
                 <span className="flex items-center gap-2">
-                  <Send className="w-4 h-4 fill-current" aria-hidden="true" />
-                  <span>JOIN COMMUNITY</span>
+                  <Send className="w-4 h-4" aria-hidden="true" />
+                  <span>Join the Herd</span>
                 </span>
-                <ArrowUpRight className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
+                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
               </a>
-              {connected && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    closeMobileMenu(false);
-                    void handleDisconnect(e);
-                  }}
-                  className="sm:hidden w-full flex items-center justify-between h-12 min-h-[44px] px-4 rounded-input bg-transparent border border-status-error/30 text-status-error hover:bg-status-error/10 font-sans font-bold text-sm uppercase tracking-wider transition-colors tl-focus-ring cursor-pointer"
-                >
-                  <span className="flex items-center gap-2">
-                    <LogOut className="w-4 h-4" aria-hidden="true" />
-                    <span>DISCONNECT WALLET</span>
-                  </span>
-                </button>
+              {POST_LAUNCH && (
+                <>
+                  <Link
+                    href="/dashboard"
+                    prefetch={false}
+                    onClick={() => closeMobileMenu(false)}
+                    className="flex items-center justify-center gap-2 h-11 px-4 rounded-[10px] bg-[#142015] hover:bg-[#263B2A] text-[#FFFDF2] font-sans text-xs font-bold uppercase tracking-wide tl-focus-ring"
+                  >
+                    <Wallet className="w-4 h-4" aria-hidden="true" />
+                    <span>{connected ? `Dashboard (${shortAddress})` : 'Open Dashboard'}</span>
+                  </Link>
+                  {connected && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        closeMobileMenu(false);
+                        void handleDisconnect(e);
+                      }}
+                      className="sm:hidden w-full flex items-center justify-between h-12 min-h-[44px] px-4 rounded-input bg-transparent border border-status-error/30 text-status-error hover:bg-status-error/10 font-sans font-bold text-sm uppercase tracking-wider transition-colors tl-focus-ring cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <LogOut className="w-4 h-4" aria-hidden="true" />
+                        <span>Disconnect Wallet</span>
+                      </span>
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </nav>

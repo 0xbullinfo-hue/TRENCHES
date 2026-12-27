@@ -1074,27 +1074,13 @@ export const IncubatorHub: React.FC = () => {
           </span>
         </div>
       )}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-default">
-        <div>
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-text-tertiary mb-1">
-            Lab Analysis / {WORKSPACE_TITLES[currentTab].title}
-          </div>
-          <h2 className="font-sans text-workspace-title text-text-primary tracking-tight">
-            {WORKSPACE_TITLES[currentTab].title}
-          </h2>
-          <p className="font-sans text-xs text-text-secondary mt-0.5">
-            {WORKSPACE_TITLES[currentTab].subtitle}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {currentTab === 'ALPHA_FEED' && isCurrentTabAuthorized && (
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge bg-graphite-750 border border-graphite-600 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-text-tertiary">
-              <AlertTriangle className="w-3.5 h-3.5 text-mint-400 shrink-0" />
-              <span>Research only (DYOR)</span>
-            </span>
-          )}
-        </div>
+      <div className="pb-4 border-b border-default">
+        <h2 className="font-sans text-workspace-title text-text-primary tracking-tight">
+          {WORKSPACE_TITLES[currentTab].title}
+        </h2>
+        <p className="font-sans text-xs text-text-secondary mt-0.5">
+          {WORKSPACE_TITLES[currentTab].subtitle}
+        </p>
       </div>
 
       {/* OVERVIEW */}
@@ -1469,6 +1455,7 @@ export const IncubatorHub: React.FC = () => {
                             <SignalsGridSkeleton cols={3} rows={1} />
                           ) : filteredTokens.length === 0 ? (
                             <EmptyState
+                              showGreg
                               message="No calls match active filters in this workspace."
                               actionLabel="Clear filters"
                               onAction={() =>

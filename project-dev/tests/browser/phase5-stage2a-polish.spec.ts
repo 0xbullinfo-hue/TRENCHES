@@ -65,31 +65,34 @@ test.describe('Phase 5 Stage 2A — Performance, CLS & Visual Polish', () => {
     await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
 
     const heroState = await page.evaluate(() => {
-      const img = document.querySelector('img[alt="TrenchLabs Mascot"]') as HTMLImageElement | null;
-      return img
+      const imgs = Array.from(document.querySelectorAll('#hero-section img')) as HTMLImageElement[];
+      const visible = imgs.find((i) => i.offsetParent !== null) || imgs[0] || null;
+      return visible
         ? {
-            src: img.currentSrc || img.src,
-            complete: img.complete,
-            naturalWidth: img.naturalWidth,
-            naturalHeight: img.naturalHeight,
+            src: visible.currentSrc || visible.src,
+            complete: visible.complete,
+            naturalWidth: visible.naturalWidth,
+            naturalHeight: visible.naturalHeight,
           }
         : null;
     });
 
     expect(heroState).not.toBeNull();
-    expect(heroState!.src).toContain('trenchlabs-hero.webp');
+    expect(heroState!.src).toContain('/images/brand/');
     expect(heroState!.complete).toBe(true);
     expect(heroState!.naturalWidth).toBeGreaterThan(0);
 
-    const [heroRes, icoRes, pngRes, iconRes] = await Promise.all([
-      page.request.get(`${BASE_URL}/images/trenchlabs-hero.webp`),
+    const [heroRes, heroMobileRes, icoRes, pngRes, iconRes] = await Promise.all([
+      page.request.get(`${BASE_URL}/images/brand/banners/hero-desktop.webp`),
+      page.request.get(`${BASE_URL}/images/brand/mobile/hero-mobile.webp`),
       page.request.get(`${BASE_URL}/favicon.ico`),
       page.request.get(`${BASE_URL}/favicon.png`),
       page.request.get(`${BASE_URL}/icon.png`),
     ]);
 
     for (const [label, res, limit] of [
-      ['hero.webp', heroRes, 200_000],
+      ['hero-desktop.webp', heroRes, 200_000],
+      ['hero-mobile.webp', heroMobileRes, 200_000],
       ['favicon.ico', icoRes, 30_000],
       ['favicon.png', pngRes, 30_000],
       ['icon.png', iconRes, 30_000],

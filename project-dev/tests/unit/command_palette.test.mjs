@@ -158,7 +158,7 @@ test('CommandPalette opens via trigger, filters & navigates via cmdk, and closes
   const dialog = container.querySelector('[data-testid="command-palette-dialog"]');
   assert.ok(dialog, 'Dialog opens on trigger click');
   assert.ok(container.textContent.includes('Trench Token ($TRNCH)'));
-  assert.ok(container.textContent.includes('Public Performance Ledger'));
+  assert.ok(container.textContent.includes('Experiments Archive (EXP01–EXP50)'));
 
   const searchInput = container.querySelector('[data-testid="command-palette-input"]');
   assert.ok(searchInput, 'cmdk input renders');

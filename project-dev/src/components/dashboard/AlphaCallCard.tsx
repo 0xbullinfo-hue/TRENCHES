@@ -157,8 +157,6 @@ export const AlphaCallCard: React.FC<AlphaCallCardProps> = ({
           </div>
 
           <div className="relative z-10 flex items-center gap-1.5 shrink-0 text-text-secondary font-mono text-xs">
-            <span className="text-mint-400 font-bold">{serial}</span>
-
             {/* Admin Controls */}
             {isAdmin && onEdit && (
               <Button

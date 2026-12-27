@@ -7,7 +7,8 @@ type HotkeyRoute = { key: string; href: string };
 
 const SEQUENTIAL_ROUTES: HotkeyRoute[] = [
   { key: 'd', href: '/dashboard' },
-  { key: 'l', href: '/ledger' },
+  { key: 'e', href: '/experiments' },
+  { key: 'l', href: '/experiments' },
   { key: 's', href: '/dashboard/stake' },
 ];
 

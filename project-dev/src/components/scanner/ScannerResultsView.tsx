@@ -345,7 +345,7 @@ export const ScannerResultsView: React.FC = () => {
             CA ANALYST
           </h1>
           <p className="font-sans text-sm text-text-secondary max-w-2xl leading-relaxed">
-            Read-only contract, liquidity, holder, and trading-risk analysis across Solana, Ethereum, BNB Chain, and Base. No wallet or membership required.
+            Read-only contract, liquidity, holder, and trading-risk analysis across Solana, Ethereum, BNB Chain, and Base. Free public access without sign-in.
           </p>
         </div>
 

@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-test('Landing Page Header: exposes active CHECK ACCESS / CONNECT WALLET CTA without misleading LIVE SOON lock while connected DASHBOARD link remains active', () => {
+test('Landing Page Header: exposes pre-launch Join the Herd CTA without WALLET · LIVE SOON while retaining POST_LAUNCH DASHBOARD nav', () => {
   const headerSrc = fs.readFileSync(
     path.join(process.cwd(), 'src/components/PublicHeader.tsx'),
     'utf8'
   );
   assert.equal(headerSrc.includes('WALLET · LIVE SOON'), false);
-  assert.ok(headerSrc.includes('CHECK ACCESS'));
-  assert.ok(headerSrc.includes('CONNECT WALLET'));
+  assert.ok(headerSrc.includes('Join the Herd'));
+  assert.ok(headerSrc.includes('Connect Wallet'));
   assert.ok(
-    headerSrc.includes('href="/dashboard"') && headerSrc.includes('DASHBOARD ({shortAddress})'),
+    headerSrc.includes('href="/dashboard"') && headerSrc.includes('{shortAddress}'),
     'Authorized connected dashboard navigation must remain intact'
   );
 });

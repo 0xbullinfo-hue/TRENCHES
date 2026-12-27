@@ -10,10 +10,19 @@
  */
 
 const CACHE_PREFIX = 'trenchlabs-';
-const STATIC_CACHE = 'trenchlabs-static-v1';
+const STATIC_CACHE = 'trenchlabs-static-v2';
 const OFFLINE_CACHE = 'trenchlabs-offline-v1';
 const OFFLINE_URL = '/offline.html';
 const MAX_STATIC_ENTRIES = 120;
+
+function isLocalDevelopmentOrigin() {
+  try {
+    const host = (self.location && self.location.hostname ? self.location.hostname : '').toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  } catch {
+    return false;
+  }
+}
 
 const PRECACHE_STATIC_URLS = Object.freeze([
   '/icons/icon-192.png',
@@ -30,7 +39,25 @@ const APPROVED_EXACT_STATIC_PATHS = new Set([
   '/icons/icon-512.png',
   '/icons/icon-192-maskable.png',
   '/icons/icon-512-maskable.png',
-  '/images/trenchlabs-hero.webp',
+  '/images/brand/banners/hero-desktop.webp',
+  '/images/brand/mobile/hero-mobile.webp',
+  '/images/brand/greg/greg-hero.webp',
+  '/images/brand/greg/greg-portrait.webp',
+  '/images/brand/the-rock-climb.webp',
+  '/images/brand/experiments/exp01-sealed.webp',
+  '/images/brand/expedition/expedition-summit.webp',
+  '/images/brand/panels/01-grind.webp',
+  '/images/brand/panels/02-mindset.webp',
+  '/images/brand/panels/03-mission.webp',
+  '/images/brand/panels/04-vibe.webp',
+  '/images/brand/stickers/01-wagmi.webp',
+  '/images/brand/stickers/02-climbed.webp',
+  '/images/brand/stickers/03-trench.webp',
+  '/images/brand/stickers/04-we-climb.webp',
+  '/images/brand/stickers/05-check.webp',
+  '/images/brand/stickers/06-gm-grind.webp',
+  '/images/brand/stickers/07-hodl.webp',
+  '/images/brand/stickers/08-position.webp',
 ]);
 
 const ALLOWED_STATIC_EXTENSIONS = /\.(?:js|css|woff2|woff|ttf|svg|png|jpg|jpeg|webp|ico)$/i;
@@ -155,6 +182,12 @@ async function safePrecacheUrl(cache, url) {
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
+      if (isLocalDevelopmentOrigin()) {
+        // Local dev uses unhashed /_next/static/* chunks and mutable images; take over immediately to shed stale caches.
+        await self.skipWaiting();
+        return;
+      }
+
       const offlineCache = await caches.open(OFFLINE_CACHE);
       const offlineCached = await safePrecacheUrl(offlineCache, OFFLINE_URL);
       if (!offlineCached) {
@@ -173,13 +206,17 @@ self.addEventListener('activate', (event) => {
   const activeCaches = new Set([STATIC_CACHE, OFFLINE_CACHE]);
   event.waitUntil(
     (async () => {
+      const localDev = isLocalDevelopmentOrigin();
       const cacheNames = await caches.keys();
       await Promise.all(
         cacheNames
-          .filter((name) => name.startsWith(CACHE_PREFIX) && !activeCaches.has(name))
+          .filter((name) => name.startsWith(CACHE_PREFIX) && (localDev || !activeCaches.has(name)))
           .map((name) => caches.delete(name))
       );
       await self.clients.claim();
+      if (localDev && self.registration && typeof self.registration.unregister === 'function') {
+        await self.registration.unregister().catch(() => {});
+      }
     })()
   );
 });
@@ -214,9 +251,26 @@ async function handleNavigation(request) {
   }
 }
 
-async function handleApprovedStatic(request, cacheKeyUrl) {
+async function handleApprovedStatic(request, cacheKeyUrl, pathname) {
   try {
     const cache = await caches.open(STATIC_CACHE);
+
+    // Unhashed brand/icon paths are mutable across deploys; fetch fresh when online and fall back to cache offline.
+    if (APPROVED_EXACT_STATIC_PATHS.has(pathname)) {
+      try {
+        const networkResponse = await fetch(request);
+        if (isCacheableStaticResponse(networkResponse)) {
+          await cache.put(cacheKeyUrl, networkResponse.clone());
+          await trimStaticCache(cache);
+        }
+        return networkResponse;
+      } catch {
+        const cached = await cache.match(cacheKeyUrl);
+        if (cached) return cached;
+        return Response.error();
+      }
+    }
+
     const cached = await cache.match(cacheKeyUrl);
     if (cached) {
       return cached;
@@ -245,6 +299,8 @@ async function handleOfflineDocument(request) {
 }
 
 self.addEventListener('fetch', (event) => {
+  if (isLocalDevelopmentOrigin()) return;
+
   const { request } = event;
   if (request.method !== 'GET') return;
 
@@ -284,7 +340,7 @@ self.addEventListener('fetch', (event) => {
 
   if (isApprovedStaticAsset(url, request)) {
     const cacheKey = `${url.origin}${url.pathname}`;
-    event.respondWith(handleApprovedStatic(request, cacheKey));
+    event.respondWith(handleApprovedStatic(request, cacheKey, url.pathname));
     return;
   }
 

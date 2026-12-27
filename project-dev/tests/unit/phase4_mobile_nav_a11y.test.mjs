@@ -112,13 +112,13 @@ test('Phase 4 [1/4]: PublicHeader exposes modal dialog semantics, aria-controls,
     assert.equal(toggle.getAttribute('aria-haspopup'), 'dialog');
     assert.equal(wrapper.querySelector('#mobile-navigation-drawer'), null);
 
-    // Desktop nav marks HOME as active location on '/'
+    // Desktop nav marks About anchor as active location on '/'
     const desktopNav = wrapper.querySelector('nav[aria-label="Public Navigation"]');
     assert.ok(desktopNav);
-    const homeLink = desktopNav.querySelector('a[href="/#hero-section"]');
+    const homeLink = desktopNav.querySelector('a[href="/#about"]');
     assert.equal(homeLink.getAttribute('aria-current'), 'location');
-    const perfLink = desktopNav.querySelector('a[href="/ledger"]');
-    assert.equal(perfLink.getAttribute('aria-current'), null);
+    const expLink = desktopNav.querySelector('a[href="/experiments"]');
+    assert.equal(expLink.getAttribute('aria-current'), null);
 
     // Open mobile drawer
     await click(toggle);
@@ -141,7 +141,7 @@ test('Phase 4 [1/4]: PublicHeader exposes modal dialog semantics, aria-controls,
       'Background main is hidden from AT while drawer is open'
     );
 
-    const mobileHome = drawer.querySelector('a[href="/#hero-section"]');
+    const mobileHome = drawer.querySelector('a[href="/#about"]');
     assert.equal(mobileHome.getAttribute('aria-current'), 'location');
 
     // Escape closes mobile drawer, unlocks body scroll, and restores background main

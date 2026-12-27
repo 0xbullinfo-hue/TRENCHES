@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { HexCubeLogo } from '@/components/HexCubeLogo';
 import { Button } from '@/components/ui/Button';
 import { SOCIAL_LINKS } from '@/lib/config';
 import { useGenesisBalance } from '@/context/GenesisContext';
@@ -82,16 +82,22 @@ export const TerminalHeader: React.FC = () => {
   return (
     <header className="sticky top-0 z-40 w-full bg-canvas border-b border-default pt-[env(safe-area-inset-top,0px)]">
       <div className="max-w-terminal mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
-        {/* Left: Hex Cube Icon + Bold TrenchLabsHQ Wordmark */}
+        {/* Left: Restrained Greg Emblem + TRENCHLABSHQ */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <Link
             href="/"
-            className="flex items-center gap-1.5 sm:gap-3 min-w-0 group cursor-pointer rounded-input focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
-            title="Go to TrenchLabs Landing Page"
+            className="flex items-center gap-2 sm:gap-2.5 min-w-0 group cursor-pointer rounded-input focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring"
+            title="Go to TrenchLabs Home"
           >
-            <HexCubeLogo />
-            <span className="font-sans font-extrabold tracking-tight text-sm sm:text-xl text-text-primary truncate">
-              Trench<span className="text-mint-400">Labs</span>HQ
+            <Image
+              src="/images/brand/greg/greg-hero.webp"
+              alt="Greg emblem"
+              width={32}
+              height={32}
+              className="w-8 h-8 rounded-full border border-[#263B2A] object-cover object-top shrink-0 bg-[#FFFDF2]"
+            />
+            <span className="heading-section font-bold tracking-wide text-sm sm:text-xl text-text-primary truncate">
+              TRENCHLABS<span className="text-mint-400">HQ</span>
             </span>
           </Link>
         </div>
@@ -127,13 +133,13 @@ export const TerminalHeader: React.FC = () => {
 
           {!isDashboardRoute && (
             <Link
-              href="/ledger"
-              className={`h-10 px-3.5 rounded-input border font-sans text-xs font-semibold uppercase tracking-wide inline-flex items-center gap-1.5 transition-colors shrink-0 focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring ${pathname === '/ledger'
+              href="/experiments"
+              className={`h-10 px-3.5 rounded-input border font-sans text-xs font-semibold uppercase tracking-wide inline-flex items-center gap-1.5 transition-colors shrink-0 focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring ${pathname?.startsWith('/experiments')
                 ? 'bg-elevated border-accent text-mint-400'
                 : 'bg-surface hover:bg-elevated border-default hover:border-strong text-text-primary'
                 }`}
             >
-              <span>Ledger</span>
+              <span>Experiments</span>
             </Link>
           )}
 
@@ -270,13 +276,13 @@ export const TerminalHeader: React.FC = () => {
         </Link>
         {!isDashboardRoute && (
           <Link
-            href="/ledger"
-            className={`h-10 px-3 rounded-input border font-sans text-xs font-semibold uppercase inline-flex items-center shrink-0 transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring ${pathname === '/ledger'
+            href="/experiments"
+            className={`h-10 px-3 rounded-input border font-sans text-xs font-semibold uppercase inline-flex items-center shrink-0 transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2 tl-focus-ring ${pathname?.startsWith('/experiments')
               ? 'bg-elevated border-accent text-mint-400'
               : 'bg-surface border-default text-text-primary'
               }`}
           >
-            Ledger
+            Experiments
           </Link>
         )}
       </div>

@@ -55,13 +55,13 @@ async function renderComponent(ui) {
   };
 }
 
-test('Section 21.1: Sidebar and dashboard UI expose "Lab Analysis" instead of "Lab Terminal"', async () => {
+test('Section 21.1: Sidebar exposes TRENCHLABS branding without legacy "Lab Terminal" label', async () => {
   const sidebarSrc = fs.readFileSync(
     path.join(process.cwd(), 'src/components/dashboard/DashboardSidebar.tsx'),
     'utf-8'
   );
   assert.ok(!sidebarSrc.includes('Lab Terminal'), 'Lab Terminal must not remain in DashboardSidebar');
-  assert.ok(sidebarSrc.includes('Lab Analysis'), 'DashboardSidebar must display Lab Analysis');
+  assert.ok(sidebarSrc.includes('TRENCHLABS'), 'DashboardSidebar must display TRENCHLABS');
 
   const view = await renderComponent(
     React.createElement(DashboardSidebar, {
@@ -71,7 +71,7 @@ test('Section 21.1: Sidebar and dashboard UI expose "Lab Analysis" instead of "L
   );
   try {
     const text = view.container.textContent;
-    assert.ok(text.includes('Lab Analysis'));
+    assert.ok(text.includes('TRENCHLABS'));
     assert.ok(!text.includes('Lab Terminal'));
   } finally {
     await view.cleanup();

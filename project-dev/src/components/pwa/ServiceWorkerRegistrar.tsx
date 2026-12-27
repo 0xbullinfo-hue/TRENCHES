@@ -14,9 +14,44 @@ export const SW_UPDATE_CHECK_MIN_INTERVAL_MS = 30 * 60 * 1000;
 
 let activeRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
 
-/** Only public landing, ledger, and scanner surfaces show controlled update UI. */
+export function isLocalDevelopmentHost(hostname: string | null | undefined): boolean {
+  const normalized = (hostname || '').trim().toLowerCase();
+  return normalized === 'localhost' || normalized === '127.0.0.1' || normalized === '[::1]';
+}
+
+export async function clearLocalDevelopmentServiceWorkers(): Promise<void> {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return;
+  }
+  try {
+    if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.allSettled(registrations.map((reg) => reg.unregister()));
+    }
+  } catch {
+    // Ignore local cleanup failures
+  }
+  try {
+    if ('caches' in window && typeof window.caches?.keys === 'function') {
+      const keys = await window.caches.keys();
+      await Promise.allSettled(
+        keys.filter((key) => key.startsWith('trenchlabs-')).map((key) => window.caches.delete(key))
+      );
+    }
+  } catch {
+    // Ignore cache cleanup failures
+  }
+}
+
+/** Only public landing, experiments, ledger, and scanner surfaces show controlled update UI. */
 export function isPublicUpdateSurface(pathname: string | null | undefined): boolean {
-  return pathname === '/' || pathname === '/ledger' || pathname === '/scanner';
+  return (
+    pathname === '/' ||
+    pathname === '/experiments' ||
+    Boolean(pathname?.startsWith('/experiments/')) ||
+    pathname === '/ledger' ||
+    pathname === '/scanner'
+  );
 }
 
 /** Browser-safe single-flight registration of `/sw.js` with root scope and `updateViaCache: 'none'`. */
@@ -28,6 +63,10 @@ export function registerTrenchLabsServiceWorker(): Promise<ServiceWorkerRegistra
     !window.isSecureContext
   ) {
     return Promise.resolve(null);
+  }
+
+  if (isLocalDevelopmentHost(window.location?.hostname)) {
+    return clearLocalDevelopmentServiceWorkers().then(() => null);
   }
 
   if (activeRegistrationPromise) {
@@ -82,7 +121,15 @@ export function ServiceWorkerRegistrar(): React.ReactElement | null {
       syncStandaloneDisplayAttribute(document, window, navigator);
     });
 
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || !window.isSecureContext) {
+    if (
+      typeof navigator === 'undefined' ||
+      !('serviceWorker' in navigator) ||
+      !window.isSecureContext ||
+      isLocalDevelopmentHost(window.location?.hostname)
+    ) {
+      if (isLocalDevelopmentHost(window.location?.hostname)) {
+        void clearLocalDevelopmentServiceWorkers();
+      }
       return () => {
         unsubscribeDisplay();
       };

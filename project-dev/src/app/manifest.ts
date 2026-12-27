@@ -1,17 +1,18 @@
 import type { MetadataRoute } from 'next';
+import { POST_LAUNCH } from '@/lib/config/token';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'TrenchLabsHQ',
-    short_name: 'TrenchLabs',
+    name: POST_LAUNCH ? 'TRENCHLABS — $GGOAT (EXP01)' : 'TRENCHLABS — EXP01',
+    short_name: 'TRENCHLABS',
     description:
-      'Curated research incubator powered by $H42 on Solana. Free Public CA Scanner, verifiable performance ledger, and 60-day StakePoint staking for PRO access.',
+      'Meet Greg, join the Herd and explore the TRENCHLABS experiment series. Fifty experiments. One direction: up the rock.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    background_color: '#0E0E10',
-    theme_color: '#0E0E10',
+    background_color: '#F7F0D9',
+    theme_color: '#142015',
     icons: [
       {
         src: '/icons/icon-192.png',

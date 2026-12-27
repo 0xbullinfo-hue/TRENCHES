@@ -56,17 +56,16 @@ async function mount(element) {
   };
 }
 
-test('Phase 2 [1/4]: Homepage preserves the 7 original sections and excludes cancelled redesign sections', () => {
+test('Phase 2 [1/4]: Homepage renders the approved 6 meme-first sections in order and excludes cancelled redesign sections', () => {
   const pageSrc = fs.readFileSync(path.join(process.cwd(), 'src/app/(public)/page.tsx'), 'utf8');
 
   const expectedOrder = [
     '<HeroTerminal />',
-    '<HowItWorksSection />',
-    '<PipelineGrid resolvedEntries={resolvedEntries} />',
-    '<AlphaIntelligencePreview />',
-    '<TierSection />',
-    '<PerformanceTrustSection />',
-    '<CommunitySection />',
+    '<MeetGregSection />',
+    '<HowToBuySection />',
+    '<StickerWallSection />',
+    '<RoadmapFaqSection roadmapExperiments={roadmapExperiments} />',
+    '<ReadyToClimbCta />',
   ];
 
   let prevIndex = -1;
@@ -85,23 +84,26 @@ test('Phase 2 [1/4]: Homepage preserves the 7 original sections and excludes can
   }
 });
 
-test('Phase 2 [2/4]: HeroTerminal preserves original hero image, headline, CTAs & replaces 4 info blocks with TrenchScannerCard', async () => {
+test('Phase 2 [2/4]: HeroTerminal renders Greg single-character artwork, required copy, CTAs & TrenchScannerCard without pre-launch ticker/CA', async () => {
   const mounted = await mount(React.createElement(HeroTerminal));
   try {
     const text = mounted.container.textContent || '';
-    const heroImg = mounted.container.querySelector('img');
+    const imgs = Array.from(mounted.container.querySelectorAll('img'));
 
-    assert.ok(heroImg, 'Hero must render mascot image');
+    assert.ok(imgs.length >= 1, 'Hero must render Greg artwork');
     assert.ok(
-      String(heroImg.getAttribute('src') || '').includes('trenchlabs-hero.webp'),
-      'Hero must use optimized WebP mascot image'
+      imgs.some((img) => String(img.getAttribute('src') || '').includes('greg-hero.webp')),
+      'Hero must include single-character Greg artwork (greg-hero.webp)'
     );
-    assert.ok(text.includes('A research platform for on-chain communities'));
-    assert.ok(text.includes('The GENESIS ($H42) is your access key.'));
-    assert.ok(text.includes('Check access requirements') || text.includes('Connect wallet'));
-    assert.ok(text.includes('TELEGRAM'));
-    assert.ok(text.includes('FOLLOW ON X'));
-    assert.ok(text.includes('VIEW $H42'));
+    assert.ok(text.includes('GRINDING'));
+    assert.ok(text.includes('GOAT'));
+    assert.ok(text.includes('OF ALL TIME'));
+    assert.ok(text.includes('Every hodler forms the herd.'));
+    assert.equal(text.includes('$H42'), false, 'Pre-launch hero must not contain $H42 ticker');
+    assert.equal(text.includes('$GGOAT'), false, 'Pre-launch hero must not contain $GGOAT ticker');
+    assert.equal(text.includes('EM9M8Rax'), false, 'Pre-launch hero must not contain contract address');
+    assert.ok(text.includes('Follow X'));
+    assert.ok(text.includes('Meet Greg'));
 
     // Former 4-card feature strip must remain removed
     for (const removedBlock of [
@@ -159,7 +161,7 @@ test('Phase 2 [3/4]: LedgerGrid renders the 4 PipelinePreviewCards while ledger/
   ]) {
     assert.equal(ledgerPageSrc.includes(removed), false, `/ledger page must omit ${removed}`);
   }
-  assert.ok(ledgerPageSrc.includes('<LedgerGrid'), '/ledger page must render LedgerGrid');
+  assert.ok(ledgerPageSrc.includes("redirect('/experiments')"), '/ledger page must redirect cleanly to /experiments');
 });
 
 test('Phase 2 [4/4]: Homepage PipelineGrid (cards) and /ledger LedgerGrid (list rows) render identical 4 tokens without inflating stats', async () => {

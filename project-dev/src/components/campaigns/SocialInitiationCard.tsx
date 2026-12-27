@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
 import { Button } from '@/components/ui/Button';
+import { GregCharacterArtwork } from '@/components/brand/GregCharacterArtwork';
 import {
   Check,
   CheckCircle2,
@@ -136,12 +136,11 @@ export const SocialInitiationCard: React.FC<SocialInitiationCardProps> = ({
         <div className="lg:col-span-7 space-y-3">
           <div className="flex items-start gap-3">
             <div className="w-12 h-12 rounded-card bg-graphite-850 overflow-hidden shrink-0 flex items-center justify-center">
-              <Image
-                src="/images/trenchlabs-hero.webp"
-                alt=""
-                width={48}
-                height={48}
-                className="w-full h-full object-cover"
+              <GregCharacterArtwork
+                variant="portrait"
+                framed={false}
+                sizes="48px"
+                className="w-full h-full"
               />
             </div>
             <div className="space-y-1">

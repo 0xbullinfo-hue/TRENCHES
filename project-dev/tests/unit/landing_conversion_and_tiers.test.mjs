@@ -62,9 +62,9 @@ test('Phase B [1/4]: resolveHeroPrimaryAction returns distinct state-based CTA a
   assert.deepEqual(
     resolveHeroPrimaryAction({ connected: false, walletConnectEnabled: false }),
     {
-      label: 'Check access requirements',
+      label: 'Explore EXP01–EXP50',
       helperText: '',
-      href: '#choose-your-access',
+      href: '/experiments',
     }
   );
 
@@ -103,11 +103,11 @@ test('Phase B [1/4]: resolveHeroPrimaryAction returns distinct state-based CTA a
   assert.equal(adminAction.href, '/dashboard');
 });
 
-test('Phase B [2/4]: HeroTerminal updates primary CTA live when authenticated as Member, PRO, or Admin while keeping one primary button', async () => {
+test('Phase B [2/4]: HeroTerminal keeps pre-launch meme-first Follow X / Meet Greg CTAs without wallet prompts', async () => {
   for (const scenario of [
-    { tier: 'member', isAdmin: false, expected: 'Open Alpha Feed' },
-    { tier: 'pro', isAdmin: false, expected: 'Open MAX Alpha' },
-    { tier: 'guest', isAdmin: true, expected: 'Open dashboard' },
+    { tier: 'member', isAdmin: false },
+    { tier: 'pro', isAdmin: false },
+    { tier: 'guest', isAdmin: true },
   ]) {
     const mockCtx = {
       connected: true,
@@ -137,33 +137,18 @@ test('Phase B [2/4]: HeroTerminal updates primary CTA live when authenticated as
       )
     );
     try {
-      const cta = mounted.container.querySelector('[data-testid="hero-primary-cta"]');
-      assert.ok(cta, 'Hero primary CTA must exist');
-      assert.ok((cta.textContent || '').includes(scenario.expected));
-      assert.ok(
-        String(cta.getAttribute('class') || '').includes('bg-mint-400'),
-        'Primary CTA must keep mint primary surface styling'
-      );
-      const scannerEl = mounted.container.querySelector('[data-testid="trench-scanner-card"]');
-      const heroOnlyMintButtons = Array.from(mounted.container.querySelectorAll('a, button')).filter(
-        (el) =>
-          (!scannerEl || !scannerEl.contains(el)) &&
-          String(el.getAttribute('class') || '').split(/\s+/).includes('bg-mint-400')
-      );
+      const text = mounted.container.textContent || '';
+      assert.ok(text.includes('Follow X'), 'Hero must preserve Follow X CTA');
+      assert.ok(text.includes('Meet Greg'), 'Hero must preserve Meet Greg CTA');
+      assert.equal(text.includes('Connect Wallet'), false, 'Pre-launch hero must omit wallet prompts');
       assert.equal(
-        heroOnlyMintButtons.length,
-        1,
-        'Landing Hero conversion section must preserve max one primary bg-mint-400 button'
-      );
-      const renderedText = mounted.container.textContent || '';
-      assert.equal(
-        renderedText.includes('Public CA Scanner is free'),
+        text.includes('Public CA Scanner is free'),
         false,
         'Removed hero helper text must not be rendered'
       );
       for (const removedLink of ['Public ledger', 'Research example', 'Delivery process']) {
         assert.equal(
-          renderedText.includes(removedLink),
+          text.includes(removedLink),
           false,
           `Removed hero proof link "${removedLink}" must not be rendered`
         );
