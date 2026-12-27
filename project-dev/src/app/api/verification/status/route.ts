@@ -117,7 +117,7 @@ export async function GET(req: NextRequest) {
         tier: entitlement.membershipTier,
         membershipTier: entitlement.membershipTier,
         isAdmin: entitlement.isAdmin,
-        verified: isQualified,
+        verified: canAccessCommunity,
         checkedAt: entitlement.verifiedAt,
         ...(entitlement.reason ? { reason: entitlement.reason } : {}),
       },

@@ -40,6 +40,12 @@ import {
 } from '@/lib/auth/sessionState';
 import { cleanupLegacyVerificationStorage } from '@/lib/auth/legacyCleanup';
 import { clearVerificationReturnTo } from '@/lib/verification-gate';
+import {
+  executeServerLogout,
+  getLogoutState,
+  subscribeLogoutState,
+  type LogoutAttemptResult,
+} from '@/lib/auth/sessionLogout';
 import { useOptionalVerificationDismissal } from './VerificationDismissalContext';
 
 export interface CreateCallPayload {
@@ -80,6 +86,10 @@ export interface AuthContextValue {
   authChecking: boolean;
   hasExpiredProStake: boolean;
   hasPublishedAlpha: boolean;
+  legacySessionRejected?: boolean;
+  pendingLogout?: boolean;
+  logoutError?: string | null;
+  retryPendingLogout?: () => Promise<boolean>;
   verificationError: string | null;
   clearVerificationError: () => void;
   refreshAuthSession: () => Promise<AuthSessionState>;
@@ -252,12 +262,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authChecking, setAuthChecking] = useState<boolean>(false);
   const [hasExpiredProStake, setHasExpiredProStake] = useState<boolean>(false);
   const [hasPublishedAlpha, setHasPublishedAlpha] = useState<boolean>(false);
+  const [legacySessionRejected, setLegacySessionRejected] = useState<boolean>(false);
+  const [logoutUiState, setLogoutUiState] = useState(() => getLogoutState());
   const [verificationError, setVerificationError] = useState<string | null>(null);
   const clearVerificationError = useCallback(() => setVerificationError(null), []);
   const dismissalCtx = useOptionalVerificationDismissal();
   const pathname = usePathname();
   const skipGuestSessionProbe =
-    pathname === '/' || pathname === '/ledger' || pathname === '/scanner';
+    pathname === '/' ||
+    pathname === '/experiments' ||
+    Boolean(pathname?.startsWith('/experiments/')) ||
+    pathname === '/ledger' ||
+    pathname === '/scanner';
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [favorites, setFavorites] = useState<FavoritePostRecord[]>([]);
@@ -276,8 +292,73 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     activeWalletRef.current = publicKeyBase58;
   }, [publicKeyBase58]);
-  const pendingSessionClearRef = useRef<Promise<unknown> | null>(null);
+  const authSessionRef = useRef<AuthSessionState>(authSession);
+  useEffect(() => {
+    authSessionRef.current = authSession;
+  }, [authSession]);
+  const pendingSessionClearRef = useRef<Promise<LogoutAttemptResult> | null>(null);
+  const pendingWalletTransitionRef = useRef<{
+    connected: boolean;
+    publicKeyBase58: string | null;
+  } | null>(null);
   const fetchAlphasRef = useRef<(interactiveAuth?: boolean, gen?: number) => Promise<void>>(async () => { });
+
+  const applyClearedAuthTransition = useCallback(
+    (nextConnected: boolean, nextWallet: string | null) => {
+      try {
+        sessionStorage.removeItem(ACCESS_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+      setAlphas([]);
+      setAdminAlphas([]);
+      setAdminActionError(null);
+      setFavoriteError(null);
+      setCallers([]);
+      setPortfolio(null);
+      setFavorites([]);
+      setApiError(null);
+      setVerificationError(null);
+      setHasExpiredProStake(false);
+      setLegacySessionRejected(false);
+      setNeedsSignature(nextConnected);
+      setVerificationState(nextConnected ? 'CONNECTED_UNVERIFIED' : 'DISCONNECTED');
+      setAuthSession(
+        nextConnected && nextWallet
+          ? {
+              walletAddress: nextWallet,
+              walletConnected: true,
+              cryptoVerified: false,
+              tier: 'guest',
+              membershipTier: 'free',
+              isAdmin: false,
+              stakedAmount: null,
+              tokenSymbol: null,
+              tierExpiresAt: null,
+              telegramConnected: false,
+              onboardingComplete: false,
+              expiresAt: null,
+            }
+          : DISCONNECTED_AUTH_SESSION
+      );
+    },
+    []
+  );
+
+  useEffect(() => {
+    return subscribeLogoutState((next) => {
+      setLogoutUiState(next);
+      if (!next.pendingLogout && pendingWalletTransitionRef.current) {
+        const pending = pendingWalletTransitionRef.current;
+        pendingWalletTransitionRef.current = null;
+        applyClearedAuthTransition(pending.connected, pending.publicKeyBase58);
+        const gen = ++requestGenerationRef.current;
+        queueMicrotask(() => {
+          void fetchAlphasRef.current(false, gen);
+        });
+      }
+    });
+  }, [applyClearedAuthTransition]);
 
   // Amendment 04 §11: Purge legacy browser verification flags on bootstrap without touching unrelated keys
   useEffect(() => {
@@ -316,18 +397,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  // Clear stale state immediately whenever the active wallet address changes
+  // Clear stale state only after server-side session revocation succeeds
   useEffect(() => {
     if (prevPublicKeyRef.current !== publicKeyBase58) {
       const previousWallet = prevPublicKeyRef.current;
       const hadPrevious = previousWallet !== null;
       prevPublicKeyRef.current = publicKeyBase58;
       signCacheRef.current.clear();
-      try {
-        sessionStorage.removeItem(ACCESS_STORAGE_KEY);
-      } catch {
-        // ignore
-      }
       if (hadPrevious) {
         if (previousWallet) {
           clearVerificationReturnTo(previousWallet);
@@ -335,49 +411,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         requestGenerationRef.current += 1;
         if (abortControllerRef.current) abortControllerRef.current.abort();
-        pendingSessionClearRef.current = fetch('/api/auth/session', {
-          method: 'DELETE',
-          credentials: 'same-origin',
-        })
-          .catch(() => null)
-          .finally(() => {
-            pendingSessionClearRef.current = null;
-          });
-        queueMicrotask(() => {
-          setAlphas([]);
-          setAdminAlphas([]);
-          setAdminActionError(null);
-          setFavoriteError(null);
-          setCallers([]);
-          setPortfolio(null);
-          setFavorites([]);
-          setApiError(null);
-          setVerificationError(null);
-          setHasExpiredProStake(false);
-          setNeedsSignature(connected);
-          setVerificationState(connected ? 'CONNECTED_UNVERIFIED' : 'DISCONNECTED');
-          setAuthSession(
-            connected && publicKeyBase58
-              ? {
-                walletAddress: publicKeyBase58,
-                walletConnected: true,
-                cryptoVerified: false,
-                tier: 'guest',
-                membershipTier: 'free',
-                isAdmin: false,
-                stakedAmount: null,
-                tokenSymbol: null,
-                tierExpiresAt: null,
-                telegramConnected: false,
-                onboardingComplete: false,
-                expiresAt: null,
-              }
-              : DISCONNECTED_AUTH_SESSION
-          );
+        const transitionGen = requestGenerationRef.current;
+        const targetConnected = connected;
+        const targetWallet = publicKeyBase58;
+
+        const clearPromise = executeServerLogout(() =>
+          fetch('/api/auth/session', {
+            method: 'DELETE',
+            credentials: 'same-origin',
+          })
+        ).finally(() => {
+          pendingSessionClearRef.current = null;
+        });
+        pendingSessionClearRef.current = clearPromise;
+
+        void clearPromise.then((res) => {
+          if (transitionGen !== requestGenerationRef.current) return;
+          if (!res.ok) {
+            pendingWalletTransitionRef.current = {
+              connected: targetConnected,
+              publicKeyBase58: targetWallet,
+            };
+            return;
+          }
+          pendingWalletTransitionRef.current = null;
+          applyClearedAuthTransition(targetConnected, targetWallet);
         });
       }
     }
-  }, [publicKeyBase58, connected, dismissalCtx]);
+  }, [publicKeyBase58, connected, dismissalCtx, applyClearedAuthTransition]);
 
   // Load and isolate unified favourites per connected wallet, migrating legacy Watchlist IDs once
   useEffect(() => {
@@ -512,7 +574,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isUnlocked =
     authSession.walletConnected &&
     authSession.cryptoVerified &&
-    (authSession.tier === 'member' ||
+    (authSession.isAdmin ||
+      authSession.tier === 'member' ||
       authSession.tier === 'pro' ||
       serverTier === 'PRO' ||
       serverTier === 'LAB_MEMBER' ||
@@ -520,11 +583,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signRequestHeaders = useCallback(
     async (method: string, path: string): Promise<Record<string, string> | null> => {
+      const normalizedMethod = method.trim().toUpperCase();
+      if (normalizedMethod !== 'GET' && normalizedMethod !== 'HEAD') {
+        return null;
+      }
       const activeAdapter = wallet.wallet?.adapter;
       const pubKey = wallet.publicKey || activeAdapter?.publicKey;
       if (!pubKey) return null;
       const addr = pubKey.toBase58();
-      const key = `${addr}|${method}|${path}`;
+      const key = `${addr}|${normalizedMethod}|${path}`;
       const hit = signCacheRef.current.get(key);
       if (hit && Date.now() - hit.ts < 4 * 60_000) return hit.headers;
 
@@ -539,7 +606,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const ts = Date.now();
         const sig = await activeSignMessage(
-          new TextEncoder().encode(`TrenchLabs Access|${method}|${path}|${ts}`)
+          new TextEncoder().encode(`TrenchLabs Access|${normalizedMethod}|${path}|${ts}`)
         );
         const headers = {
           'x-wallet': addr,
@@ -560,6 +627,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const fetchAlphasFromBackend = useCallback(
     async (_interactiveAuth = false, generation?: number): Promise<AuthSessionState> => {
       const targetWallet = publicKeyBase58?.trim() || null;
+      if (pendingSessionClearRef.current) {
+        await pendingSessionClearRef.current;
+      }
+      if (getLogoutState().pendingLogout) {
+        setAuthChecking(false);
+        return authSessionRef.current;
+      }
       if (!connected || !targetWallet) {
         setAlphas([]);
         setAdminAlphas([]);
@@ -570,6 +644,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setNeedsSignature(false);
         setVerificationState('DISCONNECTED');
         setHasExpiredProStake(false);
+        setLegacySessionRejected(false);
         setAuthChecking(false);
         setAuthSession(DISCONNECTED_AUTH_SESSION);
         if (skipGuestSessionProbe) {
@@ -585,9 +660,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const guestController = new AbortController();
           abortControllerRef.current = guestController;
           try {
-            if (pendingSessionClearRef.current) {
-              await pendingSessionClearRef.current;
-            }
             const guestRes = await fetch('/api/auth/session', {
               credentials: 'same-origin',
               cache: 'no-store',
@@ -756,6 +828,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setOnChainBalance(0);
           setServerTier(null);
           setHasExpiredProStake(false);
+          setLegacySessionRejected(Boolean(sessionData?.legacySessionRejected));
           setAlphas([]);
           setAdminAlphas([]);
           setCallers([]);
@@ -765,6 +838,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return nextAuth;
         }
 
+        setLegacySessionRejected(false);
         setNeedsSignature(false);
         const bal = sessionData?.entitlement?.memberEligibility?.balanceTokens;
         if (typeof bal === 'number') {
@@ -1042,6 +1116,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (pendingSessionClearRef.current) {
         await pendingSessionClearRef.current;
       }
+      if (getLogoutState().pendingLogout) {
+        const retryLogout = await executeServerLogout(() =>
+          fetch('/api/auth/session', {
+            method: 'DELETE',
+            credentials: 'same-origin',
+          })
+        );
+        if (!retryLogout.ok) {
+          setVerificationError(
+            'Unable to revoke previous session right now. Retry when connection returns.'
+          );
+          setVerificationState('VERIFICATION_FAILED');
+          return;
+        }
+        if (pendingWalletTransitionRef.current) {
+          const pending = pendingWalletTransitionRef.current;
+          pendingWalletTransitionRef.current = null;
+          applyClearedAuthTransition(pending.connected, pending.publicKeyBase58);
+        }
+      }
       if (activeWalletRef.current !== addr || requestGenerationRef.current !== gen) {
         return;
       }
@@ -1163,6 +1257,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       dismissalCtx?.clearWalletDismissal(addr);
+      setLegacySessionRejected(false);
       setVerificationError(null);
       setAuthSession(confirmedAuth);
       setNeedsSignature(false);
@@ -1182,7 +1277,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setApiLoading(false);
       }
     }
-  }, [wallet, demoPreset, fetchAlphasFromBackend, dismissalCtx]);
+  }, [wallet, demoPreset, fetchAlphasFromBackend, dismissalCtx, applyClearedAuthTransition]);
 
   useEffect(() => {
     const gen = ++requestGenerationRef.current;
@@ -1501,11 +1596,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await fetchAlphasFromBackend(true, gen);
   }, [fetchAlphasFromBackend]);
 
+  const retryPendingLogout = useCallback(async (): Promise<boolean> => {
+    const res = await executeServerLogout(() =>
+      fetch('/api/auth/session', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      })
+    );
+    if (res.ok && pendingWalletTransitionRef.current) {
+      const pending = pendingWalletTransitionRef.current;
+      pendingWalletTransitionRef.current = null;
+      applyClearedAuthTransition(pending.connected, pending.publicKeyBase58);
+    }
+    return res.ok;
+  }, [applyClearedAuthTransition]);
+
   const value: AuthContextValue = {
     authSession,
     authChecking,
     hasExpiredProStake,
     hasPublishedAlpha,
+    legacySessionRejected,
+    pendingLogout: logoutUiState.pendingLogout,
+    logoutError: logoutUiState.logoutError,
+    retryPendingLogout,
     verificationError,
     clearVerificationError,
     refreshAuthSession,

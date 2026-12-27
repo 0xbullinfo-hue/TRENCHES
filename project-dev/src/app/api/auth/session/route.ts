@@ -1,28 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
-import crypto from 'crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import {
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_SEC,
+  REPLAY_LOCK_TTL_SEC,
+  canPersistSecurityState,
+  consumeReplayLock,
   getAuthSession,
+  isRejectedLegacySessionToken,
+  isTimestampWithinWindow,
+  parseCookieHeader,
+  revokeSessionToken,
   signSession,
   verifySessionTokenWithExpiry,
   verifySolanaSignature,
-  MAX_TIMESTAMP_DRIFT_MS,
 } from '@/server/auth';
 import { resolveDashboardTier } from '@/lib/auth/sessionState';
 import { TOKEN_SYMBOL } from '@/lib/config';
 import { hasPublishedAlphaRecords } from '@/server/alphas-data';
-import { getTrenchDataDir } from '@/server/data-dir';
 import { resolveWalletEntitlement } from '@/server/entitlements';
 import { getTelegramMember } from '@/server/db';
-import { isKvConfigured, kvLock } from '@/server/kv';
 import { clientIp, rateLimit } from '@/server/ratelimit';
 
 export const dynamic = 'force-dynamic';
-
-const seenSessionSigs = new Map<string, number>();
 
 function isHttpsRequest(req: NextRequest): boolean {
   const fwdProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
@@ -35,55 +34,6 @@ function isHttpsRequest(req: NextRequest): boolean {
   }
 }
 
-function consumeFileReplayLock(replayId: string, ttlMs: number): boolean {
-  const replayDir = path.join(getTrenchDataDir(), 'session-replay');
-  fs.mkdirSync(replayDir, { recursive: true });
-  const now = Date.now();
-  const filePath = path.join(replayDir, `${replayId}.lock`);
-  const expiresAt = now + ttlMs;
-
-  try {
-    fs.writeFileSync(filePath, String(expiresAt), { flag: 'wx', encoding: 'utf8' });
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') {
-      throw err;
-    }
-    try {
-      const existingExp = Number(fs.readFileSync(filePath, 'utf8').trim());
-      if (Number.isFinite(existingExp) && existingExp > now) {
-        return false;
-      }
-      // Expired replay entry: remove and re-acquire once
-      fs.unlinkSync(filePath);
-      fs.writeFileSync(filePath, String(expiresAt), { flag: 'wx', encoding: 'utf8' });
-    } catch {
-      return false;
-    }
-  }
-
-  // Opportunistic bounded sweep of expired lockfiles
-  try {
-    const entries = fs.readdirSync(replayDir);
-    if (entries.length > 200) {
-      for (const name of entries.slice(0, 100)) {
-        if (!name.endsWith('.lock')) continue;
-        const p = path.join(replayDir, name);
-        try {
-          const exp = Number(fs.readFileSync(p, 'utf8').trim());
-          if (!Number.isFinite(exp) || exp <= now) {
-            fs.unlinkSync(p);
-          }
-        } catch {
-          // ignore
-        }
-      }
-    }
-  } catch {
-    // ignore cleanup error
-  }
-  return true;
-}
-
 async function readSessionTelegramStatus(wallet: string): Promise<boolean> {
   try {
     const member = await getTelegramMember(wallet);
@@ -93,13 +43,26 @@ async function readSessionTelegramStatus(wallet: string): Promise<boolean> {
   }
 }
 
+function buildSessionCookieOptions(req: NextRequest, maxAge: number) {
+  return {
+    name: SESSION_COOKIE_NAME,
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production' && isHttpsRequest(req),
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge,
+  };
+}
+
 export async function GET(req: NextRequest) {
   const [session, hasPublishedAlpha] = await Promise.all([
     getAuthSession(req),
     hasPublishedAlphaRecords().catch(() => false),
   ]);
   if (!session) {
-    return NextResponse.json(
+    const rawCookie = parseCookieHeader(req.headers.get('cookie'))[SESSION_COOKIE_NAME];
+    const legacySessionRejected = Boolean(rawCookie && isRejectedLegacySessionToken(rawCookie));
+    const res = NextResponse.json(
       {
         authenticated: false,
         cryptoVerified: false,
@@ -115,9 +78,23 @@ export async function GET(req: NextRequest) {
         onboardingComplete: false,
         expiresAt: null,
         hasPublishedAlpha,
+        ...(legacySessionRejected
+          ? {
+              legacySessionRejected: true,
+              sessionExpiredReason: 'legacy_session_rejected',
+            }
+          : {}),
       },
       { status: 401, headers: { 'Cache-Control': 'no-store' } }
     );
+    // Clear deterministically rejected legacy cookies cleanly without touching valid cookies during KV outages
+    if (legacySessionRejected) {
+      res.cookies.set({
+        ...buildSessionCookieOptions(req, 0),
+        value: '',
+      });
+    }
+    return res;
   }
   const entitlement = await resolveWalletEntitlement(session.wallet);
   const telegramConnected = await readSessionTelegramStatus(session.wallet);
@@ -173,7 +150,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Missing wallet authentication' }, { status: 400 });
   }
 
-  if (Math.abs(Date.now() - ts) > MAX_TIMESTAMP_DRIFT_MS) {
+  if (!isTimestampWithinWindow(ts)) {
     return NextResponse.json({ ok: false, error: 'Signature expired' }, { status: 400 });
   }
 
@@ -189,38 +166,33 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Invalid signature' }, { status: 401 });
   }
 
-  // A signature may mint a session cookie only once (shared Redis in serverless, atomic file lock when ALLOW_FILE_PERSISTENCE=true)
-  const replayId = crypto.createHash('sha256').update(`session:${sig}`).digest('hex');
-  if (isKvConfigured()) {
-    try {
-      const first = await kvLock(`session-replay:${replayId}`, '1', Math.ceil(MAX_TIMESTAMP_DRIFT_MS / 1000));
-      if (!first) {
-        return NextResponse.json({ ok: false, error: 'Signature already used' }, { status: 401 });
-      }
-    } catch {
-      return NextResponse.json({ ok: false, error: 'Replay store unavailable' }, { status: 503 });
-    }
-  } else if (process.env.NODE_ENV === 'production') {
-    if (process.env.ALLOW_FILE_PERSISTENCE === 'true') {
-      try {
-        const first = consumeFileReplayLock(replayId, MAX_TIMESTAMP_DRIFT_MS);
-        if (!first) {
-          return NextResponse.json({ ok: false, error: 'Signature already used' }, { status: 401 });
-        }
-      } catch {
-        return NextResponse.json({ ok: false, error: 'Replay store unavailable' }, { status: 503 });
-      }
-    } else {
-      return NextResponse.json({ ok: false, error: 'Replay store unavailable' }, { status: 503 });
-    }
-  } else {
-    const now = Date.now();
-    if (seenSessionSigs.has(replayId)) {
+  if (!canPersistSecurityState()) {
+    return NextResponse.json({ ok: false, error: 'Replay store unavailable' }, { status: 503 });
+  }
+
+  // A signature may mint a session cookie only once for the full timestamp validity window (fail closed on outage)
+  const replayRes = await consumeReplayLock('session-replay', sig, REPLAY_LOCK_TTL_SEC);
+  if (!replayRes.ok) {
+    if (replayRes.reason === 'replayed') {
       return NextResponse.json({ ok: false, error: 'Signature already used' }, { status: 401 });
     }
-    seenSessionSigs.set(replayId, now + MAX_TIMESTAMP_DRIFT_MS);
-    for (const [k, exp] of seenSessionSigs) {
-      if (exp < now) seenSessionSigs.delete(k);
+    return NextResponse.json({ ok: false, error: 'Replay store unavailable' }, { status: 503 });
+  }
+
+  // Revoke any existing session cookie when rotating/switching wallets at the API layer
+  const prevCookie = parseCookieHeader(req.headers.get('cookie'))[SESSION_COOKIE_NAME];
+  if (prevCookie) {
+    const revRes = await revokeSessionToken(prevCookie);
+    if (!revRes.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'REVOCATION_STORE_UNAVAILABLE',
+          retryable: true,
+          message: 'Revocation store unavailable. Retry shortly.',
+        },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } }
+      );
     }
   }
 
@@ -270,28 +242,37 @@ export async function POST(req: NextRequest) {
   );
 
   res.cookies.set({
-    name: SESSION_COOKIE_NAME,
+    ...buildSessionCookieOptions(req, SESSION_MAX_AGE_SEC),
     value: token,
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production' && isHttpsRequest(req),
-    sameSite: 'lax',
-    path: '/',
-    maxAge: SESSION_MAX_AGE_SEC,
   });
 
   return res;
 }
 
 export async function DELETE(req: NextRequest) {
-  const res = NextResponse.json({ ok: true });
+  const existingToken = parseCookieHeader(req.headers.get('cookie'))[SESSION_COOKIE_NAME];
+  if (existingToken) {
+    const resRevoke = await revokeSessionToken(existingToken);
+    if (!resRevoke.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'REVOCATION_STORE_UNAVAILABLE',
+          retryable: true,
+          message: 'Unable to complete logout because the session revocation store is unavailable. Retry shortly.',
+        },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+  }
+
+  const res = NextResponse.json(
+    { ok: true },
+    { status: 200, headers: { 'Cache-Control': 'no-store' } }
+  );
   res.cookies.set({
-    name: SESSION_COOKIE_NAME,
+    ...buildSessionCookieOptions(req, 0),
     value: '',
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production' && isHttpsRequest(req),
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 0,
   });
   return res;
 }

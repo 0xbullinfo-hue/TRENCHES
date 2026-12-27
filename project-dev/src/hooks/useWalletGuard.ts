@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
+import { executeServerLogout } from '@/lib/auth/sessionLogout';
 
 /**
  * Pure transition predicate so wallet session guard never clears an existing cookie
@@ -18,6 +19,7 @@ export function shouldClearSessionOnWalletTransition(
 /**
  * Clears the HTTP-only `trench_session` cookie only on a live `connected -> disconnected`
  * transition (never during initial mount or active connection handshakes).
+ * Tracks pending logout state and retries via `executeServerLogout` if revocation fails.
  */
 export function useWalletGuard(): void {
   const { connected, connecting } = useWallet();
@@ -26,11 +28,13 @@ export function useWalletGuard(): void {
   useEffect(() => {
     if (shouldClearSessionOnWalletTransition(wasConnectedRef.current, connected, connecting)) {
       wasConnectedRef.current = false;
-      void fetch('/api/auth/session', {
-        method: 'DELETE',
-        credentials: 'same-origin',
-        keepalive: true,
-      }).catch(() => {});
+      void executeServerLogout(() =>
+        fetch('/api/auth/session', {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          keepalive: true,
+        })
+      );
       return;
     }
 

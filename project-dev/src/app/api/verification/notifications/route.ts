@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withRouteAuth } from '@/lib/auth/withAuth';
 import { normalizeNotificationPreferences } from '@/lib/telegram-types';
-import { resolveUserEntitlement } from '@/server/entitlements';
+import {
+  MEMBER_USD_THRESHOLD,
+  PRO_STAKE_MIN_LOCK_DAYS,
+  PRO_STAKE_USD_THRESHOLD,
+  resolveUserEntitlement,
+} from '@/server/entitlements';
 import { getTelegramMember, setTelegramNotificationPreferences } from '@/server/db';
 import { setPrivateNotificationsEnabled } from '@/server/telegram';
 
@@ -47,7 +52,7 @@ export const POST = withRouteAuth<NextRequest, typeof notificationToggleSchema>(
       return NextResponse.json(
         {
           error: 'not_eligible',
-          message: 'Member ($25 in $H42) or Pro ($100 staked 60 days) qualification is required for alerts.',
+          message: `Member ($${MEMBER_USD_THRESHOLD} in $H42, no holding-period delay) or Pro ($${PRO_STAKE_USD_THRESHOLD} USD StakePoint stake, ${PRO_STAKE_MIN_LOCK_DAYS}-day lock) qualification is required for alerts.`,
         },
         { status: 403 }
       );

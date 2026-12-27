@@ -72,29 +72,31 @@ test('Phase 12B [1/4]: formatMembershipStripLabel matches D1 access for Admin wi
   );
 });
 
-test('Phase 12B [2/4]: ProProgressBar refuses to show PRO TIER UNLOCKED when oracle is stale/unavailable or authSession is not PRO', async () => {
+test('Phase 12B [2/4]: ProProgressBar grants Admin full access independently, shows PRO VERIFICATION UNAVAILABLE for unknown state, and never classifies Member as PRO', async () => {
   const origFetch = globalThis.fetch;
+  let stakeStatusPayload = {
+    current_tier: 'unknown',
+    eligible_for_pro: true,
+    gap_to_pro_usd: 0,
+    thresholds: {
+      pro: { usd_target: 100 },
+      twap_source: 'unavailable',
+      stale: true,
+    },
+  };
   globalThis.fetch = async (url) => {
     if (String(url).includes('/api/stake/status')) {
       return {
         ok: true,
-        json: async () => ({
-          current_tier: 'unknown',
-          eligible_for_pro: true,
-          gap_to_pro_usd: 0,
-          thresholds: {
-            pro: { usd_target: 250 },
-            twap_source: 'unavailable',
-            stale: true,
-          },
-        }),
+        json: async () => stakeStatusPayload,
       };
     }
     return { ok: false, json: async () => ({}) };
   };
 
   try {
-    const view = await mount(
+    // 1. Verified Admin retains full Admin access even if membershipTier is unknown and StakePoint oracle is unavailable
+    const adminView = await mount(
       React.createElement(
         GenesisContext.Provider,
         {
@@ -117,17 +119,91 @@ test('Phase 12B [2/4]: ProProgressBar refuses to show PRO TIER UNLOCKED when ora
         React.createElement(ProProgressBar, { isPro: false })
       )
     );
-
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30));
     });
+    const adminText = adminView.container.textContent || '';
+    assert.ok(adminText.includes('ADMIN ACCESS · FULL PLATFORM ACCESS'));
+    assert.equal(adminText.includes('PRO TIER UNLOCKED'), false);
+    assert.equal(adminText.includes('Instant Telegram Calls Active'), false);
+    assert.equal(adminText.includes('PRO VERIFICATION UNAVAILABLE'), false);
+    await adminView.unmount();
 
-    const text = view.container.textContent || '';
-    assert.equal(text.includes('PRO TIER UNLOCKED'), false);
-    assert.equal(text.includes('Instant Telegram Calls Active'), false);
-    assert.ok(text.includes('PRO VERIFICATION UNAVAILABLE'));
-    assert.equal(view.container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow'), '0');
-    await view.unmount();
+    // 2. Non-Admin with unknown membershipTier / stale oracle refuses PRO and shows PRO VERIFICATION UNAVAILABLE
+    const unknownView = await mount(
+      React.createElement(
+        GenesisContext.Provider,
+        {
+          value: {
+            connected: true,
+            publicKeyBase58: 'FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e',
+            demoEnabled: false,
+            demoPreset: 'live',
+            authSession: {
+              ...DISCONNECTED_AUTH_SESSION,
+              walletConnected: true,
+              walletAddress: 'FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e',
+              cryptoVerified: true,
+              isAdmin: false,
+              tier: 'guest',
+              membershipTier: 'unknown',
+            },
+          },
+        },
+        React.createElement(ProProgressBar, { isPro: false })
+      )
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    const unknownText = unknownView.container.textContent || '';
+    assert.equal(unknownText.includes('PRO TIER UNLOCKED'), false);
+    assert.equal(unknownText.includes('Instant Telegram Calls Active'), false);
+    assert.ok(unknownText.includes('PRO VERIFICATION UNAVAILABLE'));
+    assert.equal(unknownView.container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow'), '0');
+    await unknownView.unmount();
+
+    // 3. Verified Member is never classified as PRO
+    stakeStatusPayload = {
+      current_tier: 'member',
+      eligible_for_pro: false,
+      gap_to_pro_usd: 100,
+      thresholds: {
+        pro: { usd_target: 100 },
+        twap_source: 'dexscreener',
+        stale: false,
+      },
+    };
+    const memberView = await mount(
+      React.createElement(
+        GenesisContext.Provider,
+        {
+          value: {
+            connected: true,
+            publicKeyBase58: 'FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e',
+            demoEnabled: false,
+            demoPreset: 'live',
+            authSession: {
+              ...DISCONNECTED_AUTH_SESSION,
+              walletConnected: true,
+              walletAddress: 'FzFuSbWnTk7PR6fD84HHnE5w8qdwHjQr78HzfR817p3e',
+              cryptoVerified: true,
+              isAdmin: false,
+              tier: 'member',
+              membershipTier: 'member',
+            },
+          },
+        },
+        React.createElement(ProProgressBar, { isPro: false })
+      )
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    const memberText = memberView.container.textContent || '';
+    assert.equal(memberText.includes('PRO TIER UNLOCKED'), false);
+    assert.ok(memberText.includes('PRO TIER UNLOCK PROGRESS'));
+    await memberView.unmount();
   } finally {
     globalThis.fetch = origFetch;
   }

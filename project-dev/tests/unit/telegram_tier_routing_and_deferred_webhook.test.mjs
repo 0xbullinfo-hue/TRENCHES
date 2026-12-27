@@ -592,7 +592,22 @@ test('/start command handling: unlinked, @bot mention, deep-link vs_, non-HTTPS 
     assert.ok(bareSend, 'Bare /start must send a reply via Telegram Bot API');
     assert.equal(bareSend.body.chat_id, 710001);
     assert.ok(bareSend.body.text.includes('Welcome to TrenchLabsHQ Bot'));
+    assert.ok(bareSend.body.text.includes('/dashboard'));
+    assert.ok(bareSend.body.text.includes('Connect &amp; Verify Telegram'));
+    assert.ok(bareSend.body.text.includes('$25'));
+    assert.ok(bareSend.body.text.includes('no holding-period delay'));
+    assert.ok(bareSend.body.text.includes('$100 USD'));
+    assert.ok(bareSend.body.text.includes('StakePoint'));
+    assert.ok(bareSend.body.text.includes('60 days'));
+    assert.ok(bareSend.body.text.includes('locked, on-chain, and eligible'));
+    assert.ok(!/\$20\b|\$250\b|90[\s-]*days?/i.test(bareSend.body.text), 'Welcome must never contain obsolete $20/$250/90-day rules');
+    assert.ok(!/hold\s+\$100/i.test(bareSend.body.text), 'PRO rule must never be described as merely holding $100');
     assert.ok(bareSend.body.reply_markup?.inline_keyboard?.[0]?.[0]?.url?.startsWith('https://'));
+
+    const helpView = tg.handleHelpCommand();
+    assert.ok(helpView.text.includes('$25') && helpView.text.includes('no holding-period delay'));
+    assert.ok(helpView.text.includes('$100 USD') && helpView.text.includes('StakePoint') && helpView.text.includes('60 days'));
+    assert.ok(!/\$20\b|\$250\b|90[\s-]*days?/i.test(helpView.text), 'Help must never contain obsolete $20/$250/90-day rules');
 
     // 2. Bot-qualified /start@Trenchlabs_bot responds cleanly
     const beforeMention = mockState.botCalls.length;

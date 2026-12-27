@@ -384,6 +384,15 @@ test('Admin Independence [3/7]: Authorized Admin wallet with membershipTier=unkn
       container.querySelector('[data-testid="telegram-not-connected-state"]'),
       'Admin must see Connect Telegram button even when tier is unknown'
     );
+    const tgText = container.textContent || '';
+    assert.ok(
+      tgText.includes('ADMIN — Full Access Verified'),
+      `Admin Telegram entitlement must show full access verified, got: ${tgText}`
+    );
+    assert.ok(
+      !tgText.includes('Temporarily Unavailable') && !tgText.includes('Not Qualified'),
+      `Admin Telegram entitlement must not show unavailable/unqualified, got: ${tgText}`
+    );
   } finally {
     await act(async () => {
       root.unmount();
@@ -499,6 +508,7 @@ test('Admin Independence [1/7]: Authorized Admin wallet with zero $H42 verifies 
   assert.equal(vStatRes.status, 200);
   const vStatJson = await vStatRes.json();
   assert.equal(vStatJson.isAdmin, true);
+  assert.equal(vStatJson.entitlement.verified, true);
   assert.equal(vStatJson.actions.canConnect, true);
 
   const linkRes = await tgLinkRoute.POST(
@@ -722,4 +732,128 @@ test('Admin Independence [6/7 & 7/7]: Invalid signature (even for ADMIN_WALLET) 
   });
   assert.equal(unverifiedClientAdmin.isAdmin, false);
   assert.equal(unverifiedClientAdmin.cryptoVerified, false);
+});
+
+test('Admin Independence [8/7]: DashboardOverview, OnboardingChecklist, and ProProgressBar grant full Admin UI access without $H42 balance verification', async () => {
+  const { DashboardOverview } = await import('../../src/components/dashboard/DashboardOverview.tsx');
+  const { ProProgressBar } = await import('../../src/components/dashboard/ProProgressBar.tsx');
+  const { VerificationDismissalProvider } = await import('../../src/context/GenesisContext.tsx');
+
+  // 1. Pre-signature Admin banner must not demand $H42 balance checking
+  const unverifiedAdminCtx = makeMockGenesisContext({
+    connected: true,
+    publicKeyBase58: ADMIN_PUB,
+    isAdmin: true,
+    needsSignature: true,
+    verificationState: 'CONNECTED_UNVERIFIED',
+  });
+  const c1 = dom.document.createElement('div');
+  dom.document.body.appendChild(c1);
+  const r1 = ReactDOMClient.createRoot(c1);
+  try {
+    await act(async () => {
+      r1.render(
+        React.createElement(
+          VerificationDismissalProvider,
+          null,
+          React.createElement(
+            GenesisContext.Provider,
+            { value: unverifiedAdminCtx },
+            React.createElement(DashboardOverview, {
+              connected: true,
+              walletAddress: ADMIN_PUB,
+              shortAddress: `${ADMIN_PUB.slice(0, 4)}...${ADMIN_PUB.slice(-4)}`,
+              tier: { id: 'LOCKED' },
+              isUnlocked: false,
+              isAdmin: false,
+              isVerified: false,
+              needsVerification: true,
+              onVerifyWallet: () => {},
+            })
+          )
+        )
+      );
+    });
+    const t1 = c1.textContent || '';
+    assert.ok(t1.includes('No $H42 balance verification is required'), `Expected Admin no-H42 banner copy, got: ${t1}`);
+  } finally {
+    await act(async () => {
+      r1.unmount();
+    });
+    if (c1.parentNode) c1.parentNode.removeChild(c1);
+  }
+
+  // 2. Verified 0-$H42 Admin gets full unlocked Overview, completed Admin Step 3 checklist, and unlocked ProProgressBar
+  const verifiedAdminSession = {
+    walletAddress: ADMIN_PUB,
+    walletConnected: true,
+    cryptoVerified: true,
+    tier: 'guest',
+    membershipTier: 'free',
+    isAdmin: true,
+    stakedAmount: null,
+    tokenSymbol: null,
+    tierExpiresAt: null,
+    telegramConnected: false,
+    onboardingComplete: false,
+    expiresAt: '2030-01-01T00:00:00.000Z',
+  };
+  const verifiedAdminCtx = makeMockGenesisContext({
+    connected: true,
+    publicKeyBase58: ADMIN_PUB,
+    isAdmin: true,
+    isUnlocked: true,
+    needsSignature: false,
+    verificationState: 'VERIFIED',
+    authSession: verifiedAdminSession,
+  });
+
+  const c2 = dom.document.createElement('div');
+  dom.document.body.appendChild(c2);
+  const r2 = ReactDOMClient.createRoot(c2);
+  try {
+    await act(async () => {
+      r2.render(
+        React.createElement(
+          VerificationDismissalProvider,
+          null,
+          React.createElement(
+            GenesisContext.Provider,
+            { value: verifiedAdminCtx },
+            React.createElement(
+              'div',
+              null,
+              React.createElement(DashboardOverview, {
+                connected: true,
+                walletAddress: ADMIN_PUB,
+                shortAddress: `${ADMIN_PUB.slice(0, 4)}...${ADMIN_PUB.slice(-4)}`,
+                tier: { id: 'LOCKED' },
+                isUnlocked: true,
+                isAdmin: true,
+                isVerified: true,
+                authSession: verifiedAdminSession,
+                alphas: [],
+                campaigns: [],
+              }),
+              React.createElement(ProProgressBar, { isPro: false })
+            )
+          )
+        )
+      );
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    const t2 = c2.textContent || '';
+    assert.ok(t2.includes('ADMIN ACCESS · FULL PLATFORM ACCESS'));
+    assert.ok(t2.includes('Admin Access Granted'));
+    assert.ok(!t2.includes('PRO VERIFICATION UNAVAILABLE'), `Admin must not see PRO unavailable, got: ${t2}`);
+    assert.ok(!t2.includes('Stake for Pro ($100 / 60d)'), `Admin checklist must not prompt H42 staking, got: ${t2}`);
+    assert.equal(c2.querySelectorAll('[data-testid="pro-progress-bar"]').length, 1, 'Overview hides ProProgressBar for Admin; standalone Wallet bar shows 100% Admin access');
+  } finally {
+    await act(async () => {
+      r2.unmount();
+    });
+    if (c2.parentNode) c2.parentNode.removeChild(c2);
+  }
 });

@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthSession } from '@/server/auth';
-import { resolveUserEntitlement } from '@/server/entitlements';
+import {
+  MEMBER_USD_THRESHOLD,
+  PRO_STAKE_MIN_LOCK_DAYS,
+  PRO_STAKE_USD_THRESHOLD,
+  resolveUserEntitlement,
+} from '@/server/entitlements';
 import {
   createOrReuseVerificationSession,
   getTelegramMember,
 } from '@/server/db';
-import { getBotUsername, getTelegramGroups } from '@/server/telegram';
+import { getBotUsername, getSiteUrl, getTelegramGroups } from '@/server/telegram';
+import { isKvConfigured } from '@/server/kv';
 
 export const dynamic = 'force-dynamic';
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -50,7 +56,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: 'not_eligible',
-        reason: 'Pro Telegram group requires an active $100 60-day stake in $H42.',
+        reason: `Pro Telegram group requires an active $${PRO_STAKE_USD_THRESHOLD} USD ${PRO_STAKE_MIN_LOCK_DAYS}-day StakePoint stake in $H42.`,
       },
       { status: 403, headers: NO_STORE }
     );
@@ -60,7 +66,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: 'not_eligible',
-        reason: 'Member Telegram group requires holding at least $25 in $H42.',
+        reason: `Member Telegram group requires holding at least $${MEMBER_USD_THRESHOLD} in $H42 (no holding-period delay).`,
       },
       { status: 403, headers: NO_STORE }
     );
@@ -112,12 +118,26 @@ export async function POST(req: NextRequest) {
   const botUsername = getBotUsername() || 'Trenchlabs_bot';
   const deep_link = `https://t.me/${botUsername}?start=vs_${vSession.session_id}`;
 
+  const reqHost = (req.nextUrl?.hostname || '').toLowerCase();
+  const isLocalHost = reqHost === 'localhost' || reqHost === '127.0.0.1' || reqHost === '::1';
+  const localWebhookIsolated =
+    process.env.NODE_ENV !== 'production' && isLocalHost && !isKvConfigured();
+  const siteUrl = getSiteUrl();
+
   return NextResponse.json(
     {
       session_id: vSession.session_id,
       deep_link,
       expires_at: vSession.expires_at,
       already_in_group: false,
+      ...(localWebhookIsolated
+        ? {
+            local_webhook_isolated: true,
+            local_notice:
+              `Local dev stores verification sessions in local data/db.json while @${botUsername} webhooks route to ${siteUrl}. ` +
+              `Live Telegram links opened in the Telegram app hit ${siteUrl} (and will report invalid on localhost sessions). Test live linking on ${siteUrl}/dashboard or simulate /api/telegram/webhook locally.`,
+          }
+        : {}),
     },
     { status: 200, headers: NO_STORE }
   );

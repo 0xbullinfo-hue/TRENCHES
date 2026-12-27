@@ -30,7 +30,15 @@ import {
 } from '@/server/kv';
 import { loadCallsRegistry, resolvePublishStatus, type AlphaRecord } from '@/server/alphas-data';
 import { isAlphaCallSelectedForMember } from '@/server/member-alpha-selection';
-import { resolveUserEntitlement } from '@/server/entitlements';
+import {
+  MEMBER_USD_THRESHOLD,
+  PRO_STAKE_MIN_LOCK_DAYS,
+  PRO_STAKE_USD_THRESHOLD,
+  resolveUserEntitlement,
+} from '@/server/entitlements';
+
+const TELEGRAM_MEMBER_RULE = `Hold at least $${MEMBER_USD_THRESHOLD} in $H42 (no holding-period delay)`;
+const TELEGRAM_PRO_RULE = `Stake at least $${PRO_STAKE_USD_THRESHOLD} USD worth of $H42 at deposit time through the approved StakePoint pool with a pool-enforced lockup of at least ${PRO_STAKE_MIN_LOCK_DAYS} days (active only while locked, on-chain, and eligible)`;
 import {
   bindTelegramIdentityAndPendingInvite,
   claimVerificationSession,
@@ -567,9 +575,9 @@ export async function handleTelegramVerification(
       return {
         replyText:
           `Your wallet ${shortWallet} doesn't currently qualify.\n\n` +
-          `• Member access: Hold at least $25 in $H42 (first & last of each 5-post Alpha cohort)\n` +
-          `• Pro access: Stake $100 in $H42 for 60 days (all Alpha Calls, MAX Alpha & Submit Alpha)\n\n` +
-          `Top up on the dashboard: ${dashboard}`,
+          `• <b>Member access:</b> ${TELEGRAM_MEMBER_RULE} — first &amp; last of each 5-post Alpha cohort\n` +
+          `• <b>Pro access:</b> ${TELEGRAM_PRO_RULE} — all Alpha Calls, MAX Alpha &amp; Submit Alpha\n\n` +
+          `Top up or stake on the dashboard: ${dashboard}`,
         success: false,
         reason: 'not_eligible',
       };
@@ -587,9 +595,9 @@ export async function handleTelegramVerification(
       return {
         replyText:
           `⚠️ <b>Pro Eligibility Not Met (${shortWallet})</b>\n\n` +
-          `Your wallet qualifies as <b>Member</b> (Hold at least $25 in $H42), but does not have an active Stake $100 in $H42 for 60 days position for Pro.\n\n` +
+          `Your wallet qualifies as <b>Member</b> (Hold at least $${MEMBER_USD_THRESHOLD} in $H42), but does not have an active qualifying $${PRO_STAKE_USD_THRESHOLD} USD StakePoint stake in $H42 with a ${PRO_STAKE_MIN_LOCK_DAYS}-day lockup for Pro.\n\n` +
           `No Pro group invitation was generated.\n` +
-          `Start Member verification on your dashboard or stake $100 for 60 days for Pro:\n` +
+          `Start Member verification on your dashboard or stake at least $${PRO_STAKE_USD_THRESHOLD} USD through StakePoint for ${PRO_STAKE_MIN_LOCK_DAYS} days for Pro:\n` +
           `🔗 ${siteUrl}/dashboard/stake`,
         success: false,
         reason: 'pro_tier_required',
@@ -704,7 +712,7 @@ export async function handleTelegramVerification(
         `👉 ${invite.inviteLink}\n\n` +
         `Group status will update to <b>Joined</b> once you enter the group.\n` +
         `Private Notifications: <b>${formatNotifStatusLabel(bindRes.member.notification_status)}</b>\n\n` +
-        `Want all Alpha Calls, MAX Alpha &amp; Submit Alpha? Stake $100 in $H42 for 60 days on your dashboard:\n` +
+        `Want all Alpha Calls, MAX Alpha &amp; Submit Alpha? Stake at least $${PRO_STAKE_USD_THRESHOLD} USD worth of $H42 at deposit time through the approved StakePoint pool (${PRO_STAKE_MIN_LOCK_DAYS}-day lock, active while locked &amp; eligible):\n` +
         `🔗 ${siteUrl}/dashboard/stake`,
       success: true,
       replyMarkup,
@@ -850,7 +858,7 @@ export async function handleTelegramChatMemberUpdate(
       group_id: chatIdStr,
       tier: 'member',
       entitlement_tier: entitlement.tier,
-      revoked_reason: 'Wallet does not meet Pro $100 60-day stake requirement',
+      revoked_reason: `Wallet does not meet Pro $${PRO_STAKE_USD_THRESHOLD} ${PRO_STAKE_MIN_LOCK_DAYS}-day StakePoint stake requirement`,
     });
 
     if (member.telegram_chat_id) {
@@ -875,7 +883,7 @@ export async function handleTelegramChatMemberUpdate(
           member.telegram_chat_id,
           `⚠️ <b>Pro Community Access Restricted</b>\n\n` +
             `Your wallet qualifies as <b>Member</b>, not <b>Pro</b>, so access to the Pro group was removed.\n\n` +
-            `${memberLine}\n\nTo unlock Pro, stake $100 in $H42 for 60 days: ${siteUrl}/dashboard/stake`
+            `${memberLine}\n\nTo unlock Pro, stake at least $${PRO_STAKE_USD_THRESHOLD} USD worth of $H42 through StakePoint (${PRO_STAKE_MIN_LOCK_DAYS}-day lock): ${siteUrl}/dashboard/stake`
         );
       } else {
         await tgSend(
@@ -954,7 +962,7 @@ export async function handleTelegramChatMemberUpdate(
       group_status: 'revoked',
       group_id: chatIdStr,
       entitlement_tier: 'free',
-      revoked_reason: 'Wallet no longer holds $25 minimum in $H42',
+      revoked_reason: `Wallet no longer holds $${MEMBER_USD_THRESHOLD} minimum in $H42`,
     });
     if (member.telegram_chat_id) {
       await tgSend(
@@ -1193,7 +1201,7 @@ export async function handleStatusCommand(
     actionLine = '\n\nAction Required:\nOn-chain verification is temporarily unavailable. Run /status again shortly.';
   } else if (entitlement.tier === 'free' && !entitlement.isAdmin) {
     actionLine =
-      `\n\nAction Required:\nYour wallet does not currently meet Member ($25 in $H42) or Pro ($100 staked 60d) eligibility. Check ${dashboard}.`;
+      `\n\nAction Required:\nYour wallet does not currently meet Member ($${MEMBER_USD_THRESHOLD} in $H42, no holding-period delay) or Pro ($${PRO_STAKE_USD_THRESHOLD} USD StakePoint stake, ${PRO_STAKE_MIN_LOCK_DAYS}-day lock) eligibility. Check ${dashboard}.`;
   } else if (member.group_status === 'invite_pending') {
     actionLine = `\n\nAction Required:\nUse your personal invitation to join the ${communityName} community (or re-verify from ${dashboard} if expired).`;
   } else if (member.group_status !== 'joined') {
@@ -1247,8 +1255,8 @@ export async function handleStartCommand(
         `1. Open ${dashboard}\n` +
         `2. Connect &amp; verify your Solana wallet\n` +
         `3. Tap <b>Connect &amp; Verify Telegram</b> in Overview\n\n` +
-        `• Member Tier: Hold at least $25 in $H42 (first &amp; last of each 5-post Alpha cohort)\n` +
-        `• Pro Tier: Stake $100 in $H42 for 60 days (all Alpha Calls, MAX Alpha &amp; Submit Alpha)`,
+        `• <b>Member Tier:</b> ${TELEGRAM_MEMBER_RULE} — terminal access, Member community &amp; first &amp; last of each 5-post Alpha cohort\n` +
+        `• <b>Pro Tier:</b> ${TELEGRAM_PRO_RULE} — all Alpha Calls, MAX Alpha, Submit Alpha &amp; Pro community`,
       ...(isValidTelegramButtonUrl(dashboard)
         ? { replyMarkup: { inline_keyboard: [[{ text: 'Open Lab Analysis', url: dashboard }]] } }
         : {}),
@@ -1299,8 +1307,8 @@ export function handleHelpCommand(): { text: string } {
     text:
       `<b>TrenchLabsHQ Bot</b>\n\n` +
       `Connect your wallet at ${siteUrl}/dashboard to verify access.\n\n` +
-      `• <b>Member Tier ($25 held):</b> Hold at least $25 in $H42 for terminal access, Member community &amp; 40% Alpha alerts (first &amp; last of each 5-post cohort)\n` +
-      `• <b>Pro Tier ($100 staked, 60 days):</b> Stake $100 in $H42 for 60 days for 100% Alpha Calls, MAX Alpha, Submit Alpha &amp; Pro group\n\n` +
+      `• <b>Member Tier ($${MEMBER_USD_THRESHOLD} held):</b> ${TELEGRAM_MEMBER_RULE} for terminal access, Member community &amp; 40% Alpha alerts (first &amp; last of each 5-post cohort)\n` +
+      `• <b>Pro Tier ($${PRO_STAKE_USD_THRESHOLD} StakePoint stake, ${PRO_STAKE_MIN_LOCK_DAYS}+ days):</b> ${TELEGRAM_PRO_RULE} for 100% Alpha Calls, MAX Alpha, Submit Alpha &amp; Pro group\n\n` +
       `<b>Commands:</b>\n` +
       `/status — View wallet, tier, identity, community & notification status\n` +
       `/start — Connect or view verification status\n` +
@@ -1342,7 +1350,11 @@ export async function handleCallbackQuery(
       return { handled: true };
     }
     if (entitlement.tier === 'free' && !entitlement.isAdmin) {
-      await tgAnswerCallbackQuery(cb.id, 'Member ($25+ $H42) or Pro ($100 staked 60d) required for alerts.', true);
+      await tgAnswerCallbackQuery(
+        cb.id,
+        `Member ($${MEMBER_USD_THRESHOLD}+ $H42) or Pro ($${PRO_STAKE_USD_THRESHOLD} StakePoint stake, ${PRO_STAKE_MIN_LOCK_DAYS}d lock) required for alerts.`,
+        true
+      );
       return { handled: true };
     }
     await setPrivateNotificationsEnabled(member.wallet_address, true, {
@@ -1674,7 +1686,7 @@ export async function sweepGroupMembers(
                 await tgSend(
                   chatId,
                   `🎉 <b>Upgraded to PRO!</b>\n\n` +
-                    `Your active StakePoint $100 60-day stake qualifies you for the Pro community.\n\n` +
+                    `Your active StakePoint $${PRO_STAKE_USD_THRESHOLD} ${PRO_STAKE_MIN_LOCK_DAYS}-day stake qualifies you for the Pro community.\n\n` +
                     `Join the Pro group with your single-use link (expires in 60 minutes):\n` +
                     `👉 ${proInvite.inviteLink}`
                 );
@@ -1719,9 +1731,9 @@ export async function sweepGroupMembers(
                 await tgSend(
                   chatId,
                   `⚠️ <b>Your Pro Access Has Ended</b>\n\n` +
-                    `Your 60-day stake has ended. Because your wallet still holds $25+ in $H42, you remain qualified as a <b>Member</b>.\n\n` +
+                    `Your ${PRO_STAKE_MIN_LOCK_DAYS}-day stake has ended or is no longer eligible. Because your wallet still holds $${MEMBER_USD_THRESHOLD}+ in $H42, you remain qualified as a <b>Member</b>.\n\n` +
                     memberInviteLine +
-                    `To regain full Pro access and all Alpha Calls, re-stake at least $100 in $H42 for 60 days:\n` +
+                    `To regain full Pro access and all Alpha Calls, stake at least $${PRO_STAKE_USD_THRESHOLD} USD worth of $H42 through StakePoint (${PRO_STAKE_MIN_LOCK_DAYS}-day lock):\n` +
                     `🔗 ${siteUrl}/dashboard/stake`
                 );
               } else {
@@ -1732,7 +1744,7 @@ export async function sweepGroupMembers(
                 await updateTelegramGroupMembership(m.wallet_address, {
                   group_status: 'revoked',
                   entitlement_tier: 'free',
-                  revoked_reason: 'Pro stake ended and balance below $25 minimum',
+                  revoked_reason: `Pro stake ended and balance below $${MEMBER_USD_THRESHOLD} minimum`,
                   disable_notifications: true,
                 });
                 if (kvStoreEnabled()) {
@@ -1743,7 +1755,7 @@ export async function sweepGroupMembers(
                 await tgSend(
                   chatId,
                   `⚠️ <b>Access Expired</b>\n\n` +
-                    `Your Pro stake has ended and your wallet no longer holds the minimum $25 in $H42.\n\n` +
+                    `Your Pro stake has ended and your wallet no longer holds the minimum $${MEMBER_USD_THRESHOLD} in $H42.\n\n` +
                     `Top up or re-stake on the dashboard to regain access:\n` +
                     `🔗 ${siteUrl}/dashboard`
                 );
@@ -1762,7 +1774,7 @@ export async function sweepGroupMembers(
               await updateTelegramGroupMembership(m.wallet_address, {
                 group_status: 'revoked',
                 entitlement_tier: 'free',
-                revoked_reason: 'Wallet balance fell below $25 minimum',
+                revoked_reason: `Wallet balance fell below $${MEMBER_USD_THRESHOLD} minimum`,
                 disable_notifications: true,
               });
               if (kvStoreEnabled()) {
@@ -1772,7 +1784,7 @@ export async function sweepGroupMembers(
 
               await tgSend(
                 chatId,
-                `⚠️ Your wallet no longer holds the minimum $25 in $H42 required for Member access. You have been removed from the Member group.\n\n` +
+                `⚠️ Your wallet no longer holds the minimum $${MEMBER_USD_THRESHOLD} in $H42 required for Member access. You have been removed from the Member group.\n\n` +
                   `Top up at ${siteUrl}/dashboard to get a new invite.`
               );
             }

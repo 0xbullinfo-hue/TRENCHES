@@ -21,6 +21,11 @@ import {
 } from '@/lib/config';
 import { clearVerificationReturnTo } from '@/lib/verification-gate';
 import {
+  executeServerLogout,
+  getLogoutState,
+  subscribeLogoutState,
+} from '@/lib/auth/sessionLogout';
+import {
   MEMBER_USD_TARGET,
   calculateRequiredTokens,
   DEFAULT_GENESIS_USD_PRICE,
@@ -101,8 +106,11 @@ export interface WalletContextValue {
   setDemoPreset: (preset: DemoPreset) => void;
   connectWallet: () => void;
   switchWallet: () => void | Promise<void>;
-  disconnectDemoOrWallet: () => Promise<void>;
+  disconnectDemoOrWallet: () => Promise<boolean | void>;
   demoEnabled: boolean;
+  pendingLogout?: boolean;
+  logoutError?: string | null;
+  retryPendingLogout?: () => Promise<boolean>;
 
   boundEvmAddress: string;
   setBoundEvmAddress: (addr: string) => boolean;
@@ -141,9 +149,17 @@ export function WalletProvider({
   const [boundEvmAddress, setBoundEvmAddressState] = useState<string>('');
   const prevPublicKeyRef = useRef<string | null>(null);
   const pendingUnlockTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const pendingDisconnectRef = useRef<string | null>(null);
 
   const [connectingWalletName, setConnectingWalletName] = useState<string | null>(null);
   const [walletConnectError, setWalletConnectError] = useState<string | null>(null);
+  const [logoutUiState, setLogoutUiState] = useState(() => getLogoutState());
+
+  useEffect(() => {
+    return subscribeLogoutState((next) => {
+      setLogoutUiState(next);
+    });
+  }, []);
 
   const clearPendingUnlockWatcher = useCallback(() => {
     if (pendingUnlockTimerRef.current) {
@@ -494,7 +510,12 @@ export function WalletProvider({
   const capSol = useMemo(() => allocationCap(tier), [tier]);
   const points = useMemo(() => longevityPoints(balance), [balance]);
 
-  const isZeroBalance = connected && serverTier !== 'PRO' && serverTier !== 'LAB_MEMBER' && balance < DEFAULT_MEMBER_TOKENS;
+  const isZeroBalance =
+    connected &&
+    !isAdmin &&
+    serverTier !== 'PRO' &&
+    serverTier !== 'LAB_MEMBER' &&
+    balance < DEFAULT_MEMBER_TOKENS;
 
   const setDemoPreset = useCallback(
     (preset: DemoPreset) => {
@@ -512,40 +533,76 @@ export function WalletProvider({
     [effectiveDemoEnabled]
   );
 
-  const disconnectDemoOrWallet = useCallback(async () => {
+  const completeLocalDisconnect = useCallback(
+    async (previousWallet: string | null) => {
+      clearVerificationReturnTo(previousWallet);
+      try {
+        if (wallet.connected || wallet.wallet) {
+          await wallet.disconnect();
+        }
+      } catch (e) {
+        console.warn('[TrenchLabs] Wallet disconnect warning:', e);
+      }
+
+      try {
+        if (typeof wallet.select === 'function') {
+          wallet.select(null as any);
+        }
+      } catch {
+        // ignore
+      }
+
+      setDemoPresetState('disconnected');
+      setOnChainBalance(0);
+      setServerTier(null);
+      setAtaAddress(null);
+
+      try {
+        window.localStorage.setItem(DEMO_PRESET_STORAGE_KEY, 'disconnected');
+        window.localStorage.removeItem('walletName');
+        window.localStorage.removeItem('trenchlabs_wallet');
+        sessionStorage.removeItem(ACCESS_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+    },
+    [wallet]
+  );
+
+  useEffect(() => {
+    if (!logoutUiState.pendingLogout && pendingDisconnectRef.current !== null) {
+      const target = pendingDisconnectRef.current;
+      pendingDisconnectRef.current = null;
+      void completeLocalDisconnect(target);
+    }
+  }, [logoutUiState.pendingLogout, completeLocalDisconnect]);
+
+  const disconnectDemoOrWallet = useCallback(async (): Promise<boolean> => {
     const previousWallet = publicKeyBase58;
-    clearVerificationReturnTo(previousWallet);
-    try {
-      fetch('/api/auth/session', { method: 'DELETE', credentials: 'same-origin' }).catch(() => { });
-      if (wallet.connected || wallet.wallet) {
-        await wallet.disconnect();
-      }
-    } catch (e) {
-      console.warn('[TrenchLabs] Wallet disconnect warning:', e);
+    const logoutRes = await executeServerLogout(() =>
+      fetch('/api/auth/session', { method: 'DELETE', credentials: 'same-origin' })
+    );
+    if (!logoutRes.ok) {
+      pendingDisconnectRef.current = previousWallet;
+      return false;
     }
 
-    try {
-      if (typeof wallet.select === 'function') {
-        wallet.select(null as any);
-      }
-    } catch {
-      // ignore
-    }
+    pendingDisconnectRef.current = null;
+    await completeLocalDisconnect(previousWallet);
+    return true;
+  }, [publicKeyBase58, completeLocalDisconnect]);
 
-    setDemoPresetState('disconnected');
-    setOnChainBalance(0);
-    setServerTier(null);
-    setAtaAddress(null);
-
-    try {
-      window.localStorage.setItem(DEMO_PRESET_STORAGE_KEY, 'disconnected');
-      window.localStorage.removeItem('walletName');
-      window.localStorage.removeItem('trenchlabs_wallet');
-      sessionStorage.removeItem(ACCESS_STORAGE_KEY);
-    } catch {
-      // ignore
+  const retryPendingLogout = useCallback(async (): Promise<boolean> => {
+    const res = await executeServerLogout(() =>
+      fetch('/api/auth/session', { method: 'DELETE', credentials: 'same-origin' })
+    );
+    if (res.ok && pendingDisconnectRef.current !== null) {
+      const target = pendingDisconnectRef.current;
+      pendingDisconnectRef.current = null;
+      await completeLocalDisconnect(target);
     }
-  }, [publicKeyBase58, wallet]);
+    return res.ok;
+  }, [completeLocalDisconnect]);
 
   const effectiveDemoPreset: DemoPreset =
     wallet.connected && wallet.publicKey ? 'live' : demoPreset;
@@ -570,6 +627,9 @@ export function WalletProvider({
     switchWallet,
     disconnectDemoOrWallet,
     demoEnabled: effectiveDemoEnabled,
+    pendingLogout: logoutUiState.pendingLogout,
+    logoutError: logoutUiState.logoutError,
+    retryPendingLogout,
     boundEvmAddress,
     setBoundEvmAddress,
     serverTier,
