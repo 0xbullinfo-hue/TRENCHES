@@ -121,7 +121,7 @@ export const MeetGregSection: React.FC = () => {
           <div className="lg:col-span-7 relative w-full aspect-[4/3] lg:aspect-auto lg:min-h-[440px] border-t lg:border-t-0 lg:border-l border-[#263B2A]/20 bg-[#F7F0D9] overflow-hidden">
             <Image
               src="/images/brand/the-rock-climb.webp"
-              alt="Greg climbing the massive granite peak labeled THE ROCK with 50K, 120K, 500K, and 1.2M etched into ascending rock steps toward a distant moon etched with 5M, while upright Pip leads a long trail of Herd followers up behind him"
+              alt="Greg climbing the massive granite peak labeled THE ROCK with 38K, 88K, 888K, and 1.8M lightly weathered into ascending rock steps toward a distant moon etched with 8.8M, while upright Pip leads a long trail of Herd followers up behind him"
               width={1200}
               height={900}
               sizes="(max-width: 1023px) 95vw, 56vw"
