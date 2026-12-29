@@ -1,4 +1,4 @@
-import { GENESIS_MINT } from '@/lib/config';
+import { getGenesisMint, isBase58Address } from '@/lib/config';
 import { getMarketData } from '@/server/market-data';
 
 export interface GenesisPriceResult {
@@ -22,7 +22,12 @@ interface CachedPrice {
 
 let lastGoodPrice: CachedPrice | null = null;
 let lastFailedLookupAt = 0;
-const FAILED_LOOKUP_COOLDOWN_MS = 60_000;
+const FAILED_LOOKUP_COOLDOWN_MS = 10_000;
+
+export function resetGenesisPriceCacheForTests(): void {
+  lastGoodPrice = null;
+  lastFailedLookupAt = 0;
+}
 
 async function fetchFromJupiter(mint: string, timeoutMs = 3500): Promise<number | null> {
   const ctrl = new AbortController();
@@ -50,13 +55,24 @@ async function fetchFromJupiter(mint: string, timeoutMs = 3500): Promise<number 
 }
 
 /**
- * Retrieves the live, verified USD price of $H42 from trusted oracles:
+ * Retrieves the live, verified USD price of the configured access token from trusted oracles:
  * 1. Central market-data service (CoinStats when enabled -> DexScreener with chain+baseToken validation -> shared Redis/memory cache).
  * 2. Jupiter Price API v2 fallback.
  * 3. Bounded stale cache -> explicit UNAVAILABLE (priceUsd: null).
  */
 export async function getGenesisPrice(): Promise<GenesisPriceResult> {
   const now = Date.now();
+  const mint = getGenesisMint();
+
+  if (!isBase58Address(mint)) {
+    return {
+      priceUsd: null,
+      source: 'unavailable',
+      timestamp: new Date(now).toISOString(),
+      isFresh: false,
+      error: 'Token details will be announced after contract deployment.',
+    };
+  }
 
   // 1. Check in-memory fresh cache
   if (lastGoodPrice && now - lastGoodPrice.fetchedAt < PRICE_CACHE_TTL_MS) {
@@ -81,7 +97,7 @@ export async function getGenesisPrice(): Promise<GenesisPriceResult> {
 
   // 2. Try central market-data service (CoinStats optional primary -> DexScreener validated fallback -> shared cache)
   try {
-    const md = await getMarketData({ chain: 'SOL', contractAddress: GENESIS_MINT });
+    const md = await getMarketData({ chain: 'SOL', contractAddress: mint });
     if (md.price !== null && Number.isFinite(md.price) && md.price > 0) {
       const origin: 'coinstats' | 'dexscreener' =
         md.originProvider === 'COINSTATS' ? 'coinstats' : 'dexscreener';
@@ -107,7 +123,7 @@ export async function getGenesisPrice(): Promise<GenesisPriceResult> {
   }
 
   // 3. Try Jupiter oracle
-  const jupPrice = await fetchFromJupiter(GENESIS_MINT);
+  const jupPrice = await fetchFromJupiter(mint);
   if (jupPrice !== null) {
     lastGoodPrice = {
       priceUsd: jupPrice,

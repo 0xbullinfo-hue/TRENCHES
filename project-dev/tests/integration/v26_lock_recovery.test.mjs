@@ -20,12 +20,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
+import { useIsolatedDataDir } from '../helpers/isolated-data-dir.mjs';
+const TEST_DATA_DIR = useIsolatedDataDir('trench-v26-lock-');
+
 import {
   acquireFileLock,
   DB_FILE_LOCK_PATH,
 } from '../../src/server/db.ts';
 
-const TEST_LOCK_PATH = path.join(process.cwd(), 'data', 'v26_test.lock');
+const TEST_LOCK_PATH = path.join(TEST_DATA_DIR, 'v26_test.lock');
 
 function cleanupLock(p = TEST_LOCK_PATH) {
   try {
@@ -59,6 +62,7 @@ test('V2.6 Lock Scenario 1 & 2: Two independent processes attempt initial acquis
     new Promise((resolve) => {
       const child = spawn(process.execPath, ['--import', 'tsx', '-e', workerCode], {
         cwd: process.cwd(),
+        env: { ...process.env, TRENCH_DATA_DIR: TEST_DATA_DIR },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       let out = '';
@@ -94,6 +98,7 @@ test('V2.6 Lock Scenario 3 & 4: Live lock cannot be stolen; recovery while owner
 
   const child = spawn(process.execPath, ['--import', 'tsx', '-e', childCode], {
     cwd: process.cwd(),
+    env: { ...process.env, TRENCH_DATA_DIR: TEST_DATA_DIR },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
@@ -169,6 +174,7 @@ test('V2.6 Lock Scenario 6 & 7: Process crashes holding a lock; genuine abandone
 
   const child = spawn(process.execPath, ['--import', 'tsx', '-e', crashChildCode], {
     cwd: process.cwd(),
+    env: { ...process.env, TRENCH_DATA_DIR: TEST_DATA_DIR },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
@@ -231,6 +237,7 @@ test('V2.6 Lock Scenario 8: Two processes attempt stale-lock recovery simultaneo
     new Promise((resolve) => {
       const child = spawn(process.execPath, ['--import', 'tsx', '-e', recoverWorkerCode], {
         cwd: process.cwd(),
+        env: { ...process.env, TRENCH_DATA_DIR: TEST_DATA_DIR },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       let out = '';

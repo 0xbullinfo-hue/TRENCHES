@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminWallet, isBase58Address } from '@/lib/config';
-import { resolveUserEntitlement } from '@/server/entitlements';
+import {
+  MEMBER_USD_THRESHOLD,
+  PRO_STAKE_MIN_LOCK_DAYS,
+  PRO_STAKE_USD_THRESHOLD,
+  resolveUserEntitlement,
+} from '@/server/entitlements';
 import { getAuthSession, verifyWalletAuth } from '@/server/auth';
 import { rateLimit } from '@/server/ratelimit';
 import { createLinkCode, isLinked, telegramConfigured, unlinkWallet } from '@/server/telegram';
@@ -74,7 +79,7 @@ export async function POST(req: NextRequest) {
         return fail(503, 'ENTITLEMENT_UNAVAILABLE', 'On-chain eligibility check is temporarily unavailable. Retry shortly.');
       }
       if (entitlement.tier === 'free') {
-        return fail(403, 'ACCESS_DENIED_ZERO_BALANCE', 'Holding at least $20 worth of $H42 or staking $250 on StakePoint is required for alerts.');
+        return fail(403, 'ACCESS_DENIED_ZERO_BALANCE', `Holding at least $${MEMBER_USD_THRESHOLD} worth of the qualifying access token or staking at least $${PRO_STAKE_USD_THRESHOLD} USD through StakePoint for ${PRO_STAKE_MIN_LOCK_DAYS} days is required for alerts.`);
       }
     }
     const { url } = await createLinkCode(a.wallet);

@@ -909,6 +909,9 @@ export function useCampaignSubmission({
 
       setUserSubmission(json.submission);
       setSuccessMsg('Raid proof submitted! Awaiting admin airdrop verification.');
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof Event === 'function') {
+        window.dispatchEvent(new Event('trenchlabs:submission-updated'));
+      }
       if (onSubmissionSuccess) {
         onSubmissionSuccess(json.submission);
       }

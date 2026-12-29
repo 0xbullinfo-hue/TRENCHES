@@ -22,6 +22,8 @@ import crypto from 'node:crypto';
 import { Keypair } from '@solana/web3.js';
 import { NextRequest } from 'next/server';
 
+import { useIsolatedDataDir } from '../helpers/isolated-data-dir.mjs';
+const TEST_DATA_DIR = useIsolatedDataDir('trench-v26-counter-');
 import {
   createCampaign,
   deleteCampaign,

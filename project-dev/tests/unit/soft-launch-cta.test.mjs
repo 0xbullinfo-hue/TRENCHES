@@ -3,22 +3,21 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-test('Landing Page Header: CONNECT WALLET button is disabled with LIVE SOON while connected DASHBOARD link remains active', () => {
+test('Landing Page Header: exposes pre-launch Join the Herd CTA without WALLET · LIVE SOON while retaining POST_LAUNCH DASHBOARD nav', () => {
   const headerSrc = fs.readFileSync(
     path.join(process.cwd(), 'src/components/PublicHeader.tsx'),
     'utf8'
   );
-  assert.ok(headerSrc.includes('CONNECT WALLET · LIVE SOON'));
-  assert.ok(headerSrc.includes('disabled'));
-  assert.ok(headerSrc.includes('aria-disabled="true"'));
-  assert.ok(headerSrc.includes('cursor-not-allowed'));
+  assert.equal(headerSrc.includes('WALLET · LIVE SOON'), false);
+  assert.ok(headerSrc.includes('Join the Herd'));
+  assert.ok(headerSrc.includes('Connect Wallet'));
   assert.ok(
-    headerSrc.includes('href="/dashboard"') && headerSrc.includes('DASHBOARD ({shortAddress})'),
+    headerSrc.includes('href="/dashboard"') && headerSrc.includes('{shortAddress}'),
     'Authorized connected dashboard navigation must remain intact'
   );
 });
 
-test('Landing Page TierSection & TierCard: Member and Pro tier CTAs are disabled with LIVE SOON', () => {
+test('Landing Page TierSection & TierCard: Member and Pro tier CTAs expose actionable eligibility flows without LIVE SOON', () => {
   const tierSectionSrc = fs.readFileSync(
     path.join(process.cwd(), 'src/components/landing/TierSection.tsx'),
     'utf8'
@@ -27,11 +26,11 @@ test('Landing Page TierSection & TierCard: Member and Pro tier CTAs are disabled
     path.join(process.cwd(), 'src/components/landing/TierCard.tsx'),
     'utf8'
   );
-  assert.ok(tierSectionSrc.includes('ctaLabel="CONNECT WALLET · LIVE SOON"'));
-  assert.ok(tierSectionSrc.includes('ctaLabel="EXPLORE STAKEPOINT · LIVE SOON"'));
-  assert.ok(tierSectionSrc.includes('ctaDisabled={true}'));
-  assert.ok(tierCardSrc.includes('disabled'));
-  assert.ok(tierCardSrc.includes('cursor-not-allowed'));
+  assert.equal(tierSectionSrc.includes('LIVE SOON'), false);
+  assert.ok(tierSectionSrc.includes('ctaLabel="CHECK ACCESS"'));
+  assert.ok(tierSectionSrc.includes("'Check PRO eligibility'"));
+  assert.ok(tierSectionSrc.includes("'Stake on StakePoint'"));
+  assert.ok(tierCardSrc.includes('isDirectWalletAction'));
 });
 
 test('Non-landing pages (Dashboard, TerminalHeader, LockedTerminal, StakeForm, StakePointCard) remain unmodified and functional', () => {

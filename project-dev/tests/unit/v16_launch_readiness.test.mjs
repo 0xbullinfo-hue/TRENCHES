@@ -46,6 +46,12 @@ const React = await import('react');
 const { act } = React;
 const { createRoot } = await import('react-dom/client');
 
+const { createLiveStakeRpcMock } = await import('../helpers/stakepoint-fixtures.mjs');
+
+const v16StakeMock = createLiveStakeRpcMock();
+v16StakeMock.applyEnv();
+const GENESIS_MINT = v16StakeMock.tokenMint;
+
 const {
   WalletContext,
   makeMockPublicKey,
@@ -59,10 +65,10 @@ const { PATCH: patchAdminCampaignRoute } = await import('../../src/app/api/admin
 const { GET: getAdminSubmissionsRoute } = await import('../../src/app/api/admin/campaigns/[id]/submissions/route.ts');
 const { PATCH: patchAdminSubmissionRoute } = await import('../../src/app/api/admin/campaigns/submissions/[submissionId]/route.ts');
 const { signSession, SESSION_COOKIE_NAME } = await import('../../src/server/auth.ts');
-const { ADMIN_WALLET, GENESIS_MINT } = await import('../../src/lib/config.ts');
+const { ADMIN_WALLET, getGenesisMint, isMintConfigured } = await import('../../src/lib/config.ts');
 const { computePerformanceStats } = await import('../../src/lib/ledger/performance-stats.ts');
-const { createStake } = await import('../../src/server/db.ts');
 const { resolveWalletEntitlement } = await import('../../src/server/entitlements.ts');
+const dbModule = await import('../../src/server/db.ts');
 
 const FREE_KP = Keypair.generate();
 const MEMBER_KP = Keypair.generate();
@@ -97,12 +103,16 @@ function withAlphasMockFetch(extraHandler) {
   globalThis.fetch = async (url, init = {}) => {
     const urlStr = String(url);
     const bodyStr = init?.body ? String(init.body) : '';
+    if (bodyStr.includes('getAccountInfo')) {
+      const stakeResp = v16StakeMock.handleRpc(JSON.parse(bodyStr));
+      if (stakeResp) return stakeResp;
+    }
     if (bodyStr.includes('getTokenAccountsByOwner')) {
       const parsed = JSON.parse(bodyStr);
       const owner = parsed?.params?.[0];
       const uiAmount =
         owner === MEMBER_WALLET
-          ? 1_500_000
+          ? 1_600_000 // ~$26.24 >= $25 Member threshold
           : owner === PRO_WALLET
             ? 0
             : owner === ADMIN_WALLET
@@ -229,11 +239,11 @@ test('V1.6 Fix D [3/6]: Authenticated MEMBER retrieves ALPHA (200) but gets 403 
 });
 
 test('V1.6 Fix D [4/6]: Authenticated PRO retrieves ALPHA, MAX_ALPHA, and WATCHLIST (all 200)', async () => {
-  await createStake({
-    wallet_address: PRO_WALLET,
-    amount_raw: (BigInt(16_000_000) * BigInt(1_000_000)).toString(), // ~$262.40 StakePoint stake
-    lock_days: 90,
-    tx_signature: `sig_v16_pro_${Date.now()}`,
+  await v16StakeMock.seedStake(dbModule, {
+    wallet: PRO_WALLET,
+    amountRaw: (BigInt(16_000_000) * BigInt(1_000_000)).toString(), // ~$262.40 StakePoint stake
+    lockDays: 90,
+    priceUsd: 0.0000164,
   });
 
   const fx = withAlphasMockFetch();
@@ -252,17 +262,30 @@ test('V1.6 Fix D [4/6]: Authenticated PRO retrieves ALPHA, MAX_ALPHA, and WATCHL
   }
 });
 
-test('V1.6 Fix D [5/6]: Configured Admin remains authorized across all tiers and entitlements', async () => {
-  const ent = await resolveWalletEntitlement(ADMIN_WALLET, {
+test('V1.6 Fix D [5/6]: Configured Admin keeps independent Admin authorization across real Free and Pro membership tiers (D1)', async () => {
+  const freeAdmin = await resolveWalletEntitlement(ADMIN_WALLET, {
     mockHoldingTokens: 0,
     mockStakedTokens: 0,
     mockPriceUsd: 0.0000164,
   });
-  assert.equal(ent.isAdmin, true);
-  assert.equal(ent.tier, 'pro');
-  assert.equal(ent.permissions.canAccessTerminal, true);
-  assert.equal(ent.permissions.canAccessProSignals, true);
-  assert.equal(ent.permissions.canAccessAdmin, true);
+  assert.equal(freeAdmin.isAdmin, true);
+  assert.equal(freeAdmin.tier, 'free');
+  assert.equal(freeAdmin.membershipTier, 'free');
+  assert.equal(freeAdmin.permissions.canAccessTerminal, true);
+  assert.equal(freeAdmin.permissions.canAccessProSignals, true);
+  assert.equal(freeAdmin.permissions.canAccessAdmin, true);
+
+  const proAdmin = await resolveWalletEntitlement(ADMIN_WALLET, {
+    mockHoldingTokens: 0,
+    mockStakedTokens: 16_000_000,
+    mockPriceUsd: 0.0000164,
+  });
+  assert.equal(proAdmin.isAdmin, true);
+  assert.equal(proAdmin.tier, 'pro');
+  assert.equal(proAdmin.membershipTier, 'pro');
+  assert.equal(proAdmin.permissions.canAccessTerminal, true);
+  assert.equal(proAdmin.permissions.canAccessProSignals, true);
+  assert.equal(proAdmin.permissions.canAccessAdmin, true);
 });
 
 test('V1.6 Fix D [6/6]: WATCHLIST entries are excluded from win rate & totals while MAX_ALPHA and ALPHA are included', () => {
@@ -953,24 +976,25 @@ test('Branding [1/18]: The hero contains the exact approved paragraph', () => {
   const heroPath = path.join(ROOT_DIR, 'src/components/HeroTerminal.tsx');
   const content = fs.readFileSync(heroPath, 'utf8');
   assert.ok(
-    content.includes('Building the strongest community in the Trenches.'),
-    'Hero paragraph must contain updated approved intro'
+    content.includes('Greg doesn&apos;t ape. He checks the rock. Then he climbs.'),
+    'Hero lead line must match approved Greg copy'
   );
   assert.ok(
-    content.includes('TrenchLabs HQ is the lab — the platform. The GENESIS (<span className="text-brand-bright font-bold">$H42</span>) is your access key.'),
-    'Hero paragraph must contain exact approved copy'
+    content.includes('TrenchLabs is Greg, the Herd, and 50 experiments worth climbing for. Different adventures, one direction:'),
+    'Hero paragraph must contain approved copy'
   );
   assert.ok(
-    content.includes('TrenchLabs is a research and analytical Lab. Holding GENESIS ($H42) unlocks membership tiers and tools.'),
-    'Hero paragraph must contain updated approved copy'
+    content.includes('Every hodler forms the herd.'),
+    'Hero paragraph must contain Herd sentence'
   );
 });
 
-test('Branding [2/18]: The hero displays $H42', () => {
+test('Branding [2/18]: The hero follows pre-launch meme-first CTA and token gating rules', () => {
   const heroPath = path.join(ROOT_DIR, 'src/components/HeroTerminal.tsx');
   const content = fs.readFileSync(heroPath, 'utf8');
-  assert.ok(content.includes('$H42'), 'Hero must display $H42 ticker');
-  assert.ok(content.includes('VIEW $H42'), 'Hero CTA must say VIEW $H42');
+  assert.ok(content.includes('Follow X'), 'Hero CTA must include Follow X');
+  assert.ok(content.includes('Meet Greg'), 'Hero CTA must include Meet Greg');
+  assert.ok(!content.includes('$H42'), 'Hero must not hardcode legacy $H42 ticker');
 });
 
 test('Branding [3/18]: The hero no longer displays $GENESIS', () => {
@@ -979,130 +1003,160 @@ test('Branding [3/18]: The hero no longer displays $GENESIS', () => {
   assert.ok(!content.includes('$GENESIS'), 'Hero must not display $GENESIS');
 });
 
-test('Branding [4/18]: The public navigation and footer use $H42 wherever the ticker is shown', () => {
+test('Branding [4/18]: The public footer uses TRENCHLABSHQ branding without legacy $GENESIS or $H42 ticker', () => {
   const footerPath = path.join(ROOT_DIR, 'src/components/Footer.tsx');
   const footerContent = fs.readFileSync(footerPath, 'utf8');
-  assert.ok(footerContent.includes('Token: $H42 • Solana Native'), 'Footer must show Token: $H42');
-  assert.ok(!footerContent.includes('Token: $GENESIS'), 'Footer must not show Token: $GENESIS');
+  assert.ok(footerContent.includes('TRENCHLABSHQ'), 'Footer must display TRENCHLABSHQ');
+  assert.ok(!footerContent.includes('$H42'), 'Footer must not display $H42');
+  assert.ok(!footerContent.includes('$GENESIS'), 'Footer must not display $GENESIS');
 });
 
-test('Branding [5/18]: The membership screens display $H42', () => {
+test('Branding [5/18]: The membership screens remove legacy $H42/$GENESIS tickers while pre-launch TierSection stays locked', () => {
   const lockedPath = path.join(ROOT_DIR, 'src/components/LockedTerminal.tsx');
   const lockedContent = fs.readFileSync(lockedPath, 'utf8');
-  assert.ok(lockedContent.includes('$H42'), 'LockedTerminal must display $H42');
+  assert.ok(!lockedContent.includes('$H42'), 'LockedTerminal must not display $H42');
   assert.ok(!lockedContent.includes('$GENESIS'), 'LockedTerminal must not display $GENESIS');
 
   const restrictPath = path.join(ROOT_DIR, 'src/components/dashboard/MembershipRestrictionScreen.tsx');
   const restrictContent = fs.readFileSync(restrictPath, 'utf8');
-  assert.ok(restrictContent.includes('$H42'), 'MembershipRestrictionScreen must display $H42');
+  assert.ok(!restrictContent.includes('$H42'), 'MembershipRestrictionScreen must not display $H42');
   assert.ok(!restrictContent.includes('$GENESIS'), 'MembershipRestrictionScreen must not display $GENESIS');
 
   const tierPath = path.join(ROOT_DIR, 'src/components/landing/TierSection.tsx');
   const tierContent = fs.readFileSync(tierPath, 'utf8');
-  assert.ok(tierContent.includes('$H42'), 'TierSection must display $H42');
+  assert.ok(tierContent.includes('EXP01 LOCKED'), 'Pre-launch TierSection must keep EXP01 LOCKED');
+  assert.ok(!tierContent.includes('EXP01 SEALED'), 'Pre-launch TierSection must not confuse LOCKED with SEALED');
+  assert.ok(!tierContent.includes('$H42'), 'TierSection must not display $H42');
   assert.ok(!tierContent.includes('$GENESIS'), 'TierSection must not display $GENESIS');
+  assert.ok(!tierContent.includes('$GGOAT'), 'TierSection must not hardcode $GGOAT');
 });
 
-test('Branding [6/18]: The staking screens display $H42', () => {
+test('Branding [6/18]: The staking screens use neutral access-token copy without $H42 or $GENESIS', () => {
   const stakingCardPath = path.join(ROOT_DIR, 'src/components/stake/DashboardStakingCard.tsx');
   const stakingContent = fs.readFileSync(stakingCardPath, 'utf8');
-  assert.ok(stakingContent.includes('Staking — $H42'), 'DashboardStakingCard must display Staking — $H42');
+  assert.ok(stakingContent.includes('Staking — Access Token'), 'DashboardStakingCard must use neutral Staking — Access Token heading');
+  assert.ok(!stakingContent.includes('$H42'), 'DashboardStakingCard must not display $H42');
   assert.ok(!stakingContent.includes('$GENESIS'), 'DashboardStakingCard must not display $GENESIS');
 
   const stakeClientPath = path.join(ROOT_DIR, 'src/components/stake/StakeClientView.tsx');
   const stakeClientContent = fs.readFileSync(stakeClientPath, 'utf8');
-  assert.ok(stakeClientContent.includes('Stake $H42 to unlock Pro'), 'StakeClientView must display Stake $H42');
+  assert.ok(stakeClientContent.includes('Stake to unlock Pro'), 'StakeClientView must use neutral Stake to unlock Pro heading');
+  assert.ok(!stakeClientContent.includes('$H42'), 'StakeClientView must not display $H42');
   assert.ok(!stakeClientContent.includes('$GENESIS'), 'StakeClientView must not display $GENESIS');
 
   const stakeFormPath = path.join(ROOT_DIR, 'src/components/stake/StakeForm.tsx');
   const stakeFormContent = fs.readFileSync(stakeFormPath, 'utf8');
-  assert.ok(stakeFormContent.includes('Stake $H42 on StakePoint →'), 'StakeForm must display Stake $H42');
+  assert.ok(stakeFormContent.includes('Stake on StakePoint →'), 'StakeForm must use neutral StakePoint CTA');
+  assert.ok(!stakeFormContent.includes('$H42'), 'StakeForm must not display $H42');
   assert.ok(!stakeFormContent.includes('$GENESIS'), 'StakeForm must not display $GENESIS');
 
   const stakePointPath = path.join(ROOT_DIR, 'src/components/staking/StakePointCard.tsx');
   const stakePointContent = fs.readFileSync(stakePointPath, 'utf8');
-  assert.ok(stakePointContent.includes('Staking — $H42'), 'StakePointCard must display Staking — $H42');
+  assert.ok(stakePointContent.includes('Staking — Access Token'), 'StakePointCard must use neutral Staking — Access Token heading');
+  assert.ok(!stakePointContent.includes('$H42'), 'StakePointCard must not display $H42');
   assert.ok(!stakePointContent.includes('$GENESIS'), 'StakePointCard must not display $GENESIS');
 });
 
-test('Branding [7/18]: Campaign and reward displays use $H42', () => {
+test('Branding [7/18]: Campaign and reward displays remove $H42 and $GENESIS', () => {
   const cardPath = path.join(ROOT_DIR, 'src/components/campaigns/CampaignCard.tsx');
   const cardContent = fs.readFileSync(cardPath, 'utf8');
-  assert.ok(cardContent.includes('$H42 airdrop'), 'CampaignCard must display $H42 airdrop');
+  assert.ok(cardContent.includes('campaign airdrop'), 'CampaignCard must use neutral campaign airdrop copy');
   assert.ok(cardContent.includes('formatTokenTicker(campaign.rewardAmount)'), 'CampaignCard must format rewardAmount');
-  assert.ok(!cardContent.includes('$GENESIS airdrop'), 'CampaignCard must not display $GENESIS airdrop');
+  assert.ok(!cardContent.includes('$H42'), 'CampaignCard must not display $H42');
+  assert.ok(!cardContent.includes('$GENESIS'), 'CampaignCard must not display $GENESIS');
 
   const sectionPath = path.join(ROOT_DIR, 'src/components/campaigns/CampaignSection.tsx');
   const sectionContent = fs.readFileSync(sectionPath, 'utf8');
-  assert.ok(sectionContent.includes('$H42 airdrops'), 'CampaignSection must display $H42 airdrops');
-  assert.ok(!sectionContent.includes('$GENESIS airdrops'), 'CampaignSection must not display $GENESIS airdrops');
+  assert.ok(sectionContent.includes('community token airdrops'), 'CampaignSection must use neutral community token airdrops copy');
+  assert.ok(!sectionContent.includes('$H42'), 'CampaignSection must not display $H42');
+  assert.ok(!sectionContent.includes('$GENESIS'), 'CampaignSection must not display $GENESIS');
 });
 
-test('Branding [8/18]: Admin campaign placeholders use $H42', () => {
+test('Branding [8/18]: Admin campaign placeholders avoid legacy tickers', () => {
   const adminPath = path.join(ROOT_DIR, 'src/components/admin/AdminCampaignManager.tsx');
   const adminContent = fs.readFileSync(adminPath, 'utf8');
-  assert.ok(adminContent.includes('placeholder="e.g. 50,000 $H42 or 0.25 SOL"'), 'Admin placeholder must use $H42');
-  assert.ok(adminContent.includes('placeholder="e.g. 1,000,000 $H42 Pool"'), 'Admin pool placeholder must use $H42');
+  assert.ok(adminContent.includes('placeholder="e.g. 50,000 Tokens or 0.25 SOL"'), 'Admin placeholder must use neutral Tokens');
+  assert.ok(adminContent.includes('placeholder="e.g. 1,000,000 Token Pool"'), 'Admin pool placeholder must use neutral Token Pool');
+  assert.ok(!adminContent.includes('$H42'), 'AdminCampaignManager must not contain $H42');
   assert.ok(!adminContent.includes('$GENESIS'), 'AdminCampaignManager must not contain $GENESIS');
 });
 
-test('Branding [9/18]: Telegram user-facing messages use $H42', () => {
+test('Branding [9/18]: Telegram user-facing messages use neutral qualifying access token wording', async () => {
   const tgPath = path.join(ROOT_DIR, 'src/server/telegram.ts');
   const tgContent = fs.readFileSync(tgPath, 'utf8');
-  assert.ok(tgContent.includes('Hold at least $20 in $H42'), 'Telegram message must use $H42');
-  assert.ok(tgContent.includes('Stake $250 in $H42 for 90 days'), 'Telegram message must use $H42');
+  assert.ok(tgContent.includes('MEMBER_USD_THRESHOLD'), 'Telegram messages must reuse canonical MEMBER_USD_THRESHOLD');
+  assert.ok(tgContent.includes('PRO_STAKE_USD_THRESHOLD'), 'Telegram messages must reuse canonical PRO_STAKE_USD_THRESHOLD');
+  assert.ok(tgContent.includes('PRO_STAKE_MIN_LOCK_DAYS'), 'Telegram messages must reuse canonical PRO_STAKE_MIN_LOCK_DAYS');
+  assert.ok(!tgContent.includes('$H42'), 'Telegram server must not contain $H42');
   assert.ok(!tgContent.includes('$GENESIS'), 'Telegram server must not contain $GENESIS');
+
+  const { handleHelpCommand } = await import('../../src/server/telegram.ts');
+  const helpText = handleHelpCommand().text;
+  assert.ok(helpText.includes('Hold at least $25 USD of the qualifying access token'), 'Telegram help must display $25 qualifying access token rule');
+  assert.ok(!helpText.includes('$H42'), 'Telegram help must not expose $H42');
+  assert.ok(helpText.includes('$100 USD worth of the qualifying access token') && helpText.includes('StakePoint') && helpText.includes('60 days'), 'Telegram help must display StakePoint $100 60-day rule');
 });
 
-test('Branding [10/18]: API user-facing access messages use $H42', () => {
+test('Branding [10/18]: API user-facing access messages avoid $H42 and $GENESIS', () => {
   const alphasRoutePath = path.join(ROOT_DIR, 'src/app/api/alphas/route.ts');
   const alphasContent = fs.readFileSync(alphasRoutePath, 'utf8');
-  assert.ok(alphasContent.includes('Holding at least $20 worth of $H42'), 'Alphas route error must use $H42');
+  assert.ok(alphasContent.includes('Holding at least $25 worth of the access token'), 'Alphas route error must use neutral copy');
+  assert.ok(!alphasContent.includes('$H42'), 'Alphas route must not contain $H42');
 
   const campaignsRoutePath = path.join(ROOT_DIR, 'src/app/api/campaigns/route.ts');
   const campaignsContent = fs.readFileSync(campaignsRoutePath, 'utf8');
-  assert.ok(campaignsContent.includes('50,000 $H42'), 'Campaigns route error must use $H42');
+  assert.ok(campaignsContent.includes('50,000 Tokens'), 'Campaigns route must use neutral Tokens');
+  assert.ok(!campaignsContent.includes('$H42'), 'Campaigns route must not contain $H42');
 
   const tgLinkPath = path.join(ROOT_DIR, 'src/app/api/telegram/link/route.ts');
   const tgLinkContent = fs.readFileSync(tgLinkPath, 'utf8');
-  assert.ok(tgLinkContent.includes('Holding at least $20 worth of $H42'), 'Telegram link error must use $H42');
+  assert.ok(
+    tgLinkContent.includes('MEMBER_USD_THRESHOLD') && tgLinkContent.includes('qualifying access token'),
+    'Telegram link error must use canonical threshold + neutral token wording'
+  );
+  assert.ok(!tgLinkContent.includes('$H42'), 'Telegram link route must not contain $H42');
 
   const tiersCurrentPath = path.join(ROOT_DIR, 'src/app/api/tiers/current/route.ts');
   const tiersCurrentContent = fs.readFileSync(tiersCurrentPath, 'utf8');
-  assert.ok(tiersCurrentContent.includes('$H42 price oracle'), 'Tiers current error must use $H42');
+  assert.ok(tiersCurrentContent.includes('Access token price oracle'), 'Tiers current error must use neutral token copy');
+  assert.ok(!tiersCurrentContent.includes('$H42'), 'Tiers current route must not contain $H42');
 });
 
-test('Branding [11/18]: Legacy persisted $GENESIS content renders as $H42 where dynamic display formatting is required', () => {
-  assert.equal(formatTokenTicker('50,000 $GENESIS'), '50,000 $H42');
-  assert.equal(formatTokenTicker('Quote with $GENESIS'), 'Quote with $H42');
-  assert.equal(formatTokenTicker('Receive your $GENESIS airdrop.'), 'Receive your $H42 airdrop.');
-  assert.equal(formatTokenTicker('Pool: 1,000,000 $GENESIS'), 'Pool: 1,000,000 $H42');
+test('Branding [11/18]: Legacy persisted $GENESIS and $H42 content renders neutrally where dynamic display formatting is required', () => {
+  assert.equal(formatTokenTicker('50,000 $GENESIS'), '50,000 Tokens');
+  assert.equal(formatTokenTicker('Quote with $H42'), 'Quote with Tokens');
+  assert.equal(formatTokenTicker('Receive your $GENESIS airdrop.'), 'Receive your Tokens airdrop.');
+  assert.equal(formatTokenTicker('Pool: 1,000,000 $H42'), 'Pool: 1,000,000 Tokens');
 });
 
-test('Branding [12/18]: Existing $H42 content remains unchanged', () => {
-  assert.equal(formatTokenTicker('50,000 $H42'), '50,000 $H42');
-  assert.equal(formatTokenTicker('Quote with $H42'), 'Quote with $H42');
-  assert.equal(formatTokenTicker('$H42'), '$H42');
+test('Branding [12/18]: Plain strings without legacy tickers remain unchanged', () => {
+  assert.equal(formatTokenTicker('50,000 Tokens'), '50,000 Tokens');
   assert.equal(formatTokenTicker('Plain string without ticker'), 'Plain string without ticker');
 });
 
-test('Branding [13/18]: The mint address remains exactly: EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump', () => {
-  const EXPECTED_MINT = 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump';
-  assert.equal(GENESIS_MINT, EXPECTED_MINT);
+test('Branding [13/18]: Default contract config is unset and never exposes legacy mint address', () => {
+  assert.equal(DEFAULT_GENESIS_MINT, '');
+  assert.equal(getGenesisMint(), v16StakeMock.tokenMint);
+  assert.equal(getGenesisMint({}), '');
 });
 
-test('Branding [14/18]: GENESIS_MINT and DEFAULT_GENESIS_MINT remain unchanged', () => {
-  const EXPECTED_MINT = 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump';
-  assert.equal(DEFAULT_GENESIS_MINT, EXPECTED_MINT);
-  assert.equal(GENESIS_MINT, DEFAULT_GENESIS_MINT);
+test('Branding [14/18]: isMintConfigured and DEFAULT_GENESIS_MINT enforce pre-contract fail-closed defaults', () => {
+  assert.equal(DEFAULT_GENESIS_MINT, '');
+  assert.equal(isMintConfigured({}), false);
+  assert.equal(isMintConfigured(), true);
 });
 
-test('Branding [15/18]: NEXT_PUBLIC_GENESIS_MINT remains unchanged', () => {
+test('Branding [15/18]: NEXT_PUBLIC_GENESIS_MINT in .env.example is unset before deployment', () => {
   const envPath = path.join(ROOT_DIR, '.env.example');
   const envContent = fs.readFileSync(envPath, 'utf8');
   assert.ok(
-    envContent.includes('NEXT_PUBLIC_GENESIS_MINT=EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump'),
-    'Env example must preserve NEXT_PUBLIC_GENESIS_MINT'
+    envContent.includes('NEXT_PUBLIC_GENESIS_MINT=\n') ||
+      envContent.includes('NEXT_PUBLIC_GENESIS_MINT=\r\n'),
+    'Env example must keep NEXT_PUBLIC_GENESIS_MINT unset'
+  );
+  assert.ok(
+    !envContent.includes('EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump'),
+    'Env example must not contain legacy contract address'
   );
 });
 
@@ -1128,8 +1182,8 @@ test('Branding [17/18]: Membership entitlement calculations remain unchanged', a
   });
   assert.equal(freeEnt.tier, 'free');
 
-  // Member: holding >= $20 USD
-  const memberTokens = Math.ceil(20 / 0.0000164);
+  // Member: holding >= $25 USD
+  const memberTokens = Math.ceil(25 / 0.0000164);
   const memberEnt = await resolveWalletEntitlement(MEMBER_WALLET, {
     mockHoldingTokens: memberTokens,
     mockStakedTokens: 0,
@@ -1137,19 +1191,24 @@ test('Branding [17/18]: Membership entitlement calculations remain unchanged', a
   });
   assert.equal(memberEnt.tier, 'member');
 
-  // Pro: staking >= $250 USD
-  const proStakedTokens = Math.ceil(250 / 0.0000164);
+  // Pro: staking >= $100 USD for >= 60 days
+  const proStakedTokens = Math.ceil(100 / 0.0000164);
   const proEnt = await resolveWalletEntitlement(PRO_WALLET, {
     mockHoldingTokens: 0,
     mockStakedTokens: proStakedTokens,
     mockPriceUsd: 0.0000164,
+    mockLockDays: 60,
   });
   assert.equal(proEnt.tier, 'pro');
 });
 
-test('Branding [18/18]: StakePoint verification remains unchanged', () => {
+test('Branding [18/18]: StakePoint verification enforces configured genesis mint and exact $100 micro-USD threshold', () => {
   const stakePointPath = path.join(ROOT_DIR, 'src/server/stakepoint.ts');
   const stakePointContent = fs.readFileSync(stakePointPath, 'utf8');
-  assert.ok(stakePointContent.includes('b.mint === GENESIS_MINT'), 'StakePoint must still verify GENESIS_MINT');
-  assert.ok(stakePointContent.includes('PRO_STAKE_USD_THRESHOLD'), 'StakePoint must enforce PRO_STAKE_USD_THRESHOLD');
+  assert.ok(stakePointContent.includes('decodedPool.tokenMint !== genesisMint'), 'StakePoint must verify configured genesis mint');
+  assert.ok(
+    stakePointContent.includes('PRO_STAKE_MIN_USD_MICROS') ||
+      stakePointContent.includes('evaluateProPositionAccounting'),
+    'StakePoint must enforce exact integer $100 USD threshold'
+  );
 });

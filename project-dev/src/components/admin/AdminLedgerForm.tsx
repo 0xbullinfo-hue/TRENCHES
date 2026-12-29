@@ -113,28 +113,28 @@ export function AdminLedgerForm({ initialData, isEdit = false }: AdminLedgerForm
       <div className="mb-6 flex items-center justify-between">
         <Link
           href="/admin/ledger"
-          className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-muted hover:text-white transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-text-secondary hover:text-text-primary transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Ledger Entries</span>
         </Link>
-        <span className="text-2xs font-mono px-2 py-0.5 rounded bg-brand/10 text-brand border border-brand/30 uppercase">
+        <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-badge bg-mint-900/40 text-mint-300 border border-mint-700 uppercase tracking-[0.05em]">
           Admin Only
         </span>
       </div>
 
-      <div className="rounded-lg bg-neutral-900 border border-neutral-800 p-6 sm:p-8">
-        <div className="mb-6 pb-4 border-b border-neutral-800">
-          <h1 className="font-sans text-2xl font-black uppercase text-white tracking-tight">
+      <div className="rounded-card bg-surface border border-default p-6">
+        <div className="mb-6 pb-4 border-b border-default">
+          <h1 className="font-sans text-2xl font-black uppercase text-text-primary tracking-tight">
             {isEdit ? `Edit Entry ($${ticker})` : 'New Ledger Entry'}
           </h1>
-          <p className="font-sans text-xs text-muted mt-1">
+          <p className="font-sans text-xs text-text-secondary mt-1">
             Record a manually verified closed-call result card for the public ledger.
           </p>
         </div>
 
         {error && (
-          <div className="mb-6 p-3 rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-mono">
+          <div className="mb-6 p-3 rounded-input bg-status-error/10 border border-status-error/40 text-status-error text-xs font-mono">
             {error}
           </div>
         )}
@@ -143,11 +143,11 @@ export function AdminLedgerForm({ initialData, isEdit = false }: AdminLedgerForm
           {/* Ticker & Chain */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="ledger-form-ticker" className="block text-xs font-bold uppercase tracking-wider text-muted mb-1.5">
-                Ticker <span className="text-brand">*</span>
+              <label htmlFor="ledger-form-ticker" className="block text-xs font-bold uppercase tracking-wider text-text-secondary mb-1.5">
+                Ticker <span className="text-mint-400">*</span>
               </label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-muted text-sm">$</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-text-secondary text-sm">$</span>
                 <input
                   id="ledger-form-ticker"
                   type="text"
@@ -156,20 +156,20 @@ export function AdminLedgerForm({ initialData, isEdit = false }: AdminLedgerForm
                   value={ticker}
                   onChange={(e) => setTicker(e.target.value.toUpperCase().replace(/^\$/, ''))}
                   placeholder="WIF"
-                  className="w-full h-11 pl-7 pr-3 rounded-md bg-neutral-950 border border-neutral-800 text-white font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  className="w-full h-11 pl-7 pr-3 rounded-input bg-input border border-default text-text-primary font-mono text-sm focus:border-accent tl-focus-ring"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="ledger-form-chain" className="block text-xs font-bold uppercase tracking-wider text-muted mb-1.5">
-                Blockchain <span className="text-brand">*</span>
+              <label htmlFor="ledger-form-chain" className="block text-xs font-bold uppercase tracking-wider text-text-secondary mb-1.5">
+                Blockchain <span className="text-mint-400">*</span>
               </label>
               <select
                 id="ledger-form-chain"
                 value={chain}
                 onChange={(e) => setChain(e.target.value)}
-                className="w-full h-11 px-3 rounded-md bg-neutral-950 border border-neutral-800 text-white font-sans text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="w-full h-11 px-3 rounded-input bg-input border border-default text-text-primary font-sans text-sm focus:border-accent tl-focus-ring"
               >
                 {LEDGER_CHAINS.map((c) => (
                   <option key={c.value} value={c.value}>
@@ -182,8 +182,8 @@ export function AdminLedgerForm({ initialData, isEdit = false }: AdminLedgerForm
 
           {/* Contract Address */}
           <div>
-            <label htmlFor="ledger-form-ca" className="block text-xs font-bold uppercase tracking-wider text-muted mb-1.5">
-              Contract Address (CA) <span className="text-brand">*</span>
+            <label htmlFor="ledger-form-ca" className="block text-xs font-bold uppercase tracking-wider text-text-secondary mb-1.5">
+              Contract Address (CA) <span className="text-mint-400">*</span>
             </label>
             <input
               id="ledger-form-ca"
@@ -192,9 +192,9 @@ export function AdminLedgerForm({ initialData, isEdit = false }: AdminLedgerForm
               value={contractAddress}
               onChange={(e) => setContractAddress(e.target.value.trim())}
               placeholder={chain === 'solana' ? 'EKpQGSJtjMFqKZ9KQanrW...' : '0x...'}
-              className="w-full h-11 px-3 rounded-md bg-neutral-950 border border-neutral-800 text-white font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="w-full h-11 px-3 rounded-input bg-input border border-default text-text-primary font-mono text-xs focus:border-accent tl-focus-ring"
             />
-            <p className="text-2xs font-mono text-muted/70 mt-1">
+            <p className="text-2xs font-mono text-text-tertiary mt-1">
               {chain === 'solana'
                 ? 'Solana: base58 string, 32-44 characters'
                 : chain === 'other'
@@ -206,8 +206,8 @@ export function AdminLedgerForm({ initialData, isEdit = false }: AdminLedgerForm
           {/* Multiplier & Closed Date */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="ledger-form-multiplier" className="block text-xs font-bold uppercase tracking-wider text-muted mb-1.5">
-                Multiplier (x-multiple) <span className="text-brand">*</span>
+              <label htmlFor="ledger-form-multiplier" className="block text-xs font-bold uppercase tracking-wider text-text-secondary mb-1.5">
+                Multiplier (x-multiple) <span className="text-mint-400">*</span>
               </label>
               <div className="relative">
                 <input
@@ -220,15 +220,15 @@ export function AdminLedgerForm({ initialData, isEdit = false }: AdminLedgerForm
                   value={multiplier}
                   onChange={(e) => setMultiplier(e.target.value)}
                   placeholder="3.4"
-                  className="w-full h-11 pl-3 pr-7 rounded-md bg-neutral-950 border border-neutral-800 text-white font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand tnum"
+                  className="w-full h-11 pl-3 pr-7 rounded-input bg-input border border-default text-text-primary font-mono text-sm focus:border-accent tl-focus-ring tnum"
                 />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-muted text-sm">x</span>
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-text-secondary text-sm">x</span>
               </div>
             </div>
 
             <div>
-              <label htmlFor="ledger-form-closed-at" className="block text-xs font-bold uppercase tracking-wider text-muted mb-1.5">
-                Date Closed <span className="text-brand">*</span>
+              <label htmlFor="ledger-form-closed-at" className="block text-xs font-bold uppercase tracking-wider text-text-secondary mb-1.5">
+                Date Closed <span className="text-mint-400">*</span>
               </label>
               <input
                 id="ledger-form-closed-at"
@@ -236,17 +236,17 @@ export function AdminLedgerForm({ initialData, isEdit = false }: AdminLedgerForm
                 required
                 value={closedAt}
                 onChange={(e) => setClosedAt(e.target.value)}
-                className="w-full h-11 px-3 rounded-md bg-neutral-950 border border-neutral-800 text-white font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="w-full h-11 px-3 rounded-input bg-input border border-default text-text-primary font-mono text-sm focus:border-accent tl-focus-ring"
               >
               </input>
             </div>
           </div>
 
           {/* Entry & Exit Market Cap (Optional) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-neutral-800/40">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-default">
             <div>
-              <label htmlFor="ledger-form-entry-price" className="block text-xs font-bold uppercase tracking-wider text-muted mb-1.5">
-                Entry Market Cap <span className="text-muted/60 text-2xs font-normal">(Optional)</span>
+              <label htmlFor="ledger-form-entry-price" className="block text-xs font-bold uppercase tracking-wider text-text-secondary mb-1.5">
+                Entry Market Cap <span className="text-text-tertiary text-2xs font-normal">(Optional)</span>
               </label>
               <input
                 id="ledger-form-entry-price"
@@ -254,13 +254,13 @@ export function AdminLedgerForm({ initialData, isEdit = false }: AdminLedgerForm
                 value={entryPrice}
                 onChange={(e) => setEntryPrice(e.target.value)}
                 placeholder="$100K"
-                className="w-full h-11 px-3 rounded-md bg-neutral-950 border border-neutral-800 text-white font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="w-full h-11 px-3 rounded-input bg-input border border-default text-text-primary font-mono text-xs focus:border-accent tl-focus-ring"
               />
             </div>
 
             <div>
-              <label htmlFor="ledger-form-exit-price" className="block text-xs font-bold uppercase tracking-wider text-muted mb-1.5">
-                Exit Market Cap <span className="text-muted/60 text-2xs font-normal">(Optional)</span>
+              <label htmlFor="ledger-form-exit-price" className="block text-xs font-bold uppercase tracking-wider text-text-secondary mb-1.5">
+                Exit Market Cap <span className="text-text-tertiary text-2xs font-normal">(Optional)</span>
               </label>
               <input
                 id="ledger-form-exit-price"
@@ -268,15 +268,15 @@ export function AdminLedgerForm({ initialData, isEdit = false }: AdminLedgerForm
                 value={exitPrice}
                 onChange={(e) => setExitPrice(e.target.value)}
                 placeholder="$340K"
-                className="w-full h-11 px-3 rounded-md bg-neutral-950 border border-neutral-800 text-white font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="w-full h-11 px-3 rounded-input bg-input border border-default text-text-primary font-mono text-xs focus:border-accent tl-focus-ring"
               />
             </div>
           </div>
 
           {/* Proof URL (Optional) */}
           <div>
-            <label htmlFor="ledger-form-proof-url" className="block text-xs font-bold uppercase tracking-wider text-muted mb-1.5">
-              Proof URL <span className="text-muted/60 text-2xs font-normal">(Optional)</span>
+            <label htmlFor="ledger-form-proof-url" className="block text-xs font-bold uppercase tracking-wider text-text-secondary mb-1.5">
+              Proof URL <span className="text-text-tertiary text-2xs font-normal">(Optional)</span>
             </label>
             <input
               id="ledger-form-proof-url"
@@ -284,17 +284,17 @@ export function AdminLedgerForm({ initialData, isEdit = false }: AdminLedgerForm
               value={proofUrl}
               onChange={(e) => setProofUrl(e.target.value)}
               placeholder="https://dexscreener.com/solana/..."
-              className="w-full h-11 px-3 rounded-md bg-neutral-950 border border-neutral-800 text-white font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="w-full h-11 px-3 rounded-input bg-input border border-default text-text-primary font-mono text-xs focus:border-accent tl-focus-ring"
             />
           </div>
 
           {/* Notes (Optional, max 280 chars) */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="ledger-form-notes" className="block text-xs font-bold uppercase tracking-wider text-muted">
-                Notes / Thesis Caption <span className="text-muted/60 text-2xs font-normal">(Optional)</span>
+              <label htmlFor="ledger-form-notes" className="block text-xs font-bold uppercase tracking-wider text-text-secondary">
+                Notes / Thesis Caption <span className="text-text-tertiary text-2xs font-normal">(Optional)</span>
               </label>
-              <span className="text-2xs font-mono text-muted">
+              <span className="text-2xs font-mono text-text-secondary">
                 {notes.length}/280
               </span>
             </div>
@@ -305,25 +305,21 @@ export function AdminLedgerForm({ initialData, isEdit = false }: AdminLedgerForm
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Thesis played out as expected..."
-              className="w-full p-3 rounded-md bg-neutral-950 border border-neutral-800 text-white font-sans text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand resize-none"
+              className="w-full p-3 rounded-input bg-input border border-default text-text-primary font-sans text-xs focus:border-accent tl-focus-ring resize-none"
             />
           </div>
 
           {/* Non-negotiable honesty disclosure */}
-          <div className="p-3 rounded-md bg-neutral-950 border border-neutral-800 text-2xs font-mono text-muted leading-relaxed">
+          <div className="p-3 rounded-input bg-graphite-850 text-2xs font-mono text-text-secondary leading-relaxed">
             Non-negotiable disclosure shown on card: <br />
-            <span className="text-white">
+            <span className="text-text-primary">
               &quot;Recorded by the TrenchLabs team · {closedAt ? new Date(closedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date'}&quot;
             </span>
           </div>
 
           {/* Submit button */}
           <div className="pt-3">
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full h-12 rounded-md bg-brand hover:bg-brand-hover text-canvas font-sans font-black text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
-            >
+            <button type="submit" disabled={submitting} className="w-full h-10 rounded-input bg-mint-400 hover:bg-mint-500 active:bg-mint-600 text-text-inverse font-sans font-black text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors disabled:bg-mint-800 disabled:text-graphite-500 cursor-pointer tl-focus-ring">
               {submitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />

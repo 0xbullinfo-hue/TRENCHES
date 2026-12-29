@@ -3,11 +3,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { ArrowUpRight, CheckCircle2, ShieldCheck, AlertCircle, RefreshCw } from 'lucide-react';
+import { CountValue } from '@/components/primitives/formats';
+import { formatLedgerDate } from '@/lib/ledger/format';
+import { ArrowUpRight, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
 import type { PerformanceCalculationResult } from '@/lib/ledger/performance-stats';
 
 export const PerformanceTrustSection: React.FC = () => {
   const [stats, setStats] = useState<PerformanceCalculationResult | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,6 +27,7 @@ export const PerformanceTrustSection: React.FC = () => {
         throw new Error(data.error || 'Invalid statistics payload');
       }
       setStats(data.stats);
+      setLastUpdated(typeof data.lastUpdated === 'string' ? data.lastUpdated : null);
     } catch (err) {
       setError((err as Error).message || 'Failed to load telemetry');
     } finally {
@@ -42,6 +46,7 @@ export const PerformanceTrustSection: React.FC = () => {
         if (!active) return;
         if (!data.ok || !data.stats) throw new Error(data.error || 'Invalid statistics payload');
         setStats(data.stats);
+        setLastUpdated(typeof data.lastUpdated === 'string' ? data.lastUpdated : null);
         setLoading(false);
       })
       .catch((err) => {
@@ -55,59 +60,60 @@ export const PerformanceTrustSection: React.FC = () => {
     };
   }, []);
 
-  const hasRecords = stats && stats.totalRecordedCalls > 0;
+  const hasResolvedRecords = Boolean(stats && stats.resolvedCalls > 0);
+  const formattedLastUpdated = lastUpdated ? formatLedgerDate(lastUpdated) : '';
 
   return (
-    <section id="ledger-section" className="border-b border-brand-border bg-canvas py-16">
+    <section id="ledger-section" className="border-b border-default bg-canvas py-16">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-brand-border">
-          <div>
-            <span className="font-sans text-xs font-bold uppercase tracking-widest text-brand">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-default">
+          <div className="min-w-0">
+            <span className="font-sans text-xs font-bold uppercase tracking-widest text-mint-400">
               TRANSPARENCY &amp; ACCOUNTABILITY
             </span>
-            <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-white mt-1">
+            <h2 className="font-sans text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-text-primary mt-1">
               PERFORMANCE &amp; TRUST
             </h2>
-            <p className="font-sans text-sm sm:text-base text-muted mt-1.5 max-w-2xl">
+            <p className="font-sans text-sm sm:text-base text-text-secondary mt-1.5 max-w-2xl">
               Every closed trade call and milestone is preserved on the public ledger. We document both wins and losses without retroactive modification.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 shrink-0 self-start md:self-auto">
             {error && (
               <button
                 type="button"
                 onClick={fetchStats}
-                className="h-11 px-4 rounded-lg bg-surface hover:bg-surface-card border border-border-default text-muted hover:text-white font-sans text-xs font-bold uppercase inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-10 px-4 rounded-input bg-transparent hover:bg-elevated border border-default text-text-secondary hover:text-text-primary font-sans text-xs font-bold uppercase inline-flex items-center gap-1.5 transition-colors cursor-pointer tl-focus-ring"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Retry</span>
               </button>
             )}
 
             <Link
               href="/ledger"
-              className="self-start md:self-auto h-11 px-5 rounded-lg bg-surface hover:bg-surface-card border border-brand text-white hover:text-brand font-sans text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0"
+              className="h-10 px-5 rounded-input bg-transparent hover:bg-mint-900/40 active:bg-mint-900/60 border border-accent hover:border-mint-500 text-mint-400 font-sans text-xs font-medium uppercase tracking-wider inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0 tl-focus-ring whitespace-nowrap"
             >
               <span>EXPLORE FULL LEDGER</span>
-              <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
+              <ArrowUpRight className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
             </Link>
           </div>
         </div>
 
         {/* State 1: Error State */}
         {error ? (
-          <div className="p-6 rounded-xl bg-surface border border-danger/30 text-center space-y-3">
-            <AlertCircle className="w-6 h-6 text-danger mx-auto" />
-            <div className="font-sans text-sm font-bold text-white">Performance Telemetry Unavailable</div>
-            <p className="font-sans text-xs text-muted max-w-md mx-auto">
+          <div className="p-6 rounded-card bg-surface border border-status-error/40 text-center space-y-3">
+            <AlertCircle className="w-6 h-6 text-status-error mx-auto" />
+            <div className="font-sans text-sm font-bold text-text-primary">Performance Telemetry Unavailable</div>
+            <p className="font-sans text-xs text-text-secondary max-w-md mx-auto">
               Authoritative ledger metrics could not be loaded at this time. Live ledger records remain directly accessible.
             </p>
             <button
               type="button"
               onClick={fetchStats}
-              className="px-4 py-2 rounded-lg bg-surface-card border border-border-default text-white font-sans text-xs font-bold uppercase inline-flex items-center gap-2 hover:border-brand cursor-pointer"
+              className="px-4 py-2 rounded-input bg-transparent hover:bg-mint-900/40 border border-accent text-mint-400 font-sans text-xs font-bold uppercase inline-flex items-center gap-2 cursor-pointer tl-focus-ring"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Retry Request</span>
@@ -117,100 +123,104 @@ export const PerformanceTrustSection: React.FC = () => {
           /* State 2: Loading Skeleton */
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="p-5 rounded-xl bg-surface border border-border-default space-y-3 min-h-[120px]">
+              <div key={i} className="p-5 rounded-card bg-surface border border-default space-y-3 min-h-[120px]">
                 <Skeleton className="h-3 w-28" />
                 <Skeleton className="h-8 w-16" />
                 <Skeleton className="h-3 w-36" />
               </div>
             ))}
           </div>
-        ) : !hasRecords ? (
-          /* State 3: Empty State (Zero Historical Records) */
-          <div className="p-8 rounded-xl bg-surface border border-border-default text-center space-y-3">
-            <div className="font-mono text-xs font-bold uppercase text-muted tracking-wider">
-              AUTHORITATIVE PERFORMANCE LEDGER
+        ) : !hasResolvedRecords ? (
+          /* State 3: Empty State (Zero Resolved Records — Consistent Awaiting Publication State) */
+          <div className="p-8 rounded-card bg-surface border border-default text-center space-y-3">
+            <div className="font-mono text-xs font-bold uppercase text-text-secondary tracking-wider">
+              PUBLIC LEDGER STATUS · AWAITING PUBLICATION
             </div>
-            <h3 className="font-sans text-lg font-bold text-white">Recorded Performance Not Yet Available</h3>
-            <p className="font-sans text-xs text-muted max-w-lg mx-auto">
-              Historical calls are being logged as closed trades settle. Visit the full ledger route to inspect current open and completed incubator records.
+            <h3 className="font-sans text-lg font-bold text-text-primary">
+              Public Performance Ledger Awaiting Publication
+            </h3>
+            <p className="font-sans text-xs text-text-secondary max-w-lg mx-auto">
+              No eligible published calls have resolved yet. Illustrative pipeline preview cards are excluded from performance metrics — closed outcomes will appear here once published and resolved.
             </p>
+            {stats && stats.openCalls > 0 && (
+              <p className="font-mono text-xs text-status-warning tnum">
+                {stats.openCalls} active call{stats.openCalls === 1 ? '' : 's'} currently in progress (excluded from win rate until resolved)
+              </p>
+            )}
             <div className="pt-2">
               <Link
                 href="/ledger"
-                className="px-4 py-2 rounded-lg bg-surface-card border border-border-default text-white hover:text-brand font-sans text-xs font-bold uppercase inline-flex items-center gap-1.5 transition-colors"
+                className="px-4 py-2 rounded-input bg-transparent hover:bg-mint-900/40 border border-accent text-mint-400 font-sans text-xs font-medium uppercase inline-flex items-center gap-1.5 transition-colors tl-focus-ring"
               >
-                <span>View Ledger Route</span>
+                <span>View Public Ledger</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </Link>
             </div>
           </div>
         ) : (
           /* State 4: Successful Data Response */
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-5 rounded-xl bg-surface border border-border-default space-y-2">
-              <div className="font-sans text-xs font-bold uppercase text-muted tracking-wider">
-                TOTAL RECORDED CALLS
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-5 rounded-card bg-surface border border-default space-y-2">
+                <div className="font-sans text-xs font-bold uppercase text-text-secondary tracking-wider">
+                  RESOLVED CALLS
+                </div>
+                <div className="font-sans text-3xl font-black text-text-primary tnum">
+                  <CountValue value={stats!.resolvedCalls} />
+                </div>
+                <div className="font-sans text-xs text-text-secondary">
+                  Authoritative closed calls on public ledger
+                </div>
               </div>
-              <div className="font-sans text-3xl font-black text-white tnum">
-                {stats.totalRecordedCalls}
+
+              <div className="p-5 rounded-card bg-surface border border-default space-y-2">
+                <div className="font-sans text-xs font-bold uppercase text-mint-400 tracking-wider flex items-center justify-between">
+                  <span>PROFITABLE CALLS</span>
+                  <CheckCircle2 className="w-4 h-4 text-mint-400" />
+                </div>
+                <div className="font-sans text-3xl font-black text-mint-400 tnum">
+                  <CountValue value={stats!.profitableCalls} />
+                </div>
+                <div className="font-sans text-xs text-text-secondary">
+                  Authoritative TP milestone or profitable close
+                </div>
               </div>
-              <div className="font-sans text-xs text-muted">
-                Documented incubator entries on public ledger
+
+              <div className="p-5 rounded-card bg-surface border border-default space-y-2">
+                <div className="font-sans text-xs font-bold uppercase text-text-secondary tracking-wider">
+                  RECORDED LOSSES / SL
+                </div>
+                <div className="font-sans text-3xl font-black text-text-primary tnum">
+                  <CountValue value={stats!.losses} />
+                </div>
+                <div className="font-sans text-xs text-text-secondary">
+                  Authoritative SL invalidation or loss close
+                </div>
+              </div>
+
+              <div className="p-5 rounded-card bg-surface border border-default space-y-2">
+                <div className="font-sans text-xs font-bold uppercase text-status-warning tracking-wider flex items-center justify-between">
+                  <span>ACTIVE / OPEN CALLS</span>
+                  {stats!.winRateFormatted !== '—' && (
+                    <span className="text-xs text-text-secondary font-mono">{stats!.winRateFormatted} WR</span>
+                  )}
+                </div>
+                <div className="font-sans text-3xl font-black text-status-warning tnum">
+                  <CountValue value={stats!.openCalls > 0 ? stats!.openCalls : 0} />
+                </div>
+                <div className="font-sans text-xs text-text-secondary">
+                  Excluded from resolved win-rate denominator
+                </div>
               </div>
             </div>
 
-            <div className="p-5 rounded-xl bg-surface border border-border-default space-y-2">
-              <div className="font-sans text-xs font-bold uppercase text-brand tracking-wider flex items-center justify-between">
-                <span>PROFITABLE CALLS</span>
-                <CheckCircle2 className="w-4 h-4 text-brand" />
+            {formattedLastUpdated && (
+              <div className="text-right font-mono text-2xs text-text-tertiary">
+                Latest authoritative record: {formattedLastUpdated}
               </div>
-              <div className="font-sans text-3xl font-black text-brand tnum">
-                {stats.profitableCalls}
-              </div>
-              <div className="font-sans text-xs text-muted">
-                Authoritative TP milestone or profitable close
-              </div>
-            </div>
-
-            <div className="p-5 rounded-xl bg-surface border border-border-default space-y-2">
-              <div className="font-sans text-xs font-bold uppercase text-muted tracking-wider">
-                RECORDED LOSSES / SL
-              </div>
-              <div className="font-sans text-3xl font-black text-white tnum">
-                {stats.losses}
-              </div>
-              <div className="font-sans text-xs text-muted">
-                Authoritative SL invalidation or loss close
-              </div>
-            </div>
-
-            <div className="p-5 rounded-xl bg-surface border border-border-default space-y-2">
-              <div className="font-sans text-xs font-bold uppercase text-amber tracking-wider flex items-center justify-between">
-                <span>ACTIVE / OPEN CALLS</span>
-                {stats.winRateFormatted !== '—' && (
-                  <span className="text-xs text-muted font-mono">{stats.winRateFormatted} WR</span>
-                )}
-              </div>
-              <div className="font-sans text-3xl font-black text-amber tnum">
-                {stats.openCalls > 0 ? stats.openCalls : '0'}
-              </div>
-              <div className="font-sans text-xs text-muted">
-                Excluded from resolved win-rate denominator
-              </div>
-            </div>
+            )}
           </div>
         )}
-
-        {/* Institutional Trust & Non-Guarantee Statement */}
-        <div className="rounded-xl bg-surface border border-border-default p-5 sm:p-6 space-y-3">
-          <div className="flex items-center gap-2 text-brand font-mono text-xs font-extrabold uppercase">
-            <ShieldCheck className="w-4 h-4" />
-            <span>INSTITUTIONAL INTEGRITY PLEDGE</span>
-          </div>
-          <p className="font-sans text-xs sm:text-sm text-muted leading-relaxed">
-            TrenchLabs is committed to zero fabrication. Pending or open calls are never counted as completed wins or losses. Historical performance reflects past outcomes under specific market regimes and does not guarantee future results. Cryptocurrency trading carries substantial risk of loss; never trade capital you cannot afford to lose completely.
-          </p>
-        </div>
       </div>
     </section>
   );

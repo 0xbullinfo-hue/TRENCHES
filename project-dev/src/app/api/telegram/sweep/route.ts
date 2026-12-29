@@ -7,7 +7,7 @@ export const maxDuration = 60;
 /**
  * Re-checks every group member's tier qualification:
  * - Evicts/demotes expired Pro stakers, invites them to Member group, and prompts to re-stake.
- * - Evicts members whose token balance dropped below $20.
+ * - Evicts members whose token balance dropped below $25.
  *
  * Protected by CRON_SECRET (Vercel Cron automatically sends `Authorization: Bearer $CRON_SECRET`).
  */

@@ -1,7 +1,7 @@
 import React from 'react';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
-import { verifySessionToken, SESSION_COOKIE_NAME } from '@/server/auth';
+import { verifySessionTokenAsync, SESSION_COOKIE_NAME } from '@/server/auth';
 import { isAdminWallet } from '@/lib/config';
 import { getLedgerEntries } from '@/server/db';
 import { AdminLedgerTable } from '@/components/admin/AdminLedgerTable';
@@ -13,7 +13,7 @@ export default async function AdminLedgerPage() {
     notFound();
   }
 
-  const verified = verifySessionToken(token);
+  const verified = await verifySessionTokenAsync(token);
   if (!verified || !isAdminWallet(verified.wallet)) {
     notFound();
   }

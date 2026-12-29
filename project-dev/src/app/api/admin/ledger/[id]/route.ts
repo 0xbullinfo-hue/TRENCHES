@@ -4,22 +4,25 @@ import { isAdminWallet } from '@/lib/config';
 import { deleteLedgerEntry, getLedgerEntryById, updateLedgerEntry } from '@/server/db';
 import { validateContractAddress, validateMultiplier } from '@/lib/ledger/format';
 
+export const dynamic = 'force-dynamic';
+const NO_STORE = { 'Cache-Control': 'no-store' };
+
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getAuthSession(req);
   if (!session || !isAdminWallet(session.wallet)) {
-    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE });
   }
 
   const { id } = await params;
   const entry = await getLedgerEntryById(id);
   if (!entry) {
-    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE });
   }
 
-  return NextResponse.json({ ok: true, entry });
+  return NextResponse.json({ ok: true, entry }, { headers: NO_STORE });
 }
 
 export async function PATCH(
@@ -28,20 +31,20 @@ export async function PATCH(
 ) {
   const session = await getAuthSession(req);
   if (!session || !isAdminWallet(session.wallet)) {
-    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE });
   }
 
   const { id } = await params;
   const existing = await getLedgerEntryById(id);
   if (!existing) {
-    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE });
   }
 
   let body: Record<string, unknown>;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: 'bad_request', message: 'Invalid JSON body' }, { status: 400 });
+    return NextResponse.json({ error: 'bad_request', message: 'Invalid JSON body' }, { status: 400, headers: NO_STORE });
   }
 
   const updates: Parameters<typeof updateLedgerEntry>[1] = {};
@@ -52,7 +55,7 @@ export async function PATCH(
     if (!ticker || ticker.length > 20) {
       return NextResponse.json(
         { error: 'validation_error', message: 'Ticker must be 1 to 20 characters' },
-        { status: 400 }
+        { status: 400, headers: NO_STORE }
       );
     }
     updates.ticker = ticker;
@@ -65,7 +68,7 @@ export async function PATCH(
     if (!rawChain || !validChains.includes(rawChain)) {
       return NextResponse.json(
         { error: 'validation_error', message: `Chain must be one of: ${validChains.join(', ')}` },
-        { status: 400 }
+        { status: 400, headers: NO_STORE }
       );
     }
     updates.chain = rawChain;
@@ -78,7 +81,7 @@ export async function PATCH(
     if (!caVal.valid) {
       return NextResponse.json(
         { error: 'validation_error', message: caVal.error || 'Invalid contract address' },
-        { status: 400 }
+        { status: 400, headers: NO_STORE }
       );
     }
     updates.contract_address = ca;
@@ -89,7 +92,7 @@ export async function PATCH(
     if (!multVal.valid || multVal.value === undefined) {
       return NextResponse.json(
         { error: 'validation_error', message: multVal.error || 'Invalid multiplier' },
-        { status: 400 }
+        { status: 400, headers: NO_STORE }
       );
     }
     updates.multiplier = multVal.value.toString();
@@ -100,7 +103,7 @@ export async function PATCH(
     if (isNaN(closedDate.getTime())) {
       return NextResponse.json(
         { error: 'validation_error', message: 'Invalid closed_at date format' },
-        { status: 400 }
+        { status: 400, headers: NO_STORE }
       );
     }
     updates.closed_at = closedDate.toISOString();
@@ -120,7 +123,7 @@ export async function PATCH(
       if (!/^https?:\/\//i.test(p)) {
         return NextResponse.json(
           { error: 'validation_error', message: 'Proof URL must be a valid http(s) URL' },
-          { status: 400 }
+          { status: 400, headers: NO_STORE }
         );
       }
       updates.proof_url = p;
@@ -137,7 +140,7 @@ export async function PATCH(
       } else {
         return NextResponse.json(
           { error: 'validation_error', message: 'verification_status must be REPORTED, EVIDENCE_SUPPLIED, or ONCHAIN_VERIFIED' },
-          { status: 400 }
+          { status: 400, headers: NO_STORE }
         );
       }
     }
@@ -149,7 +152,7 @@ export async function PATCH(
       if (n.length > 280) {
         return NextResponse.json(
           { error: 'validation_error', message: 'Notes must be at most 280 characters' },
-          { status: 400 }
+          { status: 400, headers: NO_STORE }
         );
       }
       updates.notes = n;
@@ -159,7 +162,7 @@ export async function PATCH(
   }
 
   const updated = await updateLedgerEntry(id, updates);
-  return NextResponse.json({ ok: true, entry: updated });
+  return NextResponse.json({ ok: true, entry: updated }, { headers: NO_STORE });
 }
 
 export async function DELETE(
@@ -168,15 +171,15 @@ export async function DELETE(
 ) {
   const session = await getAuthSession(req);
   if (!session || !isAdminWallet(session.wallet)) {
-    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE });
   }
 
   const { id } = await params;
   const ok = await deleteLedgerEntry(id);
   if (!ok) {
-    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE });
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true }, { headers: NO_STORE });
 }
 

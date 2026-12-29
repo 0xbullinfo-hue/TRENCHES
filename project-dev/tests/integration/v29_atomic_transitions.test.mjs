@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
+import { useIsolatedDataDir } from '../helpers/isolated-data-dir.mjs';
+const TEST_DATA_DIR = useIsolatedDataDir('trench-v29-trans-');
 import {
   isKvConfigured,
   KV_CONFIGURED,

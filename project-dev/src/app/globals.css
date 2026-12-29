@@ -3,49 +3,117 @@
 @tailwind utilities;
 
 :root {
+  /* ══════════════════════════════════════════════════════
+     TRENCHLABS — CREAM × TRENCH GREEN × ORANGE SYSTEM
+     ══════════════════════════════════════════════════════ */
+  --color-cream: #F7F0D9;
+  --color-trench-green: #142015;
+  --color-secondary-green: #263B2A;
+  --color-accent-orange: #E67E22;
+  --color-ink: #142015;
+  --color-card: #FFFDF2;
+  --color-border: #263B2A;
+  --color-muted: #667365;
+  --color-surface-muted: #EEE8D4;
+  --color-success: #142015;
+  --color-warning: #E67E22;
+  --color-danger: #B64032;
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+  --shadow-sticker: 3px 3px 0 rgba(20, 32, 21, 0.15);
+
   /* Brand */
-  --brand-primary: #34D399;
-  --brand-hover: #6EE7B7;
+  --brand-primary: #142015;
+  --brand-hover: #263B2A;
 
   /* Backgrounds */
-  --background-main: #0A0E13;
-  --surface-primary: #11161D;
-  --surface-elevated: #161C24;
-  --surface-secondary: #1C232D;
+  --background-main: #F7F0D9;
+  --surface-primary: #FFFDF2;
+  --surface-elevated: #EEE8D4;
+  --surface-secondary: #EEE8D4;
 
   /* Text */
-  --text-primary: #F8FAFC;
-  --text-secondary: #9AA3B2;
-  --text-dim: #A5AFC0;
+  --text-primary: #142015;
+  --text-accent: #142015;
+  --text-secondary: #465547;
+  --text-tertiary: #667365;
+  --text-disabled: #8B9388;
+  --text-inverse: #FFFDF2;
+  --text-dim: #667365;
 
   /* Borders */
-  --border-default: #252D38;
+  --border-default: #C8C2AD;
+  --border-strong: #263B2A;
+  --border-accent: #142015;
 
-  /* Category colours: Alpha Calls */
-  --alpha-primary: #A78BFA;
-  --alpha-strong: #8B5CF6;
-  --alpha-background: #1E1533;
-  --alpha-border: #5B3A91;
-  --alpha-text: #EDE9FE;
+  /* Category colours (no purple/blue accents) */
+  --alpha-primary: #142015;
+  --alpha-strong: #263B2A;
+  --alpha-background: #E4EDE2;
+  --alpha-border: #263B2A;
+  --alpha-text: #142015;
 
-  /* Category colours: Social Raids */
-  --raid-primary: #FB923C;
-  --raid-strong: #F97316;
-  --raid-background: #2B1B10;
-  --raid-border: #9A4D1C;
-  --raid-text: #FFEDD5;
+  --raid-primary: #E67E22;
+  --raid-strong: #D16D16;
+  --raid-background: #FCECD8;
+  --raid-border: #C96A16;
+  --raid-text: #7C3B08;
 
   /* Status */
-  --status-danger: #F6465D;
+  --status-danger: #B64032;
+  --status-success: #142015;
+  --status-warning: #E67E22;
+  --status-error: #B64032;
+  --status-info: #263B2A;
+
+  /* Warm neutral & Trench Green ramps for semantic classes */
+  --graphite-950: #EAE3CC;
+  --graphite-900: #F7F0D9;
+  --graphite-850: #F4EED9;
+  --graphite-800: #FFFDF2;
+  --graphite-750: #EEE8D4;
+  --graphite-700: #C8C2AD;
+  --graphite-600: #8D9688;
+  --graphite-500: #667365;
+
+  --mint-50: #F2F7F1;
+  --mint-100: #E4EDE2;
+  --mint-200: #C6DBC1;
+  --mint-300: #142015;
+  --mint-400: #142015;
+  --mint-500: #263B2A;
+  --mint-600: #0C140D;
+  --mint-700: #263B2A;
+  --mint-800: #142015;
+  --mint-900: #DCE7D8;
+
+  /* Trading */
+  --price-up: #142015;
+  --price-down: #B64032;
+  --price-flat: #667365;
+  --chart-line: #142015;
+  --chart-grid: #D8D1BC;
+
+  /* Focus */
+  --focus-ring: rgba(20, 32, 21, 0.35);
+
+  /* Semantic assignments */
+  --bg-canvas: var(--color-cream);
+  --bg-surface: var(--color-card);
+  --bg-elevated: var(--color-surface-muted);
+  --bg-input: var(--color-card);
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     scroll-behavior: smooth;
     scroll-padding-top: 88px;
     overflow-x: clip;
     max-width: 100%;
+    background-color: var(--color-cream);
+    color: var(--color-ink);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -60,38 +128,92 @@
     }
   }
   body {
-    @apply bg-canvas text-ink font-sans antialiased;
+    @apply bg-canvas text-text-primary font-sans antialiased;
+    background-color: var(--color-cream);
+    color: var(--color-ink);
     overflow-x: clip;
     max-width: 100%;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
     font-feature-settings: 'cv11', 'ss01', 'tnum';
     font-variant-numeric: tabular-nums;
   }
+  @media (display-mode: standalone) {
+    html,
+    body {
+      overscroll-behavior-y: contain;
+    }
+  }
   ::selection {
-    background: #065F46;
-    color: #F8FAFC;
+    background: var(--color-trench-green);
+    color: var(--color-card);
   }
   ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track { background: #0A0E13; }
-  ::-webkit-scrollbar-thumb { background: #252D38; }
-  ::-webkit-scrollbar-thumb:hover { background: #34D399; }
+  ::-webkit-scrollbar-track { background: var(--color-surface-muted); }
+  ::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--color-trench-green); }
 }
 
 @layer utilities {
   .tnum,
+  .tabular,
   [data-num],
   .font-mono {
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum';
   }
+  .hero-display-title {
+    font-family: var(--font-display), cursive;
+    letter-spacing: 1px;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+  .heading-display {
+    font-family: var(--font-heading), cursive;
+    letter-spacing: 0.5px;
+    line-height: 1.04;
+    text-transform: uppercase;
+  }
+  .heading-section {
+    font-family: var(--font-heading), cursive;
+    letter-spacing: 0.5px;
+    line-height: 1.08;
+    text-transform: uppercase;
+  }
+  .font-marker {
+    font-family: var(--font-marker), cursive;
+  }
+  .shadow-sticker {
+    box-shadow: var(--shadow-sticker);
+  }
 }
 
 @layer components {
   .btn {
-    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
+    @apply focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2 focus:ring-offset-canvas;
   }
   .chip,
   .chip-active {
-    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-brand;
+    @apply focus:outline-none focus:ring-2 focus:ring-focus;
+  }
+  .tl-focus-ring {
+    @apply focus:outline-none focus:ring-2 focus:ring-focus focus:ring-offset-2 focus:ring-offset-canvas;
+  }
+  .tl-card {
+    @apply bg-surface border border-default rounded-card;
+  }
+  .tl-input {
+    @apply bg-input border border-default text-text-primary placeholder:text-graphite-500 rounded-input focus:border-accent focus:outline-none focus:ring-2 focus:ring-focus;
+  }
+  .tl-btn-primary {
+    /* button */ @apply bg-mint-400 text-text-inverse hover:bg-mint-500 active:bg-mint-600 font-semibold tl-focus-ring;
+  }
+  .tl-btn-secondary {
+    @apply bg-transparent border border-accent text-mint-400 hover:bg-mint-900/40 hover:border-mint-500 active:bg-mint-900/60 font-medium tl-focus-ring;
+  }
+  .tl-btn-ghost {
+    @apply bg-transparent text-text-secondary hover:bg-elevated hover:text-text-primary active:bg-elevated font-semibold tl-focus-ring;
   }
 }
 
@@ -106,13 +228,13 @@
   font-weight: 700 !important;
   letter-spacing: 0.04em;
   line-height: 36px !important;
-  background: #34D399 !important;
-  color: #0A0E13 !important;
+  background: var(--mint-400) !important;
+  color: var(--text-inverse) !important;
   box-shadow: none !important;
   transition: background-color 150ms;
 }
 .wallet-adapter-button:not([disabled]):hover {
-  background: #6EE7B7 !important;
+  background: var(--mint-500) !important;
 }
 .wallet-adapter-button-start-icon {
   width: 16px !important;
@@ -124,9 +246,9 @@
   height: 16px;
 }
 .wallet-adapter-dropdown-list {
-  background: #11161D !important;
-  border: 1px solid #252D38 !important;
-  border-radius: 12px !important;
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-default) !important;
+  border-radius: 10px !important;
   box-shadow: none !important;
   padding: 6px !important;
   font-family: var(--font-mono), monospace !important;
@@ -134,30 +256,30 @@
 .wallet-adapter-dropdown-list-item {
   height: 34px !important;
   padding: 0 10px !important;
-  border-radius: 6px !important;
+  border-radius: 8px !important;
   font-size: 11px !important;
   font-weight: 500 !important;
-  color: #F8FAFC !important;
+  color: var(--text-primary) !important;
 }
 .wallet-adapter-dropdown-list-item:not([disabled]):hover {
-  background: #161C24 !important;
-  color: #34D399 !important;
+  background: var(--bg-elevated) !important;
+  color: var(--mint-400) !important;
 }
 .wallet-adapter-modal-wrapper {
-  background: #11161D !important;
-  border: 1px solid #252D38 !important;
-  border-radius: 16px !important;
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-default) !important;
+  border-radius: 10px !important;
   box-shadow: none !important;
   font-family: var(--font-inter), sans-serif !important;
 }
 .wallet-adapter-modal-title {
   font-size: 18px !important;
   font-weight: 600 !important;
-  color: #F8FAFC !important;
+  color: var(--text-primary) !important;
 }
 .wallet-adapter-modal-list .wallet-adapter-button {
   background: transparent !important;
-  color: #F8FAFC !important;
+  color: var(--text-primary) !important;
   box-shadow: none !important;
   height: 44px !important;
   line-height: 44px !important;
@@ -165,22 +287,22 @@
   font-size: 13px !important;
 }
 .wallet-adapter-modal-list .wallet-adapter-button:not([disabled]):hover {
-  background: #161C24 !important;
-  color: #34D399 !important;
+  background: var(--bg-elevated) !important;
+  color: var(--mint-400) !important;
 }
 .wallet-adapter-modal-list li:not(:first-of-type) {
   margin-top: 4px !important;
 }
 .wallet-adapter-modal-overlay {
-  background: #0A0E13 !important;
+  background: var(--bg-canvas) !important;
   opacity: 0.9;
 }
 .wallet-adapter-modal-button-close {
-  background: #161C24 !important;
-  border-radius: 6px !important;
+  background: var(--bg-elevated) !important;
+  border-radius: 8px !important;
 }
 .wallet-adapter-modal-list-more {
-  color: #848E9C !important;
+  color: var(--text-secondary) !important;
   font-family: var(--font-mono), monospace !important;
   font-size: 11px !important;
 }

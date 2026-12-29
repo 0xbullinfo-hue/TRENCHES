@@ -5,24 +5,38 @@ import { spawn } from 'child_process';
 import { NextRequest } from 'next/server';
 import { Keypair } from '@solana/web3.js';
 
-// Setup environment and external mocks BEFORE importing application modules
+import { createLiveStakeRpcMock, TEST_GENESIS_MINT as GENESIS_MINT } from '../helpers/stakepoint-fixtures.mjs';
+
+// Apply test mint/RPC env before importing db.ts (keeps KV_CONFIGURED=false for child-process db.json tests)
+const secStakeMock = createLiveStakeRpcMock();
+secStakeMock.applyEnv();
+delete process.env.UPSTASH_REDIS_REST_URL;
+delete process.env.UPSTASH_REDIS_REST_TOKEN;
+await import('../../src/server/db.ts');
+
+// Setup remaining environment and Redis REST mock BEFORE importing route handlers
 process.env.TELEGRAM_BOT_TOKEN = 'mock-test-bot-token';
 process.env.TELEGRAM_BOT_USERNAME = 'mock_trenchlabs_bot';
 process.env.TELEGRAM_WEBHOOK_SECRET = 'mock_secret_1234567890';
 process.env.UPSTASH_REDIS_REST_URL = 'https://mock-redis.io';
 process.env.UPSTASH_REDIS_REST_TOKEN = 'mock-redis-token';
 
-import { GENESIS_MINT, ADMIN_WALLET } from '../../src/lib/config.ts';
+const { ADMIN_WALLET } = await import('../../src/lib/config.ts');
 
 // In-memory backing store for mock Redis engine
 const mockRedisStore = new Map();
+let failRaidChallengeStore = false;
 
 // Mock only external network infrastructure (Jupiter oracle, Solana RPC, and Upstash Redis REST)
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async (url, options) => {
   const urlStr = String(url);
 
-  // Mock Solana JSON-RPC (getTokenAccountsByOwner) to prevent external RPC 429 rate limits
+  // Mock Solana JSON-RPC (getTokenAccountsByOwner / getAccountInfo) to prevent external RPC 429 rate limits
+  if (options?.body && String(options.body).includes('getAccountInfo')) {
+    const stakeResp = secStakeMock.handleRpc(JSON.parse(String(options.body)));
+    if (stakeResp) return stakeResp;
+  }
   if (options?.body && String(options.body).includes('getTokenAccountsByOwner')) {
     return new Response(
       JSON.stringify({
@@ -34,16 +48,21 @@ globalThis.fetch = async (url, options) => {
     );
   }
 
-  // Mock Jupiter price oracle
-  if (urlStr.includes('api.jup.ag/price')) {
-    return new Response(
-      JSON.stringify({
-        data: {
-          [GENESIS_MINT]: { price: '0.0000164' },
-        },
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
+  // Mock Jupiter & DexScreener price oracles
+  if (urlStr.includes('api.jup.ag/price') || urlStr.includes('dexscreener.com')) {
+    const pair = {
+      chainId: 'solana',
+      baseToken: { address: GENESIS_MINT },
+      priceUsd: '0.0000164',
+      liquidity: { usd: 50000 },
+    };
+    const payload = urlStr.includes('/tokens/v1/')
+      ? [pair]
+      : { data: { [GENESIS_MINT]: { price: '0.0000164' } }, pairs: [pair] };
+    return new Response(JSON.stringify(payload), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
   // Mock Upstash Redis REST with atomic Lua evaluation
@@ -56,6 +75,14 @@ globalThis.fetch = async (url, options) => {
       args = [];
     }
     const cmd = String(args[0]).toUpperCase();
+    const targetKey = String(args[1] ?? '');
+
+    if (failRaidChallengeStore && (cmd === 'SET' || cmd === 'SETEX') && targetKey.startsWith('raid:')) {
+      return new Response(JSON.stringify({ error: 'Simulated raid challenge storage outage' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
 
     if (cmd === 'HGETALL') {
       return new Response(JSON.stringify({ result: {} }), {
@@ -588,15 +615,15 @@ globalThis.fetch = async (url, options) => {
 };
 
 // Actual application route handlers
-import { GET as getStakeStatus } from '../../src/app/api/stake/status/route.ts';
-import { GET as getTelegramLink, POST as postTelegramLink } from '../../src/app/api/telegram/link/route.ts';
-import { POST as requestChallenge } from '../../src/app/api/campaigns/[id]/challenge/route.ts';
-import { POST as submitCampaign } from '../../src/app/api/campaigns/[id]/submit/route.ts';
-import { GET as getAlphas } from '../../src/app/api/alphas/route.ts';
+const { GET: getStakeStatus } = await import('../../src/app/api/stake/status/route.ts');
+const { GET: getTelegramLink, POST: postTelegramLink } = await import('../../src/app/api/telegram/link/route.ts');
+const { POST: requestChallenge } = await import('../../src/app/api/campaigns/[id]/challenge/route.ts');
+const { POST: submitCampaign } = await import('../../src/app/api/campaigns/[id]/submit/route.ts');
+const { GET: getAlphas } = await import('../../src/app/api/alphas/route.ts');
 
 // Actual shared auth & server utilities
-import { signSession, SESSION_COOKIE_NAME } from '../../src/server/auth.ts';
-import {
+const { signSession, SESSION_COOKIE_NAME } = await import('../../src/server/auth.ts');
+const {
   createCampaign,
   deleteCampaign,
   loadSubmissions,
@@ -605,10 +632,10 @@ import {
   getSubmissionByChallengeId,
   __setTestFailSaveSubmissions,
   __setTestFailSaveCampaigns,
-} from '../../src/server/campaigns-data.ts';
+} = await import('../../src/server/campaigns-data.ts');
 import fs from 'fs';
-import { resolveWalletEntitlement, evaluateWalletDowngrade } from '../../src/server/entitlements.ts';
-import {
+const { resolveWalletEntitlement, evaluateWalletDowngrade } = await import('../../src/server/entitlements.ts');
+const {
   issueRaidChallenge,
   getRaidChallenge,
   consumeRaidChallenge,
@@ -618,8 +645,8 @@ import {
   finalizeRaidChallengeProcessing,
   rollbackRaidChallengeProcessing,
   reconcileRaidChallengeCompleted,
-} from '../../src/server/raid-challenges.ts';
-import {
+} = await import('../../src/server/raid-challenges.ts');
+const {
   consumeRaidChallengeRow,
   createRaidChallengeRow,
   getRaidChallengeRow,
@@ -627,7 +654,7 @@ import {
   isPidDead,
   acquireFileLock,
   DB_FILE_LOCK_PATH,
-} from '../../src/server/db.ts';
+} = await import('../../src/server/db.ts');
 
 function signEd25519(keypair, message) {
   const messageBytes = Buffer.from(message, 'utf-8');
@@ -992,8 +1019,7 @@ test('Social Raid [8/31]: Authoritative storage failure returns 503', async () =
     const kp = Keypair.generate();
     const wallet = kp.publicKey.toBase58();
 
-    const origUrl = process.env.UPSTASH_REDIS_REST_URL;
-    process.env.UPSTASH_REDIS_REST_URL = 'https://broken-store.internal';
+    failRaidChallengeStore = true;
 
     try {
       const req = new NextRequest(`http://localhost:3000/api/campaigns/${camp.id}/challenge`, {
@@ -1010,7 +1036,7 @@ test('Social Raid [8/31]: Authoritative storage failure returns 503', async () =
       const json = await res.json();
       assert.match(json.error, /Authoritative storage unavailable/i);
     } finally {
-      process.env.UPSTASH_REDIS_REST_URL = origUrl;
+      failRaidChallengeStore = false;
     }
   } finally {
     await deleteCampaign(camp.id);
@@ -1712,8 +1738,8 @@ test('Membership [1/4]: FREE, MEMBER and PRO entitlements resolve correctly', as
   assert.equal(freeEnt.permissions.canAccessTerminal, false);
   assert.equal(freeEnt.permissions.canAccessProSignals, false);
 
-  // Member: holding >= $20 USD, staking $0
-  const memberTokens = Math.ceil(20 / 0.0000164);
+  // Member: holding >= $25 USD, staking $0
+  const memberTokens = Math.ceil(25 / 0.0000164);
   const memberEnt = await resolveWalletEntitlement('MemberWallet111111111111111111111111111111', {
     mockHoldingTokens: memberTokens,
     mockStakedTokens: 0,
@@ -1723,8 +1749,8 @@ test('Membership [1/4]: FREE, MEMBER and PRO entitlements resolve correctly', as
   assert.equal(memberEnt.permissions.canAccessTerminal, true);
   assert.equal(memberEnt.permissions.canAccessProSignals, false);
 
-  // Pro: staking >= $250 USD on StakePoint
-  const proStakedTokens = Math.ceil(250 / 0.0000164);
+  // Pro: staking >= $100 USD on StakePoint
+  const proStakedTokens = Math.ceil(100 / 0.0000164);
   const proEnt = await resolveWalletEntitlement('ProWallet11111111111111111111111111111111', {
     mockHoldingTokens: 0,
     mockStakedTokens: proStakedTokens,

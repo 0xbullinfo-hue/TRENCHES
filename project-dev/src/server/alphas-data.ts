@@ -13,10 +13,13 @@ import {
   kvSetIfLocked,
 } from '@/server/kv';
 import path from 'path';
+import { resolveDataPath } from '@/server/data-dir';
 import type {
   AlphaArtTheme,
   AlphaCategory,
   AlphaItem,
+  AlphaLifecycleEvent,
+  AlphaLifecycleState,
   AlphaLink,
   AlphaStatus,
   CallType,
@@ -28,8 +31,13 @@ import type {
   SyndicateCaller,
   TakeProfitTarget,
 } from '@/lib/types';
+import {
+  DEFAULT_RESEARCH_ATTRIBUTION,
+  isContributorAttributionEnabled,
+} from '@/lib/config';
 import type { TierId } from '@/lib/tiers';
 import { TIERS } from '@/lib/tiers';
+import { selectMemberAlphaCalls } from '@/server/member-alpha-selection';
 
 export interface AlphaRecord {
   id: string;
@@ -89,6 +97,10 @@ export interface AlphaRecord {
   publishStatus?: PublicationStatus;
   publishedAt?: string | null;
   updatedAt?: string | null;
+  lifecycleState?: AlphaLifecycleState;
+  lifecycleEvents?: AlphaLifecycleEvent[];
+  contributorAttribution?: string | null;
+  sourceSubmissionId?: string | null;
   /** Direct onchain or DexScreener token logo image URL */
   logoUrl?: string;
   sparkline: number[];
@@ -122,7 +134,7 @@ export function buildTakeProfits(
 
 const DEFAULT_REGISTRY: AlphaRecord[] = [];
 
-const DATA_FILE_PATH = path.join(process.cwd(), 'data', 'calls.json');
+const getCallsFilePath = () => resolveDataPath('calls.json');
 export const KV_KEY = 'trench:calls:v1';
 export const KV_LOCK_KEY = 'trench:calls:lock';
 /**
@@ -340,8 +352,9 @@ export async function loadCallsRegistry(): Promise<AlphaRecord[]> {
       'Persistence not configured. Set UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN (or ALLOW_FILE_PERSISTENCE=true on a single persistent server).'
     );
   }
-  if (!fs.existsSync(DATA_FILE_PATH)) return DEFAULT_REGISTRY;
-  const parsed = JSON.parse(fs.readFileSync(DATA_FILE_PATH, 'utf-8'));
+  const callsFilePath = getCallsFilePath();
+  if (!fs.existsSync(callsFilePath)) return DEFAULT_REGISTRY;
+  const parsed = JSON.parse(fs.readFileSync(callsFilePath, 'utf-8'));
   if (!Array.isArray(parsed)) throw new Error('Corrupt calls registry file');
   return parsed as AlphaRecord[];
 }
@@ -381,10 +394,11 @@ export async function saveCallsRegistry(
           'Persistence not configured. Set UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN (or ALLOW_FILE_PERSISTENCE=true on a single persistent server).',
       };
     }
-    fs.mkdirSync(path.dirname(DATA_FILE_PATH), { recursive: true });
-    const tmp = `${DATA_FILE_PATH}.${process.pid}.${Date.now()}.tmp`;
+    const callsFilePath = getCallsFilePath();
+    fs.mkdirSync(path.dirname(callsFilePath), { recursive: true });
+    const tmp = `${callsFilePath}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(records, null, 2), 'utf-8');
-    fs.renameSync(tmp, DATA_FILE_PATH); // atomic replace; no delete-then-rename gap
+    fs.renameSync(tmp, callsFilePath); // atomic replace; no delete-then-rename gap
     return { success: true };
   } catch (err) {
     const message = (err as Error).message || 'Failed to write calls registry';
@@ -412,11 +426,12 @@ export function winRateLabel(records: AlphaRecord[]): string {
   return `${((wins / total) * 100).toFixed(0)}% (${wins}/${total} calls hit)`;
 }
 
-/** Caller leaderboard computed from the registry (no hard-coded PnL or win-rate figures). */
+/** Caller leaderboard computed from the registry (respects SOURCE_CONTRIBUTOR_ATTRIBUTION_ENABLED). */
 export function buildCallers(registry: AlphaRecord[]): SyndicateCaller[] {
+  const attributionEnabled = isContributorAttributionEnabled();
   const groups = new Map<string, AlphaRecord[]>();
   for (const r of registry) {
-    const k = r.caller || '@unknown';
+    const k = resolvePublicAttribution(r, attributionEnabled);
     groups.set(k, [...(groups.get(k) ?? []), r]);
   }
   return [...groups.entries()]
@@ -430,7 +445,7 @@ export function buildCallers(registry: AlphaRecord[]): SyndicateCaller[] {
       return {
         rank: i + 1,
         handle,
-        avatarBg: '#0D281E',
+        avatarBg: 'var(--mint-900)',
         avatarText: handle.replace('@', '').slice(0, 2).toUpperCase(),
         winRate: winRateLabel(recs),
         pnl24h: '—',
@@ -485,6 +500,19 @@ export function resolveDestinations(r: {
   return ['ALPHA'];
 }
 
+/**
+ * Boolean-only check indicating whether at least one published non-WATCHLIST
+ * Alpha record exists. Never exposes titles, tickers, CAs, chains, or Max Alpha metadata.
+ */
+export async function hasPublishedAlphaRecords(preloaded?: AlphaRecord[]): Promise<boolean> {
+  try {
+    const registry = preloaded ?? (await loadCallsRegistry());
+    return registry.some((r) => resolvePublishStatus(r) === 'PUBLISHED' && getCallType(r) !== 'WATCHLIST');
+  } catch {
+    return false;
+  }
+}
+
 /** Project registry onto a viewer's tier, masking anything above it, sorting pinned calls first. */
 export async function alphasForTier(
   tier: TierId,
@@ -493,6 +521,7 @@ export async function alphasForTier(
   isAdmin = false,
   includeUnpublished = false
 ): Promise<AlphaItem[]> {
+  const adminInventoryMode = Boolean(isAdmin && includeUnpublished);
   const rank = TIERS[tier].rank;
   const isProViewer = rank >= TIERS.PRO.rank || isAdmin;
   const isMemberViewer = rank >= TIERS.LAB_MEMBER.rank || isAdmin;
@@ -520,6 +549,10 @@ export async function alphasForTier(
     return a.ageMinutes - b.ageMinutes;
   });
 
+  const memberSelectedIds = !isProViewer
+    ? selectMemberAlphaCalls(registry).selectedIds
+    : null;
+
   const filtered = sorted.filter((r) => {
     const pubStatus = resolvePublishStatus(r);
     // Drafts and archived posts never appear on standard user feeds; only admin workspace fetches them when authorized.
@@ -527,9 +560,13 @@ export async function alphasForTier(
       return false;
     }
     const callType = getCallType(r);
-    // Section 7: A MEMBER must never receive WATCHLIST or MAX ALPHA records.
+    // Section 7: A MEMBER must never receive WATCHLIST or MAX ALPHA records,
+    // and only receives positions 1 and 5 of each consecutive 5-post standard cohort (40%).
     if (!isProViewer) {
       if (callType === 'MAX_ALPHA' || callType === 'WATCHLIST' || r.isMaxAlpha || r.minTier === 'PRO') {
+        return false;
+      }
+      if (memberSelectedIds && !memberSelectedIds.has(r.id)) {
         return false;
       }
     }
@@ -540,9 +577,25 @@ export async function alphasForTier(
     const callType = getCallType(r);
     const publishStatus = resolvePublishStatus(r);
     const destinations = resolveDestinations(r);
-    const locked = TIERS[r.minTier].rank > rank;
+    const locked = adminInventoryMode || isAdmin ? false : TIERS[r.minTier].rank > rank;
     const minBalanceRequired = TIERS[r.minTier].min;
     const serialTag = r.serialTag || `EXP${String(idx + 1).padStart(2, '0')}`;
+    const attributionEnabled = isContributorAttributionEnabled();
+    const publicCaller = adminInventoryMode
+      ? r.caller
+      : resolvePublicAttribution(r, attributionEnabled);
+    const lifecycleState = deriveLifecycleState(r);
+    const lifecycleEvents: AlphaLifecycleEvent[] =
+      Array.isArray(r.lifecycleEvents) && r.lifecycleEvents.length > 0
+        ? [...r.lifecycleEvents]
+        : [
+            {
+              id: `${r.id}:init`,
+              state: lifecycleState,
+              at: r.publishedAt || r.updatedAt || '',
+              note: 'Published to feed',
+            },
+          ];
     return {
       id: r.id,
       name: r.name,
@@ -584,7 +637,7 @@ export async function alphasForTier(
       change24hPct: typeof r.change24hPct === 'number' && Number.isFinite(r.change24hPct) ? r.change24hPct : null,
       age: r.age,
       ageMinutes: r.ageMinutes,
-      caller: r.caller,
+      caller: publicCaller,
       callerWinRate: winRateByCaller.get(r.caller) ?? '—',
       deployedVia: r.deployedVia,
       spotlightRank: r.spotlightRank,
@@ -596,11 +649,67 @@ export async function alphasForTier(
       publishStatus,
       publishedAt: r.publishedAt ?? null,
       updatedAt: r.updatedAt ?? null,
+      lifecycleState,
+      lifecycleEvents,
+      contributorAttribution: attributionEnabled ? (r.contributorAttribution?.trim() || null) : null,
+      ...(r.sourceSubmissionId ? { sourceSubmissionId: r.sourceSubmissionId } : {}),
       logoUrl: r.logoUrl,
       sparkline: r.sparkline,
       art: r.art,
     };
   });
+}
+
+export function deriveLifecycleState(r: {
+  lifecycleState?: AlphaLifecycleState;
+  outcome?: 'PROFIT' | 'LOSS' | 'PENDING';
+  status?: AlphaStatus;
+  takeProfits?: TakeProfitTarget[];
+}): AlphaLifecycleState {
+  if (r.lifecycleState) return r.lifecycleState;
+  if (r.outcome === 'PROFIT') return 'CLOSED_PROFIT';
+  if (r.outcome === 'LOSS') return 'CLOSED_LOSS';
+  if (r.takeProfits && r.takeProfits.some((tp) => tp.hit)) return 'TP_PARTIAL';
+  if (r.status === 'CLOSED') return 'CLOSED_PROFIT';
+  return 'ACTIVE';
+}
+
+export function appendAlphaLifecycleEvent(
+  record: Pick<AlphaRecord, 'id' | 'lifecycleEvents' | 'lifecycleState' | 'outcome' | 'status' | 'takeProfits'>,
+  nextState: AlphaLifecycleState,
+  note?: string,
+  actor?: string
+): AlphaLifecycleEvent[] {
+  const existing = Array.isArray(record.lifecycleEvents) ? [...record.lifecycleEvents] : [];
+  if (existing.length === 0) {
+    const initial = deriveLifecycleState(record);
+    existing.push({
+      id: `${record.id}:init`,
+      state: initial,
+      at: new Date().toISOString(),
+      note: 'Initial state',
+    });
+  }
+  const last = existing[existing.length - 1];
+  if (!last || last.state !== nextState || (note && note !== last.note)) {
+    existing.push({
+      id: `${record.id}:ev:${existing.length + 1}:${Date.now()}`,
+      state: nextState,
+      at: new Date().toISOString(),
+      ...(note ? { note } : {}),
+      ...(actor ? { actor } : {}),
+    });
+  }
+  return existing;
+}
+
+export function resolvePublicAttribution(
+  record: { contributorAttribution?: string | null; caller?: string },
+  enabled: boolean = isContributorAttributionEnabled()
+): string {
+  if (!enabled) return DEFAULT_RESEARCH_ATTRIBUTION;
+  const approved = typeof record.contributorAttribution === 'string' ? record.contributorAttribution.trim() : '';
+  return approved || DEFAULT_RESEARCH_ATTRIBUTION;
 }
 
 /** Portfolio summary — empty until real verified claims are recorded (never ships mock/illustrative trades). */

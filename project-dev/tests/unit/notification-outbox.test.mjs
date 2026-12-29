@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { NextRequest } from 'next/server';
 import {
   OUTBOX_EVENTS_HASH,
@@ -445,9 +448,12 @@ async function withMockRedis(fn) {
   const prevFetch = globalThis.fetch;
   const prevUrl = process.env.UPSTASH_REDIS_REST_URL;
   const prevToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const prevDataDir = process.env.TRENCH_DATA_DIR;
+  const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'trench-outbox-test-'));
 
   process.env.UPSTASH_REDIS_REST_URL = 'https://mock-outbox-redis.upstash.io';
   process.env.UPSTASH_REDIS_REST_TOKEN = 'mock-outbox-redis-token';
+  process.env.TRENCH_DATA_DIR = tmpDataDir;
 
   globalThis.fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input?.url || '';
@@ -465,6 +471,9 @@ async function withMockRedis(fn) {
     else process.env.UPSTASH_REDIS_REST_URL = prevUrl;
     if (prevToken === undefined) delete process.env.UPSTASH_REDIS_REST_TOKEN;
     else process.env.UPSTASH_REDIS_REST_TOKEN = prevToken;
+    if (prevDataDir === undefined) delete process.env.TRENCH_DATA_DIR;
+    else process.env.TRENCH_DATA_DIR = prevDataDir;
+    fs.rmSync(tmpDataDir, { recursive: true, force: true });
   }
 }
 

@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import { usePathname } from 'next/navigation';
 import { X } from 'lucide-react';
+import { GenesisContext } from '@/context/GenesisContext';
+import { canFetchSessionEndpoints } from '@/lib/auth/sessionGate';
 import { TelegramConnectButton } from './TelegramConnectButton';
 
 const DISMISS_STORAGE_KEY = 'trench_tg_banner_dismissed';
@@ -10,8 +12,12 @@ const DISMISS_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 interface VerificationStatus {
   tier: 'free' | 'member' | 'pro' | 'unknown';
+  membershipTier?: 'free' | 'member' | 'pro' | 'unknown';
+  isAdmin?: boolean;
   entitlement?: {
-    tier: 'free' | 'member' | 'pro' | 'admin' | 'unknown';
+    tier: 'free' | 'member' | 'pro' | 'unknown';
+    membershipTier?: 'free' | 'member' | 'pro' | 'unknown';
+    isAdmin?: boolean;
     verified: boolean;
   };
   telegram: {
@@ -24,28 +30,39 @@ interface VerificationStatus {
 
 export function TelegramStatusBanner() {
   const pathname = usePathname();
+  const genesis = useContext(GenesisContext);
   const [status, setStatus] = useState<VerificationStatus | null>(null);
-  const [dismissed, setDismissed] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
-    try {
-      const stored = sessionStorage.getItem(DISMISS_STORAGE_KEY);
-      if (stored) {
-        const timestamp = Number(stored);
-        if (Date.now() - timestamp < DISMISS_TTL_MS) {
-          return true;
+  const [dismissed, setDismissed] = useState<boolean>(true);
+  const walletKey = genesis?.publicKeyBase58
+    ? `${DISMISS_STORAGE_KEY}:${genesis.publicKeyBase58}`
+    : DISMISS_STORAGE_KEY;
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const stored = sessionStorage.getItem(walletKey);
+        if (stored) {
+          const timestamp = Number(stored);
+          if (Date.now() - timestamp < DISMISS_TTL_MS) {
+            setDismissed(true);
+            return;
+          }
         }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
-    return false;
-  });
+      setDismissed(false);
+    });
+  }, [walletKey]);
 
   // Do not render on /dashboard/stake per §7.2
   const isStakeRoute = pathname === '/dashboard/stake';
+  const canFetchStatus = canFetchSessionEndpoints(genesis, true);
 
   useEffect(() => {
-    if (isStakeRoute || dismissed) return;
+    if (isStakeRoute || dismissed || !canFetchStatus) {
+      return;
+    }
     let active = true;
 
     fetch('/api/verification/status', { credentials: 'same-origin', cache: 'no-store' })
@@ -58,42 +75,46 @@ export function TelegramStatusBanner() {
     return () => {
       active = false;
     };
-  }, [isStakeRoute, dismissed]);
+  }, [isStakeRoute, dismissed, canFetchStatus]);
 
   const handleDismiss = () => {
     setDismissed(true);
     try {
-      sessionStorage.setItem(DISMISS_STORAGE_KEY, String(Date.now()));
+      sessionStorage.setItem(walletKey, String(Date.now()));
     } catch {
       // ignore
     }
   };
 
-  if (isStakeRoute || dismissed || !status) return null;
+  if (isStakeRoute || dismissed || !canFetchStatus || !status) return null;
 
-  // Hidden when confirmed joined OR when tier=free / unknown
+  const resolvedMembershipTier =
+    status.entitlement?.membershipTier ??
+    status.membershipTier ??
+    status.entitlement?.tier ??
+    status.tier;
+
+  // Hidden when confirmed joined OR when membershipTier=free / unknown
   if (
     status.telegram?.connected ||
     status.telegram?.community?.status === 'joined' ||
-    status.tier === 'free' ||
-    status.tier === 'unknown' ||
-    status.entitlement?.tier === 'unknown' ||
-    status.entitlement?.tier === 'free'
+    resolvedMembershipTier === 'free' ||
+    resolvedMembershipTier === 'unknown'
   ) {
     return null;
   }
 
-  const isProOrAdmin = status.tier === 'pro' || status.entitlement?.tier === 'pro' || status.entitlement?.tier === 'admin';
-  const bannerText = isProOrAdmin
+  const isProTier = resolvedMembershipTier === 'pro';
+  const bannerText = isProTier
     ? '📱 Connect to Telegram — your Pro signals are waiting.'
     : '📱 Connect to Telegram — join the Member community.';
 
   return (
-    <div className="w-full bg-surface-card border-b border-brand-border/60 px-4 py-3 sm:px-6">
+    <div className="w-full bg-surface border-b border-default px-4 py-3 sm:px-6">
       <div className="max-w-[1360px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
         {/* Left Copy */}
         <div className="flex items-center gap-2">
-          <span className="font-sans text-sm font-semibold text-white tracking-tight">
+          <span className="font-sans text-sm font-semibold text-text-primary tracking-tight">
             {bannerText}
           </span>
         </div>
@@ -103,7 +124,7 @@ export function TelegramStatusBanner() {
           <TelegramConnectButton compact onConnected={() => setStatus((prev) => prev ? { ...prev, telegram: { connected: true } } : null)} />
           <button
             onClick={handleDismiss}
-            className="text-muted hover:text-white p-1 rounded-md transition-colors"
+            className="text-text-secondary hover:text-text-primary p-1 rounded-input transition-colors focus:ring-2 focus:ring-focus focus:ring-offset-2"
             aria-label="Dismiss Telegram banner"
             title="Dismiss banner for this session"
           >

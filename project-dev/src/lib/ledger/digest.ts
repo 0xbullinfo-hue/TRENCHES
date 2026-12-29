@@ -144,7 +144,7 @@ export function formatTelegramDigest(digest: WeeklyPerformanceDigest): string {
   }
 
   if (digest.isSanitized) {
-    lines.push('', '<i>Free preview. Hold or stake $H42 for full call details.</i>');
+    lines.push('', '<i>Free preview. Hold or stake the qualifying access token for full call details.</i>');
   }
 
   return lines.join('\n');

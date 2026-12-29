@@ -4,6 +4,8 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { Keypair } from '@solana/web3.js';
+import { useIsolatedDataDir } from '../helpers/isolated-data-dir.mjs';
+const TEST_DATA_DIR = useIsolatedDataDir('trench-v27-subrec-');
 import {
   createCampaign,
   deleteCampaign,
@@ -48,7 +50,7 @@ test('V2.7 Recovery: reconcilePendingCampaignOperations repairs missing outbox e
 
     // 2. Deliberately delete the reward outbox file to simulate interrupted process after submission
     const rewardKey = buildRewardIdempotencyKey(subId);
-    const rewardFile = path.join(process.cwd(), 'data', 'campaign_side_effects', `${encodeURIComponent(rewardKey)}.json`);
+    const rewardFile = path.join(TEST_DATA_DIR, 'campaign_side_effects', `${encodeURIComponent(rewardKey)}.json`);
     if (fs.existsSync(rewardFile)) {
       fs.unlinkSync(rewardFile);
     }
@@ -61,7 +63,7 @@ test('V2.7 Recovery: reconcilePendingCampaignOperations repairs missing outbox e
       notifyEvent.status = 'DISPATCHING';
       notifyEvent.dispatchLeaseExpiresAt = Date.now() - 5000; // Expired 5 seconds ago
       notifyEvent.dispatchWorkerId = 'crashed-worker';
-      const notifyFile = path.join(process.cwd(), 'data', 'campaign_side_effects', `${encodeURIComponent(notifyKey)}.json`);
+      const notifyFile = path.join(TEST_DATA_DIR, 'campaign_side_effects', `${encodeURIComponent(notifyKey)}.json`);
       fs.writeFileSync(notifyFile, JSON.stringify(notifyEvent, null, 2), 'utf8');
     }
 

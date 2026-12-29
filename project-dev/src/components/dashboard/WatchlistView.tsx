@@ -75,18 +75,18 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
       <div
         data-testid="watchlist-empty-view"
         className={cn(
-          'p-8 text-center rounded-xl bg-surface-card border border-border-default space-y-3',
+          'p-5 text-center rounded-card bg-surface border border-default space-y-3',
           className
         )}
       >
-        <div className="w-10 h-10 mx-auto rounded-full bg-surface border border-border-default flex items-center justify-center text-amber">
-          <Star className="w-5 h-5 fill-amber/20" />
+        <div className="w-10 h-10 mx-auto rounded-full bg-graphite-850 flex items-center justify-center text-status-warning">
+          <Star className="w-5 h-5 fill-status-warning/20" />
         </div>
         <div className="space-y-1">
-          <h3 className="font-sans text-sm font-bold text-white uppercase tracking-wider">
+          <h3 className="font-sans text-sm font-bold text-text-primary uppercase tracking-wider">
             Your Personal Watchlist is Empty
           </h3>
-          <p className="font-sans text-xs text-muted max-w-md mx-auto">
+          <p className="font-sans text-xs text-text-secondary max-w-md mx-auto">
             Star any Alpha Call or Max Alpha setup to save it to your personal Watchlist and manage per-token opt-in Telegram alerts.
           </p>
         </div>
@@ -97,21 +97,21 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
   return (
     <div
       data-testid="watchlist-view-panel"
-      className={cn('space-y-4 rounded-xl bg-surface-card border border-border-default p-4 sm:p-5', className)}
+      className={cn('space-y-4 rounded-card bg-surface border border-default p-5', className)}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border-default">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-default">
         <div className="flex items-center gap-2">
-          <Star className="w-4 h-4 text-amber fill-amber" />
-          <h3 className="font-sans text-sm font-bold uppercase tracking-wider text-white">
+          <Star className="w-4 h-4 text-status-warning fill-status-warning" />
+          <h3 className="font-sans text-sm font-bold uppercase tracking-wider text-text-primary">
             Personal Watchlist &amp; Opt-In Alerts
           </h3>
-          <span className="font-mono text-xs px-2 py-0.5 rounded bg-surface border border-border-default text-amber font-bold">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.05em] px-2 py-0.5 rounded-badge bg-status-warning/10 border border-status-warning/40 text-status-warning">
             {watchlistedTokens.length} Pinned
           </span>
         </div>
 
-        <div className="font-mono text-xs text-muted flex items-center gap-1.5">
-          <span className={cn('w-2 h-2 rounded-full', effectiveLinked ? 'bg-brand' : 'bg-amber')} />
+        <div className="font-mono text-xs text-text-secondary flex items-center gap-1.5">
+          <span className={cn('w-2 h-2 rounded-full', effectiveLinked ? 'bg-status-success' : 'bg-status-warning')} />
           <span>{effectiveLinked ? 'Telegram Alerts Ready' : 'Link Telegram in Overview to receive alerts'}</span>
         </div>
       </div>
@@ -126,19 +126,19 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
           return (
             <div
               key={token.id}
-              className="p-3.5 rounded-lg bg-surface border border-border-default hover:border-brand/40 transition-colors space-y-3"
+              className="p-5 rounded-card bg-surface border border-default hover:bg-elevated hover:border-strong transition-colors duration-150 space-y-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs font-bold text-white truncate">
+                    <span className="font-mono text-xs font-bold text-text-primary truncate">
                       {token.name}
                     </span>
-                    <span className="font-mono text-xs px-1.5 py-0.2 rounded bg-surface-card border border-border-default text-brand font-bold">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.05em] px-2 py-0.5 rounded-badge bg-mint-900/40 border border-mint-700 text-mint-300">
                       {token.ticker.startsWith('$') ? token.ticker : `$${token.ticker}`}
                     </span>
                   </div>
-                  <div className="font-mono text-xs text-muted truncate mt-0.5">
+                  <div className="font-mono text-xs text-text-secondary truncate mt-0.5">
                     {token.chain} &bull; {shortCa}
                   </div>
                 </div>
@@ -147,7 +147,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                   variant="ghost"
                   size="sm"
                   onClick={() => onToggleWatchlist(token.id)}
-                  className="w-7 h-7 p-0 text-muted hover:text-danger hover:bg-surface-card"
+                  className="w-7 h-7 p-0 text-text-secondary hover:text-status-error hover:bg-elevated"
                   title="Remove from Watchlist"
                   aria-label={`Remove ${token.ticker} from watchlist`}
                 >
@@ -156,24 +156,24 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
               </div>
 
               {/* Alert Toggle */}
-              <div className="pt-2 border-t border-border-default flex items-center justify-between gap-2">
+              <div className="pt-2 border-t border-default flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 font-mono text-xs">
                   {isAlertEnabled ? (
-                    <Bell className="w-3.5 h-3.5 text-brand" />
+                    <Bell className="w-3.5 h-3.5 text-mint-400" />
                   ) : (
-                    <BellOff className="w-3.5 h-3.5 text-muted" />
+                    <BellOff className="w-3.5 h-3.5 text-text-tertiary" />
                   )}
-                  <span className={isAlertEnabled ? 'text-brand font-bold' : 'text-muted'}>
+                  <span className={isAlertEnabled ? 'text-mint-400 font-bold' : 'text-text-secondary'}>
                     {isAlertEnabled ? 'Alerts Active' : 'Alerts Muted'}
                   </span>
                 </div>
 
                 <Button
                   type="button"
-                  variant={isAlertEnabled ? 'primary' : 'secondary'}
+                  variant="secondary"
                   size="sm"
                   onClick={() => toggleAlert(token.id)}
-                  className="h-7 px-2.5 text-xs font-mono font-bold"
+                  className="h-8 px-2.5 text-xs font-mono font-bold"
                   aria-label={`${isAlertEnabled ? 'Disable' : 'Enable'} alerts for ${token.ticker}`}
                 >
                   {isAlertEnabled ? 'Opted In' : 'Opt In'}

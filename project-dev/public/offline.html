@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover" />
+  <meta name="theme-color" content="#0E0E10" />
+  <title>Offline | TrenchLabsHQ</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-canvas: #0E0E10;
+      --bg-surface: #16161A;
+      --bg-inset: #121216;
+      --border-default: #22222A;
+      --border-accent: #169165;
+      --mint-primary: #4BE5A8;
+      --mint-hover: #6FF0BE;
+      --text-primary: #E0F5EC;
+      --text-secondary: #8DB8A8;
+      --text-inverse: #0E0E10;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+      padding: max(24px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    }
+
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: 6px;
+      padding: 28px 24px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 4px;
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border-default);
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--text-primary);
+      text-transform: uppercase;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      margin-bottom: 16px;
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border-default);
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--mint-primary);
+      text-transform: uppercase;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background-color: var(--mint-primary);
+      flex-shrink: 0;
+    }
+
+    h1 {
+      margin: 0 0 12px 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 20px;
+      line-height: 1.3;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-primary);
+    }
+
+    p {
+      margin: 0 0 12px 0;
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+
+    .secondary {
+      margin-bottom: 24px;
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .retry-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 10px 18px;
+      background-color: var(--mint-primary);
+      color: var(--text-inverse);
+      border: 1px solid var(--border-accent);
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .retry-btn:hover {
+      background-color: var(--mint-hover);
+    }
+
+    .retry-btn:focus-visible {
+      outline: 2px solid var(--mint-primary);
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 480px) {
+      .card {
+        padding: 22px 18px;
+      }
+
+      h1 {
+        font-size: 18px;
+      }
+
+      .retry-btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="card" aria-labelledby="offline-heading">
+    <div class="brand-row">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M9 3H15M10 3V8.5L5.2 17.2C4.6 18.3 5.4 19.7 6.7 19.7H17.3C18.6 19.7 19.4 18.3 18.8 17.2L14 8.5V3" stroke="#4BE5A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M7.5 15H16.5" stroke="#4BE5A8" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </span>
+      <span class="brand-name">TRENCHLABS</span>
+    </div>
+
+    <div class="status-pill" role="status" aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="offline-status-text">NETWORK STATUS // DISCONNECTED</span>
+    </div>
+
+    <h1 id="offline-heading">OFFLINE // CONNECTION REQUIRED</h1>
+
+    <p>
+      TRENCHLABS needs an active connection to retrieve current research, verify access and load live platform information.
+    </p>
+    <p class="secondary">
+      Reconnect to continue using the platform.
+    </p>
+
+    <div class="actions">
+      <button type="button" id="offline-retry-btn" class="retry-btn">
+        Retry Connection
+      </button>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('offline-retry-btn');
+      var statusText = document.getElementById('offline-status-text');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          window.location.reload();
+        });
+      }
+      window.addEventListener('online', function () {
+        if (statusText) {
+          statusText.textContent = 'NETWORK STATUS // CONNECTION RESTORED — READY TO RETRY';
+        }
+      });
+      window.addEventListener('offline', function () {
+        if (statusText) {
+          statusText.textContent = 'NETWORK STATUS // DISCONNECTED';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

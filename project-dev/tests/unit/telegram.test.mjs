@@ -63,7 +63,7 @@ test('formatCallMessage adheres to Lab Assistant template structure', () => {
     stopLoss: '-20% SL',
     riskRewardRatio: '1:4',
     takeProfits: [{ label: '2x' }, { label: '5x' }],
-    ca: 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump',
+    ca: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
   });
 
   assert.ok(msg.includes('🚨 <b>NEW CALL</b>'));
@@ -73,14 +73,16 @@ test('formatCallMessage adheres to Lab Assistant template structure', () => {
   assert.ok(msg.includes('Risk- <b>2/5</b>'));
   assert.ok(msg.includes('SL - <b>-20% SL</b>'));
   assert.ok(msg.includes('TP - <b>2x · 5x</b>'));
-  assert.ok(msg.includes('CA\n<code>EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump</code>'));
+  assert.ok(msg.includes('CA\n<code>DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263</code>'));
   assert.ok(msg.includes('Not financial advice.'));
   assert.ok(msg.includes('DYOR.'));
   assert.ok(msg.includes('Signed\n<b>Lab Assistant</b>'));
-  assert.equal(tg.MEMBER_DELAY_MS, 5 * 60 * 1000, 'Member tier delay must be exactly 5 minutes');
+  assert.equal(tg.MEMBER_DELAY_MS, undefined, 'Legacy 5-minute Member delay must be removed');
+  assert.equal(tg.dispatchDelayedMemberCalls, undefined, 'Legacy dispatchDelayedMemberCalls must be removed');
+  assert.equal(tg.enqueueDelayedMemberCall, undefined, 'Legacy enqueueDelayedMemberCall must be removed');
 });
 
-test('isProOnlyCall: correctly flags Pro-only and Max Alpha calls to prevent leak to $20 members', () => {
+test('isProOnlyCall: correctly flags Pro-only and Max Alpha calls to prevent leak to $25 members', () => {
   // Pro tier call
   assert.equal(tg.isProOnlyCall({ minTier: 'PRO', isMaxAlpha: false }), true);
   // Max Alpha call (regardless of minTier)

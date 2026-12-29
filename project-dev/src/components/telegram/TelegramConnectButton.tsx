@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useContext } from 'react';
+import { GenesisContext } from '@/context/GenesisContext';
+import { canFetchSessionEndpoints } from '@/lib/auth/sessionGate';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Loader2 } from 'lucide-react';
 
@@ -25,8 +27,11 @@ export function TelegramConnectButton({
   compact = false,
   onConnected,
 }: TelegramConnectButtonProps) {
+  const genesis = useContext(GenesisContext);
+  const canFetchStatus = canFetchSessionEndpoints(genesis, true);
+
   const [status, setStatus] = useState<VerificationStatusResponse | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(canFetchStatus);
   const [fetchError, setFetchError] = useState<boolean>(false);
 
   const [opening, setOpening] = useState<boolean>(false);
@@ -38,6 +43,9 @@ export function TelegramConnectButton({
   const pollDeadlineRef = useRef<number>(0);
 
   const refetchStatus = useCallback(async () => {
+    if (!canFetchStatus) {
+      return null;
+    }
     setLoading(true);
     setFetchError(false);
     try {
@@ -56,9 +64,12 @@ export function TelegramConnectButton({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canFetchStatus]);
 
   useEffect(() => {
+    if (!canFetchStatus) {
+      return;
+    }
     let mounted = true;
     fetch('/api/verification/status', { credentials: 'same-origin', cache: 'no-store' })
       .then((res) => {
@@ -68,6 +79,7 @@ export function TelegramConnectButton({
       .then((data: VerificationStatusResponse) => {
         if (mounted) {
           setStatus(data);
+          setFetchError(false);
           setLoading(false);
         }
       })
@@ -82,7 +94,7 @@ export function TelegramConnectButton({
       mounted = false;
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
     };
-  }, []);
+  }, [canFetchStatus]);
 
   const startPolling = useCallback(() => {
     setPolling(true);
@@ -170,12 +182,34 @@ export function TelegramConnectButton({
     }
   };
 
+  const renderVerifyFirst = () => (
+    <div className="relative group inline-block">
+      <button
+        type="button"
+        disabled
+        className={`rounded-input border border-graphite-600 bg-surface text-text-disabled disabled:opacity-50 cursor-not-allowed font-sans text-xs font-semibold select-none focus:ring-2 focus:ring-focus focus:ring-offset-2 ${
+          compact ? 'h-10 px-3' : 'h-10 px-5'
+        }`}
+        title="Verify your wallet to unlock Telegram access."
+      >
+        Connect Telegram — verify wallet first
+      </button>
+      <span className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 text-xs text-text-primary bg-surface border border-default rounded-badge pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity z-20">
+        Verify your wallet to unlock Telegram access.
+      </span>
+    </div>
+  );
+
+  if (!canFetchStatus) {
+    return renderVerifyFirst();
+  }
+
   // State 4: Loading Skeleton
   if (loading && !status) {
     return (
       <Skeleton
-        className={`rounded-md border border-brand-border/40 ${
-          compact ? 'h-9 w-36' : 'h-11 w-48'
+        className={`rounded-input border border-default ${
+          compact ? 'h-10 w-36' : 'h-10 w-48'
         }`}
       />
     );
@@ -184,11 +218,12 @@ export function TelegramConnectButton({
   // State 4: Error State
   if (fetchError || !status) {
     return (
-      <div className="flex items-center gap-2 text-xs font-sans text-danger">
+      <div className="flex items-center gap-2 text-xs font-sans text-status-error">
         <span>Couldn&apos;t check Telegram status.</span>
         <button
+          type="button"
           onClick={() => refetchStatus()}
-          className="text-brand underline underline-offset-2 hover:text-brand-bright font-bold"
+          className="text-mint-400 underline underline-offset-2 hover:text-mint-300 font-bold rounded focus:ring-2 focus:ring-focus focus:ring-offset-2"
         >
           [Retry]
         </button>
@@ -210,7 +245,7 @@ export function TelegramConnectButton({
         href={process.env.NEXT_PUBLIC_BOT_URL || 'https://t.me/Trenchlabs_bot'}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-brand-bg border border-brand/40 text-brand hover:border-brand transition-colors select-none"
+        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-badge text-[10px] font-semibold uppercase tracking-[0.05em] bg-mint-900/40 border border-mint-700 text-mint-300 hover:border-mint-500 transition-colors select-none focus:ring-2 focus:ring-focus focus:ring-offset-2"
       >
         <span>✅ Telegram connected{tierName ? ` (${tierName})` : ''}</span>
       </a>
@@ -219,50 +254,32 @@ export function TelegramConnectButton({
 
   // State 1: can_connect = false (Free Tier)
   if (!status.can_connect) {
-    return (
-      <div className="relative group inline-block">
-        <button
-          type="button"
-          disabled
-          className={`rounded-md border border-brand-border/30 bg-surface-card text-muted disabled:opacity-50 cursor-not-allowed font-sans text-xs font-semibold select-none ${
-            compact ? 'px-3 py-1.5' : 'h-11 px-5'
-          }`}
-          title="Verify your wallet to unlock Telegram access."
-        >
-          Connect Telegram — verify wallet first
-        </button>
-        <span className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 text-xs text-white bg-surface-card border border-border-default rounded-md shadow-none pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity z-20">
-          Verify your wallet to unlock Telegram access.
-        </span>
-      </div>
-    );
+    return renderVerifyFirst();
   }
 
-  // State 3: can_connect = true, connected = false (Primary CTA / Polling)
-  const tierLabel = status.target_tier === 'pro' ? 'Pro' : 'Member';
-
+  // State 3: can_connect = true, connected = false (Secondary CTA in banner / Polling)
   return (
     <div className="space-y-1.5">
       <button
         type="button"
         onClick={handleConnectClick}
         disabled={opening || polling}
-        className={`rounded-lg font-sans font-bold flex items-center justify-center gap-2 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 disabled:cursor-not-allowed ${
-          compact ? 'h-9 px-4 text-xs' : 'h-11 px-6 text-sm'
+        className={`rounded-input font-sans font-bold flex items-center justify-center gap-2 transition-colors duration-150 focus:ring-2 focus:ring-focus focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${
+          compact ? 'h-10 px-4 text-xs' : 'h-10 px-6 text-sm'
         } ${
           opening || polling
-            ? 'bg-surface-3 border border-border-default text-brand cursor-wait'
-            : 'bg-brand hover:bg-brand-bright text-canvas font-black cursor-pointer shadow-none'
+            ? 'bg-elevated border border-default text-mint-400 cursor-wait'
+            : 'bg-transparent border border-accent hover:bg-mint-900/40 hover:border-mint-500 active:bg-mint-900/60 text-mint-400 font-black cursor-pointer'
         }`}
       >
         {opening ? (
           <>
-            <Loader2 className="w-4 h-4 animate-spin text-brand" />
+            <Loader2 className="w-4 h-4 animate-spin text-mint-400" />
             <span>Opening Telegram...</span>
           </>
         ) : polling ? (
           <>
-            <Loader2 className="w-4 h-4 animate-spin text-brand" />
+            <Loader2 className="w-4 h-4 animate-spin text-mint-400" />
             <span>Waiting for you in Telegram...</span>
           </>
         ) : (
@@ -271,17 +288,28 @@ export function TelegramConnectButton({
       </button>
 
       {!compact && !polling && !opening && (
-        <p className="font-sans text-xs text-muted">
-          Verify in Telegram to receive your {tierLabel} group invite.
+        <p className="font-sans text-xs text-text-secondary">
+          {status.target_tier === 'pro'
+            ? 'Verify in Telegram to unlock the Pro community group, all Alpha & MAX Alpha alerts, and automated TP/SL notifications.'
+            : 'Verify in Telegram to unlock the Member group invite, 40% cohort Alpha alerts, and automated TP/SL notifications.'}
         </p>
       )}
 
       {retryHelper && (
-        <p className="font-sans text-xs text-brand font-semibold">{retryHelper}</p>
+        <div className="flex flex-wrap items-center gap-2 text-xs font-sans">
+          <span className="text-mint-400 font-semibold">{retryHelper}</span>
+          <button
+            type="button"
+            onClick={() => void refetchStatus()}
+            className="text-mint-400 underline underline-offset-2 hover:text-mint-300 font-bold rounded tl-focus-ring"
+          >
+            Check status
+          </button>
+        </div>
       )}
 
       {errorMessage && (
-        <p className="font-sans text-xs text-danger font-medium">{errorMessage}</p>
+        <p className="font-sans text-xs text-status-error font-medium">{errorMessage}</p>
       )}
     </div>
   );

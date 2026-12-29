@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import { NextRequest } from 'next/server';
 import { Keypair } from '@solana/web3.js';
+import { useIsolatedDataDir } from '../helpers/isolated-data-dir.mjs';
+const TEST_DATA_DIR = useIsolatedDataDir('trench-v27-counter-');
 import {
   createCampaign,
   deleteCampaign,

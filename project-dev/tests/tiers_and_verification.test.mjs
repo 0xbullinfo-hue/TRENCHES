@@ -8,27 +8,27 @@ function formatTokenAmount(rawString, decimals = 9) {
   if (tokens >= 1_000_000) {
     const val = tokens / 1_000_000;
     const formatted = val >= 10 ? val.toFixed(1) : val.toFixed(1);
-    return `${Number(formatted)}M $H42`;
+    return `${Number(formatted)}M Tokens`;
   }
   if (tokens >= 1_000) {
     const val = tokens / 1_000;
-    return `${Number(val.toFixed(1))}K $H42`;
+    return `${Number(val.toFixed(1))}K Tokens`;
   }
-  return `${Number(tokens.toFixed(1))} $H42`;
+  return `${Number(tokens.toFixed(1))} Tokens`;
 }
 
 test('Token amount formatting math per §5.1', () => {
-  // Member: 1,219,512 tokens -> 1.2M $H42
+  // Member: 1,219,512 tokens -> 1.2M Tokens
   const rawMember = '1219512195121951';
-  assert.equal(formatTokenAmount(rawMember, 9), '1.2M $H42');
+  assert.equal(formatTokenAmount(rawMember, 9), '1.2M Tokens');
 
-  // Pro: 15,243,902 tokens -> 15.2M $H42
+  // Pro: 15,243,902 tokens -> 15.2M Tokens
   const rawPro = '15243902439024390';
-  assert.equal(formatTokenAmount(rawPro, 9), '15.2M $H42');
+  assert.equal(formatTokenAmount(rawPro, 9), '15.2M Tokens');
 
   // Edge cases
-  assert.equal(formatTokenAmount('500000000000', 9), '500 $H42');
-  assert.equal(formatTokenAmount('25000000000000000', 9), '25M $H42');
+  assert.equal(formatTokenAmount('500000000000', 9), '500 Tokens');
+  assert.equal(formatTokenAmount('25000000000000000', 9), '25M Tokens');
 });
 
 test('Tier target validation logic per §4', () => {

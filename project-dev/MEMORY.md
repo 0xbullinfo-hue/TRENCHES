@@ -9,8 +9,8 @@
 | Key | Value |
 | --- | --- |
 | Product | TrenchLabsHQ.COM — multi-chain research incubator, Solana-native |
-| Token | `$GENESIS` — SPL token on Solana (`EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump`) |
-| Capital rule | ~~**NO STAKING.** Liquid wallet balance only~~ `SUPERSEDED by M23` — **3-Tier System:** `Free` ($0), `Member` ($20 `$GENESIS` held in wallet), `Pro` ($250 `$GENESIS` staked for 90 days on StakePoint pool `159`) |
+| Token | Pre-contract unset state (`NEXT_PUBLIC_GENESIS_MINT` empty until contract deployment) |
+| Capital rule | ~~**NO STAKING.** Liquid wallet balance only~~ `SUPERSEDED by M23 & Current Spec` — **3-Tier System:** `Free` ($0), `Member` ($25 qualifying token held in wallet), `Pro` ($100 qualifying token staked for 60 days on StakePoint); fails closed when mint is unset |
 | Hard gate | Server-resolved entitlements (`src/server/entitlements.ts`): `free` (closed calls only), `member` (open calls + Member Telegram), `pro` (Max Alpha + real-time Telegram signals + TP/SL alerts), `unknown` (fail-closed on price-oracle outage) |
 | Routing Architecture | **Strict Separation (v5):** `(public)/page.tsx` (`/` Landing Page Only) + `(terminal)/dashboard/page.tsx` (`/dashboard` Token-Gated Incubator Terminal) + `(terminal)/dashboard/stake/page.tsx` + `/api/alphas`, `/api/tiers/current`, `/api/stake/*`, `/api/telegram/*` |
 | Framework | Next.js 16 (`^16.2.4`) App Router + TypeScript (client + API routes) |
@@ -28,7 +28,7 @@
 | --- | --- | --- |
 | `NEXT_PUBLIC_SOLANA_RPC` | `https://api.mainnet-beta.solana.com` | Client RPC for wallet adapter + balance reads |
 | `SOLANA_RPC` | falls back to `NEXT_PUBLIC_SOLANA_RPC` | Server-side RPC for `/api/alphas?wallet=` verification |
-| `NEXT_PUBLIC_GENESIS_MINT` | `EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump` | Official `$GENESIS` SPL mint on Solana |
+| `NEXT_PUBLIC_GENESIS_MINT` | `""` (unset) | Official access token SPL mint on Solana (must be set in env post-deployment) |
 | `ALLOW_DEMO_BALANCE` | `true` | When `false`, API ignores client-supplied `balance` and requires `wallet` (server-verified) |
 
 ---
@@ -130,8 +130,9 @@ Query: `balance` (number, demo path) **or** `wallet` (base58, server-verified pa
 ### M1–M10 — Completed (see prior entries) ✅
 ### M11 — Clean Route Separation (`(public)` vs `(terminal)/dashboard`) ✅
 ### M12 — Landing Page Architectural & Visual Elevation ✅
-### M13 — Official `$GENESIS` Contract (`EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump`) & Tier-Gated Incubator Hub (`/dashboard`) ✅
-- **Official Mint Wired:** Set `DEFAULT_GENESIS_MINT = 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump'` in `src/lib/config.ts` with `MINT_CONFIGURED = true`, live Solscan/Pump.fun/Jupiter links, and server/client ATA balance verification.
+### M13 — Early Prototype Contract (`[REDACTED — SUPERSEDED BY PRE-CONTRACT CLEANUP]`) & Tier-Gated Incubator Hub (`/dashboard`) ✅
+*(Historical note: prior `$GENESIS` / `$H42` contract references and legacy fixed-token rules were removed during pre-contract cleanup.)*
+- **Official Mint Wired:** Set `DEFAULT_GENESIS_MINT` in `src/lib/config.ts` (later removed and replaced with empty pre-contract default + env-driven config).
 - **Tier-Gated Alpha Registry (`src/server/alphas-data.ts`):** Expanded to 12 curated incubator coins across `Lab Tech (1+ $GENESIS — 4/12 unlocked)`, `Researcher (50,000+ $GENESIS — 8/12 unlocked)`, and `Lead Chemist (150,000+ $GENESIS — 12/12 unlocked)` with custom SVG artwork motifs (`TokenArtwork.tsx`), embedded green sparklines, market caps, holder reward pools, syndicate callers, and tier masking.
 - **Incubator Dashboard (`src/components/dashboard/IncubatorHub.tsx` + `AlphaInspectorModal.tsx`):**
   1. Top Search (`⌘K`), Watchlist bar, Verified `$GENESIS` (`EM9M...pump`) contract badge, and instant Balance Tier Simulator (`10K Lab Tech`, `50K Researcher`, `150K Chemist`, `0 Locked`).
@@ -155,7 +156,7 @@ Query: `balance` (number, demo path) **or** `wallet` (base58, server-verified pa
 - **Hero Stage (`src/components/HeroTerminal.tsx`):**
   - Headline: **`THE STRONGEST COMMUNITY IN THE TRENCHES`**
   - Subtext: *"Building, experimenting, and shipping together. A multi-chain lab running live experiments — $GENESIS is the incubator token, TRENCHLABS is the incubator. We don't chase chains, we chase trenches. If there's a trench, we're in it."*
-  - Replaced the `$GENESIS CA` card with a bold primary **`BUY $GENESIS ON PUMP.FUN`** button (`https://pump.fun/coin/EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump`) and placed **2 community buttons directly underneath**: **`JOIN TELEGRAM`** (`https://t.me/TrenchLabsHQ`) and **`FOLLOW ON X`** (`https://x.com/Trenchlabshq`).
+  - Replaced the token CA card with a primary buy CTA and placed **2 community buttons directly underneath**: **`JOIN TELEGRAM`** (`https://t.me/TrenchLabsHQ`) and **`FOLLOW ON X`** (`https://x.com/Trenchlabshq`).
   - Integrated `/images/trench-rat-hero.jpg` with `mix-blend-lighten` and radial mask feathering to remove its background box while aligning flush with the 12-column grid and cards below.
   - Updated the 4-Metric Strip (zero `//METRIC_01` slop):
     1. `ALPHA CALLS` | `1+` | `DISTRIBUTED ACROSS INCUBATED LAUNCHES`
@@ -165,7 +166,7 @@ Query: `balance` (number, demo path) **or** `wallet` (base58, server-verified pa
 - **Incubator Pipeline (`src/components/PipelineGrid.tsx`):**
   - Reveals past early-entry incubator tokens and realized `X` profits (`$PILL 64.2x`, `$BATON 48.5x`, `$BTC 32.0x`, `$SWORDCAT 19.4x`).
 - **Single-Tier Architecture (`1,000,000 $GENESIS`) & Combined `JOIN THE LAB` Card (`src/app/(public)/page.tsx`, `src/lib/tiers.ts`, `src/context/GenesisContext.tsx`, `src/server/alphas-data.ts`, `src/app/api/alphas/route.ts`):**
-  - Consolidated access into **1 single tier** (`LAB_MEMBER`): all users must hold **`1,000,000 $GENESIS`** (`EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump`) in their login wallet.
+  - Consolidated early prototype access before multi-tier USD gating replaced fixed token counts.
   - Combined the 3 cards in `JOIN THE LAB` into **1 unified `1,000,000 $GENESIS` Lab Membership card** and removed the `[Open Incubator Dashboard]` header button.
 - **Dashboard Execution Rule (`/dashboard`):**
   - Users cannot buy tokens inside `/dashboard`. All unlocked alpha tokens provide **`COPY CA`** and external **`Open Market`** links (`Pump.fun`, `Photon`, `BullX`, `DexScreener`, `Solscan`).

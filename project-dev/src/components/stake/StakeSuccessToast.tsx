@@ -18,12 +18,17 @@ export function StakeSuccessToast({
   }, [onClose]);
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-lg bg-surface border border-brand text-white shadow-none animate-in slide-in-from-bottom-5 duration-150">
-      <CheckCircle2 className="w-5 h-5 text-brand shrink-0" />
+    <div
+      role="status"
+      data-testid="stake-success-toast"
+      className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-card bg-surface border border-accent text-text-primary animate-in slide-in-from-bottom-5 duration-150"
+    >
+      <CheckCircle2 className="w-5 h-5 text-mint-400 shrink-0" aria-hidden="true" />
       <span className="font-sans text-sm font-semibold">{message}</span>
       <button
+        type="button"
         onClick={onClose}
-        className="ml-2 text-muted hover:text-white transition-colors"
+        className="ml-2 text-text-secondary hover:text-text-primary transition-colors rounded p-1 tl-focus-ring"
         aria-label="Close notification"
       >
         <X className="w-4 h-4" />

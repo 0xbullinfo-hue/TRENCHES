@@ -29,7 +29,7 @@ const mockCalls = [
     name: 'Cyber Trench',
     ticker: 'CTRENCH',
     chain: 'SOL',
-    ca: 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump',
+    ca: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
     callType: 'ALPHA',
     ageMinutes: 30,
     age: '30m',

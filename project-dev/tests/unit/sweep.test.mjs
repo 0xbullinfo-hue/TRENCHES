@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sweepGroupMembers } from '../../src/server/telegram.ts';
-import { upsertTelegramMember, loadDb } from '../../src/server/db.ts';
+import { useIsolatedDataDir } from '../helpers/isolated-data-dir.mjs';
+
+useIsolatedDataDir('trench-sweep-test-');
+
+process.env.ALLOW_FILE_PERSISTENCE = 'true';
+delete process.env.UPSTASH_REDIS_REST_URL;
+delete process.env.UPSTASH_REDIS_REST_TOKEN;
+
+const { sweepGroupMembers } = await import('../../src/server/telegram.ts');
+const { upsertTelegramMember, loadDb } = await import('../../src/server/db.ts');
 
 test('Telegram Sweep: Skips members when tier is unknown (never evicts on RPC failure)', async () => {
   // Seed a member in db

@@ -1,0 +1,17 @@
+{
+  "metadata": {
+    "provider":  "RugCheck",
+    "apiVersion":  "v1",
+    "endpoint":  "/v1/tokens/{id}/report/summary",
+    "chain":  "SOLANA",
+    "tokenType":  "TOKEN_2022",
+    "mint":  "CKfatsPMUf8SkiURsDXs7eK6GWb4Jsd6UDbs7twMCWxo",
+    "evidenceType":  "LIVE_PROVIDER_RESPONSE",
+    "redactionsApplied":  false,
+    "capturedAt":  "2026-12-20T12:17:38.4104407Z",
+    "httpStatus":  200,
+    "rawBytesLength":  445,
+    "payloadSha256":  "24AE9CF7E8AAE0C4AF1BD9E39831AA988A5E8FF79A2C9DC32B4FFE0D762EA130"
+},
+  "payload": {"tokenProgram":"TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb","tokenType":"","risks":[{"name":"Fee config enabled","level":"warn","value":"","description":"The owner can change the fees at any time","score":200},{"name":"Name Mismatch","level":"warn","value":"Token: \"BonkEarn\", File: \"BonkEarnZz9\"","description":"Token name does not match the file metadata","score":100}],"score":301,"score_normalised":12,"lpLockedPct":30.653374970513482}
+}

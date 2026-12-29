@@ -21,11 +21,11 @@ test('Entitlements: Free wallet with no holding and no stake', async () => {
   assert.equal(ent.permissions.canAccessAdmin, false);
 });
 
-test('Entitlements: Member wallet with >= $20 USD holding', async () => {
+test('Entitlements: Member wallet with >= $25 USD holding', async () => {
   const wallet = 'MemberWallet11111111111111111111111111111111';
-  // At $0.0000164, $20 is ~1,219,513 tokens. Let's provide 1,500,000 tokens ($24.60)
+  // At $0.0000164, $25 is ~1,524,391 tokens. Provide 1,600,000 tokens ($26.24)
   const ent = await resolveWalletEntitlement(wallet, {
-    mockHoldingTokens: 1_500_000,
+    mockHoldingTokens: 1_600_000,
     mockStakedTokens: 0,
     mockPriceUsd: 0.0000164,
   });
@@ -40,12 +40,13 @@ test('Entitlements: Member wallet with >= $20 USD holding', async () => {
   assert.equal(ent.permissions.canAccessAdmin, false);
 });
 
-test('Entitlements: Pro wallet with >= $250 USD StakePoint stake and 90-day lock', async () => {
+test('Entitlements: Pro wallet with >= $100 USD StakePoint stake and 60-day lock', async () => {
   const wallet = 'ProWallet11111111111111111111111111111111111';
-  // At $0.0000164, $250 is ~15,243,903 tokens. Let's provide 16,000,000 tokens staked ($262.40)
+  // At $0.0000164, $100 is ~6,097,561 tokens. Provide 6,200,000 tokens staked ($101.68) with 60d lock
   const ent = await resolveWalletEntitlement(wallet, {
-    mockHoldingTokens: 1_500_000,
-    mockStakedTokens: 16_000_000,
+    mockHoldingTokens: 1_600_000,
+    mockStakedTokens: 6_200_000,
+    mockLockDays: 60,
     mockPriceUsd: 0.0000164,
   });
 
@@ -67,16 +68,46 @@ test('Entitlements: evaluateWalletDowngrade lifecycle function', async () => {
   assert.ok(typeof downgradeResult.changed === 'boolean');
 });
 
-test('Entitlements: Admin wallet gets unconditional Pro access', async () => {
+test('Entitlements: D1 separates Admin authorization from real Free / Member / Pro holding and stake tiers', async () => {
   const adminWallet = ADMIN_WALLET;
-  const ent = await resolveWalletEntitlement(adminWallet);
-
-  assert.equal(ent.tier, 'pro');
-  assert.equal(ent.isAdmin, true);
   assert.equal(isAdminWallet(adminWallet), true);
-  assert.equal(ent.permissions.canAccessTerminal, true);
-  assert.equal(ent.permissions.canAccessProSignals, true);
-  assert.equal(ent.permissions.canViewUnmaskedCA, true);
-  assert.equal(ent.permissions.canReceiveTelegramAlerts, true);
-  assert.equal(ent.permissions.canAccessAdmin, true);
+
+  const freeAdmin = await resolveWalletEntitlement(adminWallet, {
+    mockHoldingTokens: 0,
+    mockStakedTokens: 0,
+    mockPriceUsd: 0.0000164,
+  });
+  assert.equal(freeAdmin.tier, 'free');
+  assert.equal(freeAdmin.membershipTier, 'free');
+  assert.equal(freeAdmin.isAdmin, true);
+  assert.equal(freeAdmin.permissions.canAccessAdmin, true);
+  assert.equal(freeAdmin.permissions.canAccessTerminal, true);
+  assert.equal(freeAdmin.permissions.canAccessProSignals, true);
+  assert.equal(freeAdmin.permissions.canViewUnmaskedCA, true);
+  assert.equal(freeAdmin.permissions.canReceiveTelegramAlerts, true);
+
+  const memberAdmin = await resolveWalletEntitlement(adminWallet, {
+    mockHoldingTokens: 1_600_000,
+    mockStakedTokens: 0,
+    mockPriceUsd: 0.0000164,
+  });
+  assert.equal(memberAdmin.tier, 'member');
+  assert.equal(memberAdmin.membershipTier, 'member');
+  assert.equal(memberAdmin.isAdmin, true);
+  assert.equal(memberAdmin.permissions.canAccessAdmin, true);
+  assert.equal(memberAdmin.permissions.canAccessTerminal, true);
+  assert.equal(memberAdmin.permissions.canAccessProSignals, true);
+
+  const proAdmin = await resolveWalletEntitlement(adminWallet, {
+    mockHoldingTokens: 0,
+    mockStakedTokens: 6_200_000,
+    mockLockDays: 60,
+    mockPriceUsd: 0.0000164,
+  });
+  assert.equal(proAdmin.tier, 'pro');
+  assert.equal(proAdmin.membershipTier, 'pro');
+  assert.equal(proAdmin.isAdmin, true);
+  assert.equal(proAdmin.permissions.canAccessAdmin, true);
+  assert.equal(proAdmin.permissions.canAccessTerminal, true);
+  assert.equal(proAdmin.permissions.canAccessProSignals, true);
 });

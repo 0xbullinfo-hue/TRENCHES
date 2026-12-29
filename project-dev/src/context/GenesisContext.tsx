@@ -30,12 +30,30 @@ import {
   AuthProvider,
   useAuthState,
 } from './AuthContext';
+import {
+  VerificationDismissalProvider,
+  useVerificationDismissal,
+  useOptionalVerificationDismissal,
+} from './VerificationDismissalContext';
+import type { AuthSessionState, DashboardTier } from '@/lib/auth/sessionState';
 
-export type { DemoPreset, CreateCallPayload, VerificationState };
+export type { DemoPreset, CreateCallPayload, VerificationState, AuthSessionState, DashboardTier };
 export { DEMO_ENABLED, WalletContext, WalletProvider, useWalletState };
 export { AuthContext, AuthProvider, useAuthState };
+export { VerificationDismissalProvider, useVerificationDismissal, useOptionalVerificationDismissal };
 
 export interface GenesisContextValue {
+  authSession: AuthSessionState;
+  authChecking: boolean;
+  hasExpiredProStake: boolean;
+  hasPublishedAlpha: boolean;
+  legacySessionRejected?: boolean;
+  pendingLogout?: boolean;
+  logoutError?: string | null;
+  retryPendingLogout?: () => Promise<boolean>;
+  verificationError: string | null;
+  clearVerificationError: () => void;
+  refreshAuthSession: () => Promise<AuthSessionState>;
   connected: boolean;
   publicKeyBase58: string | null;
   shortAddress: string;
@@ -83,6 +101,8 @@ export interface GenesisContextValue {
   favorites?: FavoritePostRecord[];
   toggleFavorite?: (kind: FavoritePostKind, id: string) => void;
   isFavorited?: (kind: FavoritePostKind, id: string) => boolean;
+  favoriteError?: string | null;
+  clearFavoriteError?: () => void;
   recordAllocation: (ticker: string, chain: Chain, amountSol: string) => void;
 
   searchQuery: string;
@@ -94,7 +114,7 @@ export interface GenesisContextValue {
   setDemoPreset: (preset: DemoPreset) => void;
   connectWallet: () => void;
   switchWallet: () => void | Promise<void>;
-  disconnectDemoOrWallet: () => Promise<void>;
+  disconnectDemoOrWallet: () => Promise<boolean | void>;
   demoEnabled: boolean;
 }
 
@@ -105,17 +125,35 @@ function GenesisBridge({ children }: { children: React.ReactNode }) {
   const authState = useAuthState();
 
   const disconnectDemoOrWallet = useCallback(async () => {
-    authState.resetAuthState();
-    await walletState.disconnectDemoOrWallet();
+    const cleared = await walletState.disconnectDemoOrWallet();
+    if (cleared !== false) {
+      authState.resetAuthState();
+    }
+    return cleared;
   }, [authState, walletState]);
+
+  const retryPendingLogout = useCallback(async (): Promise<boolean> => {
+    const ok = walletState.retryPendingLogout
+      ? await walletState.retryPendingLogout()
+      : authState.retryPendingLogout
+      ? await authState.retryPendingLogout()
+      : true;
+    if (ok && !walletState.connected) {
+      authState.resetAuthState();
+    }
+    return ok;
+  }, [walletState, authState]);
 
   const value = useMemo<GenesisContextValue>(
     () => ({
       ...walletState,
       ...authState,
+      pendingLogout: Boolean(walletState.pendingLogout || authState.pendingLogout),
+      logoutError: walletState.logoutError ?? authState.logoutError ?? null,
+      retryPendingLogout,
       disconnectDemoOrWallet,
     }),
-    [walletState, authState, disconnectDemoOrWallet]
+    [walletState, authState, retryPendingLogout, disconnectDemoOrWallet]
   );
 
   return <GenesisContext.Provider value={value}>{children}</GenesisContext.Provider>;
@@ -124,9 +162,11 @@ function GenesisBridge({ children }: { children: React.ReactNode }) {
 export function GenesisProvider({ children }: { children: React.ReactNode }) {
   return (
     <WalletProvider>
-      <AuthProvider>
-        <GenesisBridge>{children}</GenesisBridge>
-      </AuthProvider>
+      <VerificationDismissalProvider>
+        <AuthProvider>
+          <GenesisBridge>{children}</GenesisBridge>
+        </AuthProvider>
+      </VerificationDismissalProvider>
     </WalletProvider>
   );
 }

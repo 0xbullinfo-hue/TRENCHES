@@ -64,9 +64,9 @@ export const HeroLedgerProof: React.FC = () => {
       {validLine !== null && totalCalls !== null && (
         <Link
           href="/ledger"
-          className="font-sans text-sm text-muted hover:text-white transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
+          className="font-sans text-sm text-text-secondary hover:text-text-primary transition-colors duration-150 tl-focus-ring rounded"
         >
-          <span className="tnum text-white">{totalCalls}</span> calls recorded on the public ledger
+          <span className="tnum text-text-primary">{totalCalls}</span> calls recorded on the public ledger
         </Link>
       )}
     </div>

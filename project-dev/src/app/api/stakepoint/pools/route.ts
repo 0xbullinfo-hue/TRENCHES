@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { fetchGenesisPools, findConfiguredPool } from '@/lib/stakepoint/fetchPools';
-import { GENESIS_MINT } from '@/lib/config';
+import { getGenesisMint } from '@/lib/config';
 import { getStakePointIntegrationStatus } from '@/server/stakepoint';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const mint = GENESIS_MINT;
+  const mint = getGenesisMint();
   const integration = getStakePointIntegrationStatus();
 
   if (integration.status === 'BLOCKED' || !integration.configured || !integration.poolId) {

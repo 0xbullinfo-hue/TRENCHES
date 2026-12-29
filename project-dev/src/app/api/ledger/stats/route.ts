@@ -1,27 +1,23 @@
 import { NextResponse } from 'next/server';
-import { getLedgerEntries } from '@/server/db';
-import { loadCallsRegistry } from '@/server/alphas-data';
-import { computePerformanceStats } from '@/lib/ledger/performance-stats';
+import { getPublicLedgerData } from '@/server/ledger';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const { entries } = await getLedgerEntries({ limit: 1000, offset: 0, sort: 'newest' });
-    let calls: any[] = [];
-    try {
-      calls = await loadCallsRegistry();
-    } catch {
-      calls = [];
-    }
-
-    const stats = computePerformanceStats(entries, calls);
+    const { stats, lastUpdated, publicationState } = await getPublicLedgerData({
+      chain: 'all',
+      sort: 'newest',
+      limit: 1000,
+      offset: 0,
+    });
 
     return NextResponse.json(
       {
         ok: true,
         stats,
-        lastUpdated: new Date().toISOString(),
+        lastUpdated,
+        publicationState,
       },
       {
         status: 200,
@@ -46,4 +42,3 @@ export async function GET() {
     );
   }
 }
-

@@ -2,8 +2,11 @@
  * Runtime configuration. See MEMORY.md §1 for the env contract.
  */
 
-/** Official $H42 SPL Token Mint on Solana (Pump.fun / Mainnet-Beta) */
-export const DEFAULT_GENESIS_MINT = 'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump';
+/**
+ * Pre-contract access token mint configuration.
+ * Left empty until the new verified SPL token contract is deployed and set in environment.
+ */
+export const DEFAULT_GENESIS_MINT = '';
 
 /** Official Master Admin Wallet with full post/edit/delete/pin privileges & gate bypass */
 export const ADMIN_WALLET =
@@ -15,34 +18,55 @@ export const SOLANA_RPC =
   (typeof process !== 'undefined' && (process.env?.SOLANA_RPC || process.env?.NEXT_PUBLIC_SOLANA_RPC)) ||
   'https://api.mainnet-beta.solana.com';
 
-export const GENESIS_MINT =
-  process.env.NEXT_PUBLIC_GENESIS_MINT || DEFAULT_GENESIS_MINT;
+export const GENESIS_MINT = (
+  (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_GENESIS_MINT?.trim()) ||
+  DEFAULT_GENESIS_MINT
+).trim();
 
-export const GENESIS_MINT_SHORT = `${GENESIS_MINT.slice(0, 6)}...${GENESIS_MINT.slice(-4)}`;
+/** Loose base58 public-key shape check (server-safe, no web3.js). */
+export function isBase58Address(v: string | null | undefined): v is string {
+  return !!v && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v);
+}
 
-export const MINT_CONFIGURED = Boolean(GENESIS_MINT && GENESIS_MINT.length >= 32);
+export function getGenesisMint(env: NodeJS.ProcessEnv = process.env): string {
+  return (env?.NEXT_PUBLIC_GENESIS_MINT?.trim() || DEFAULT_GENESIS_MINT).trim();
+}
+
+export function isMintConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  const mint = getGenesisMint(env);
+  return Boolean(mint && isBase58Address(mint));
+}
+
+export const MINT_CONFIGURED = isMintConfigured();
+
+export const GENESIS_MINT_SHORT = MINT_CONFIGURED
+  ? `${GENESIS_MINT.slice(0, 6)}...${GENESIS_MINT.slice(-4)}`
+  : 'Pending deployment';
 
 export const TOKEN_DECIMALS = 6;
-export const TOKEN_SYMBOL = 'GENESIS';
+export const TOKEN_TICKER =
+  (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_TOKEN_TICKER?.trim()) || '';
+export const TOKEN_SYMBOL = TOKEN_TICKER ? TOKEN_TICKER.replace(/^\$+/, '') : 'TOKEN';
+export const ACCESS_TOKEN_LABEL = TOKEN_TICKER || 'qualifying access token';
 
 export const SOLSCAN = {
   account: (a: string) => `https://solscan.io/account/${a}`,
   tx: (sig: string) => `https://solscan.io/tx/${sig}`,
-  token: (m: string) => `https://solscan.io/token/${m}`,
+  token: (m: string) => (m ? `https://solscan.io/token/${m}` : ''),
 };
 
 export const BUY_LINKS = {
-  pump: `https://pump.fun/coin/${GENESIS_MINT}`,
-  jupiter: `https://jup.ag/swap/SOL-${GENESIS_MINT}`,
-  raydium: `https://raydium.io/swap/?inputMint=sol&outputMint=${GENESIS_MINT}`,
-  dexscreener: `https://dexscreener.com/solana/${GENESIS_MINT}`,
+  pump: MINT_CONFIGURED ? `https://pump.fun/coin/${GENESIS_MINT}` : '',
+  jupiter: MINT_CONFIGURED ? `https://jup.ag/swap/SOL-${GENESIS_MINT}` : '',
+  raydium: MINT_CONFIGURED ? `https://raydium.io/swap/?inputMint=sol&outputMint=${GENESIS_MINT}` : '',
+  dexscreener: MINT_CONFIGURED ? `https://dexscreener.com/solana/${GENESIS_MINT}` : '',
 };
 
 /**
- * While true, every $H42 buy button renders as a disabled "available soon" control.
- * Keep locked until the new contract address is configured, then set NEXT_PUBLIC_BUY_LOCK=false and redeploy.
+ * While true, buy controls render as disabled pending-deployment buttons.
+ * Always remains locked while no verified contract address is configured.
  */
-export const BUY_LOCK = process.env.NEXT_PUBLIC_BUY_LOCK !== 'false';
+export const BUY_LOCK = !MINT_CONFIGURED || process.env.NEXT_PUBLIC_BUY_LOCK !== 'false';
 
 /**
  * While true, public-site wallet-connect buttons render as disabled "available soon" controls.
@@ -128,8 +152,10 @@ export function isAdminWallet(wallet: string | null | undefined): boolean {
   return !!wallet && wallet.trim() === ADMIN_WALLET;
 }
 
-/** Loose base58 public-key shape check (server-safe, no web3.js). */
-export function isBase58Address(v: string | null | undefined): v is string {
-  return !!v && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v);
+/** Phase 5: Default public research attribution & feature flag (default false). */
+export const DEFAULT_RESEARCH_ATTRIBUTION = 'TrenchLabs Research';
+
+export function isContributorAttributionEnabled(): boolean {
+  return process.env.SOURCE_CONTRIBUTOR_ATTRIBUTION_ENABLED === 'true';
 }
 

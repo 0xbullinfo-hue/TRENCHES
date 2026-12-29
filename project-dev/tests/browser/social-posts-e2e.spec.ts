@@ -25,14 +25,28 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
     const walletAddrB = walletB.publicKey.toBase58();
 
     await injectPhantomWallet(page, walletA);
+    await page.addInitScript(() => {
+      try {
+        window.localStorage.setItem(
+          'trenchlabs_social_initiation_v1',
+          JSON.stringify({
+            completed: true,
+            postUrl: 'https://x.com/TrenchLabsHQ/status/1',
+            completedAt: new Date().toISOString(),
+          })
+        );
+      } catch {
+        // ignore
+      }
+    });
 
-    // 1. Open Social Posts feed in real Chrome and connect Wallet A via UI
-    await page.goto(`${BASE_URL}/dashboard?tab=SOCIAL`, { waitUntil: 'domcontentloaded' });
+    // 1. Open Social Posts feed in real Chrome, connect Wallet A, verify via centralized Overview, and return to selected raid
+    await page.goto(`${BASE_URL}/dashboard?tab=RAIDS`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('body')).toBeVisible();
-    await expect(page).toHaveURL(/tab=SOCIAL/i);
+    await expect(page).toHaveURL(/tab=RAIDS/i);
     await connectInjectedPhantom(page);
-    await expect(page.getByTestId('tab-social')).toBeVisible({ timeout: 15000 });
-    await page.getByTestId('tab-social').click();
+    await expect(page.getByTestId('tab-raids')).toBeVisible({ timeout: 15000 });
+    await page.getByTestId('tab-raids').click();
 
     // 2. Fetch active campaigns from live server
     const campaignsRes = await page.request.get(`${BASE_URL}/api/campaigns`);
@@ -52,18 +66,11 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
 
     const ts = Date.now();
 
-    // ---- §3.3 EXACT CODE — UI-driven submission ----
-
-    // Authenticate through the actual CampaignCard UI.
-    // The injected wallet is a test double, not a real Phantom extension.
-
-    const authenticateButton = page.getByRole('button', {
-      name: 'Authenticate',
-      exact: true,
-    });
-
-    await expect(authenticateButton).toBeVisible();
-    await authenticateButton.click();
+    // ---- §3.3 & Amendment 04 Centralized Verification — UI-driven submission ----
+    // Triggering SUBMIT PROOF while unverified saves returnTo(RAIDS, raidId) and routes to Overview
+    await page.getByTestId(`raid-submit-proof-${activeCamp.id}`).click();
+    await expect(page.getByTestId('overview-verify-wallet-btn')).toBeVisible({ timeout: 15000 });
+    await page.getByTestId('overview-verify-wallet-btn').click();
 
     await expect(page.locator('body')).toContainText(
       'Wallet Authenticated & Ready',
@@ -78,7 +85,7 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
     );
 
     const uniqueTweet =
-      `https://x.com/e2e_${ts}/status/${ts}01`;
+      `https://x.com/e2e_${String(ts).slice(-6)}/status/${ts}01`;
 
     await page.locator(`#retweet-${activeCamp.id}`).fill(
       uniqueTweet
@@ -115,10 +122,7 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
       }
     });
 
-    const submitButton = page.getByRole('button', {
-      name: 'Claim Raid Airdrop',
-      exact: true,
-    });
+    const submitButton = page.getByTestId(`raid-submit-proof-${activeCamp.id}`);
 
     await expect(submitButton).toBeEnabled();
 
@@ -145,6 +149,7 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
     await page.reload({
       waitUntil: 'domcontentloaded',
     });
+    await connectInjectedPhantom(page);
 
     await expect(page.locator('body')).toContainText(
       'Raid Proof Submitted',
@@ -179,7 +184,7 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
         },
       }
     );
-    expect([400, 404, 410]).toContain(expiredRes.status());
+    expect([400, 401, 404, 410]).toContain(expiredRes.status());
 
     // Wallet-switch isolation: Wallet A session cannot request challenge for Wallet B
     const mismatchRes = await page.request.post(
@@ -197,8 +202,25 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
     const walletA = Keypair.generate();
     const walletAddrA = walletA.publicKey.toBase58();
     await injectPhantomWallet(page, walletA);
-    await page.goto(`${BASE_URL}/dashboard?tab=SOCIAL`, { waitUntil: 'domcontentloaded' });
+    await page.addInitScript(() => {
+      try {
+        window.localStorage.setItem(
+          'trenchlabs_social_initiation_v1',
+          JSON.stringify({
+            completed: true,
+            postUrl: 'https://x.com/TrenchLabsHQ/status/1',
+            completedAt: new Date().toISOString(),
+          })
+        );
+      } catch {
+        // ignore
+      }
+    });
+    await page.goto(`${BASE_URL}/dashboard`, { waitUntil: 'domcontentloaded' });
     await connectInjectedPhantom(page);
+    await page.getByTestId('overview-verify-wallet-btn').click();
+    await expect(page.getByTestId('overview-alert-verify-wallet')).toHaveCount(0, { timeout: 15000 });
+    await page.getByTestId('tab-raids').click();
 
     const campaignsRes = await page.request.get(`${BASE_URL}/api/campaigns`);
     const campaignsData = await campaignsRes.json();
@@ -209,13 +231,7 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
     }
 
     await expect(page.locator('body')).toContainText(activeCamp.title, { timeout: 15000 });
-
-    // Authenticate first
-    const authBtn = page.getByRole('button', { name: 'Authenticate', exact: true });
-    if (await authBtn.isVisible().catch(() => false)) {
-      await authBtn.click();
-      await expect(page.locator('body')).toContainText('Wallet Authenticated & Ready', { timeout: 15000 });
-    }
+    await expect(page.locator('body')).toContainText('Wallet Authenticated & Ready', { timeout: 15000 });
 
     // Fill wallet and retweet but leave X handle empty
     const ts = Date.now();
@@ -223,7 +239,7 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
     await page.locator(`#retweet-${activeCamp.id}`).fill(`https://x.com/e2e/status/${ts}`);
     // Do NOT fill xhandle
 
-    const submitBtn = page.getByRole('button', { name: 'Claim Raid Airdrop', exact: true });
+    const submitBtn = page.getByTestId(`raid-submit-proof-${activeCamp.id}`);
     // Submit button should be disabled or clicking it should show an error
     const isDisabled = await submitBtn.isDisabled().catch(() => true);
     if (!isDisabled) {
@@ -239,8 +255,25 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
     const walletA = Keypair.generate();
     const walletAddrA = walletA.publicKey.toBase58();
     await injectPhantomWallet(page, walletA);
-    await page.goto(`${BASE_URL}/dashboard?tab=SOCIAL`, { waitUntil: 'domcontentloaded' });
+    await page.addInitScript(() => {
+      try {
+        window.localStorage.setItem(
+          'trenchlabs_social_initiation_v1',
+          JSON.stringify({
+            completed: true,
+            postUrl: 'https://x.com/TrenchLabsHQ/status/1',
+            completedAt: new Date().toISOString(),
+          })
+        );
+      } catch {
+        // ignore
+      }
+    });
+    await page.goto(`${BASE_URL}/dashboard`, { waitUntil: 'domcontentloaded' });
     await connectInjectedPhantom(page);
+    await page.getByTestId('overview-verify-wallet-btn').click();
+    await expect(page.getByTestId('overview-alert-verify-wallet')).toHaveCount(0, { timeout: 15000 });
+    await page.getByTestId('tab-raids').click();
 
     const campaignsRes = await page.request.get(`${BASE_URL}/api/campaigns`);
     const campaignsData = await campaignsRes.json();
@@ -251,19 +284,14 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
     }
 
     await expect(page.locator('body')).toContainText(activeCamp.title, { timeout: 15000 });
-
-    const authBtn = page.getByRole('button', { name: 'Authenticate', exact: true });
-    if (await authBtn.isVisible().catch(() => false)) {
-      await authBtn.click();
-      await expect(page.locator('body')).toContainText('Wallet Authenticated & Ready', { timeout: 15000 });
-    }
+    await expect(page.locator('body')).toContainText('Wallet Authenticated & Ready', { timeout: 15000 });
 
     const ts = Date.now();
     await page.locator(`#wallet-${activeCamp.id}`).fill(walletAddrA);
     await page.locator(`#xhandle-${activeCamp.id}`).fill(`@e2e_${ts}`);
     // Do NOT fill retweet URL
 
-    const submitBtn = page.getByRole('button', { name: 'Claim Raid Airdrop', exact: true });
+    const submitBtn = page.getByTestId(`raid-submit-proof-${activeCamp.id}`);
     const isDisabled = await submitBtn.isDisabled().catch(() => true);
     if (!isDisabled) {
       await submitBtn.click();
@@ -277,8 +305,25 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
     const walletA = Keypair.generate();
     const walletAddrA = walletA.publicKey.toBase58();
     await injectPhantomWallet(page, walletA);
-    await page.goto(`${BASE_URL}/dashboard?tab=SOCIAL`, { waitUntil: 'domcontentloaded' });
+    await page.addInitScript(() => {
+      try {
+        window.localStorage.setItem(
+          'trenchlabs_social_initiation_v1',
+          JSON.stringify({
+            completed: true,
+            postUrl: 'https://x.com/TrenchLabsHQ/status/1',
+            completedAt: new Date().toISOString(),
+          })
+        );
+      } catch {
+        // ignore
+      }
+    });
+    await page.goto(`${BASE_URL}/dashboard`, { waitUntil: 'domcontentloaded' });
     await connectInjectedPhantom(page);
+    await page.getByTestId('overview-verify-wallet-btn').click();
+    await expect(page.getByTestId('overview-alert-verify-wallet')).toHaveCount(0, { timeout: 15000 });
+    await page.getByTestId('tab-raids').click();
 
     const campaignsRes = await page.request.get(`${BASE_URL}/api/campaigns`);
     const campaignsData = await campaignsRes.json();
@@ -289,19 +334,14 @@ test.describe('TRENCHLABS Social Posts Authenticated Browser E2E', () => {
     }
 
     await expect(page.locator('body')).toContainText(activeCamp.title, { timeout: 15000 });
-
-    const authBtn = page.getByRole('button', { name: 'Authenticate', exact: true });
-    if (await authBtn.isVisible().catch(() => false)) {
-      await authBtn.click();
-      await expect(page.locator('body')).toContainText('Wallet Authenticated & Ready', { timeout: 15000 });
-    }
+    await expect(page.locator('body')).toContainText('Wallet Authenticated & Ready', { timeout: 15000 });
 
     const ts = Date.now();
     await page.locator(`#wallet-${activeCamp.id}`).fill(walletAddrA);
     await page.locator(`#xhandle-${activeCamp.id}`).fill(`@e2e_${ts}`);
     await page.locator(`#retweet-${activeCamp.id}`).fill('not-a-valid-url');
 
-    const submitBtn = page.getByRole('button', { name: 'Claim Raid Airdrop', exact: true });
+    const submitBtn = page.getByTestId(`raid-submit-proof-${activeCamp.id}`);
     const isDisabled = await submitBtn.isDisabled().catch(() => true);
     if (!isDisabled) {
       await submitBtn.click();

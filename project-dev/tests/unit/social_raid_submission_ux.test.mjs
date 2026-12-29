@@ -5,11 +5,20 @@ import path from 'node:path';
 import crypto from 'crypto';
 import { Keypair } from '@solana/web3.js';
 import { NextRequest } from 'next/server';
-import { POST as requestChallenge } from '../../src/app/api/campaigns/[id]/challenge/route.ts';
-import { POST as submitCampaign } from '../../src/app/api/campaigns/[id]/submit/route.ts';
-import { createCampaign, deleteCampaign, getSubmissionsForCampaign } from '../../src/server/campaigns-data.ts';
-import { signSession, SESSION_COOKIE_NAME } from '../../src/server/auth.ts';
-import { isBase58Address } from '../../src/lib/config.ts';
+import { useIsolatedDataDir } from '../helpers/isolated-data-dir.mjs';
+
+useIsolatedDataDir('trench-social-raid-ux-');
+process.env.ALLOW_FILE_PERSISTENCE = 'true';
+delete process.env.UPSTASH_REDIS_REST_URL;
+delete process.env.UPSTASH_REDIS_REST_TOKEN;
+
+const { POST: requestChallenge } = await import('../../src/app/api/campaigns/[id]/challenge/route.ts');
+const { POST: submitCampaign } = await import('../../src/app/api/campaigns/[id]/submit/route.ts');
+const { createCampaign, deleteCampaign, getSubmissionsForCampaign } = await import(
+  '../../src/server/campaigns-data.ts'
+);
+const { signSession, SESSION_COOKIE_NAME } = await import('../../src/server/auth.ts');
+const { isBase58Address } = await import('../../src/lib/config.ts');
 
 function signEd25519(keypair, message) {
   const messageBytes = Buffer.from(message, 'utf-8');
