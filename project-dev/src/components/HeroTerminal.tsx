@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { BUY_LOCK, WALLET_LOCK } from '@/lib/config';
 import { getTokenLaunchState, POST_LAUNCH, PRE_LAUNCH, tokenConfig } from '@/lib/config/token';
 import { GenesisContext } from '@/context/GenesisContext';
+import { HeroMarketCapBadge } from '@/components/HeroMarketCapBadge';
+import { TokenContractBar } from '@/components/TokenContractBar';
 import { TrenchScannerCard } from '@/components/scanner/TrenchScannerCard';
 import { toast } from 'sonner';
 import {
@@ -136,28 +138,61 @@ export const HeroTerminal: React.FC = () => {
                 </p>
               </div>
 
-              <div className="space-y-4">
-                {/* Buttons */}
-                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-4">
+              <div className="space-y-3">
+                <div className="w-full sm:w-fit max-w-full space-y-3">
+                  <HeroMarketCapBadge launchState={tokenState} />
+
+                  {/* Buttons */}
+                <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap xl:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-4 lg:gap-2.5 xl:gap-4">
                   {PRE_LAUNCH ? (
-                    <>
-                      <a
-                        href={xUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-12 sm:h-14 px-6 sm:px-7 rounded-[10px] bg-[#E67E22] hover:bg-[#D16D16] text-[#142015] border-2 border-[#142015] shadow-sticker font-heading text-sm sm:text-base tracking-[0.5px] uppercase transition-colors tl-focus-ring"
-                      >
-                        <span>Follow X</span>
-                        <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      </a>
-                      <Link
-                        href="/#about"
-                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-12 sm:h-14 px-6 sm:px-7 rounded-[10px] bg-[#142015] hover:bg-[#263B2A] text-[#FFFDF2] border-2 border-[#142015] shadow-sticker font-heading text-sm sm:text-base tracking-[0.5px] uppercase transition-colors tl-focus-ring"
-                      >
-                        <span>Meet Greg</span>
-                        <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      </Link>
-                    </>
+                    (() => {
+                      const preLaunchCtaBase =
+                        'w-full sm:w-auto lg:flex-1 inline-flex items-center justify-center gap-2 lg:gap-1.5 xl:gap-2 whitespace-nowrap h-12 sm:h-14 px-6 sm:px-7 lg:px-3.5 xl:px-7 rounded-[10px] border-2 font-heading text-sm sm:text-base lg:text-[13px] xl:text-base tracking-[0.5px] uppercase';
+                      return (
+                        <>
+                          <a
+                            href={xUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className={`${preLaunchCtaBase} bg-[#E67E22] hover:bg-[#D16D16] text-[#142015] border-[#142015] shadow-sticker transition-colors tl-focus-ring`}
+                          >
+                            <span>Follow X</span>
+                            <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          </a>
+                          <Link
+                            href="/#about"
+                            className={`${preLaunchCtaBase} bg-[#142015] hover:bg-[#263B2A] text-[#FFFDF2] border-[#142015] shadow-sticker transition-colors tl-focus-ring`}
+                          >
+                            <span>Meet Greg</span>
+                            <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          </Link>
+                          {tokenState.isBuyLive && tokenState.pumpFunUrl ? (
+                            <a
+                              href={tokenState.pumpFunUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              data-testid="hero-buy-token"
+                              className={`${preLaunchCtaBase} bg-[#142015] hover:bg-[#263B2A] text-[#F7F0D9] border-[#263B2A] shadow-sticker transition-colors tl-focus-ring`}
+                            >
+                              <span>Buy {tokenConfig.ticker || 'Token'}</span>
+                              <ExternalLink className="w-4 h-4 shrink-0 text-[#57C97B]" aria-hidden="true" />
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled
+                              aria-disabled="true"
+                              data-testid="hero-buy-token"
+                              title="Available once the verified token contract launches"
+                              className={`${preLaunchCtaBase} bg-[#142015] text-[#F7F0D9]/75 border-[#263B2A] cursor-not-allowed select-none opacity-90`}
+                            >
+                              <Lock className="w-4 h-4 shrink-0 text-[#C6DBC1]" aria-hidden="true" />
+                              <span>Buy Token</span>
+                            </button>
+                          )}
+                        </>
+                      );
+                    })()
                   ) : (
                     <>
                       <button
@@ -224,6 +259,11 @@ export const HeroTerminal: React.FC = () => {
                       )}
                     </>
                   )}
+                  </div>
+
+                  {PRE_LAUNCH && tokenState.isContractLive ? (
+                    <TokenContractBar variant="hero" launchState={tokenState} />
+                  ) : null}
                 </div>
 
                 {POST_LAUNCH && tokenState.isContractLive ? (

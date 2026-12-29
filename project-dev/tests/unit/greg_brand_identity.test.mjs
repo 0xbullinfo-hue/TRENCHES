@@ -122,12 +122,16 @@ test('Brand Identity [2/4]: Hero, HowItWorks, ExpeditionBanner, Community, and F
 
     assert.equal(imgSrcs.some((s) => decodeURIComponent(s).includes('trenchlabs-hero')), false, 'No cat asset references in landing images');
     assert.ok(imgSrcs.some((s) => decodeURIComponent(s).includes('/images/brand/')), 'Official Greg brand artwork must render');
-    assert.equal(text.includes('$H42'), false, 'Pre-launch landing DOM must not include $H42');
-    assert.equal(text.includes('$GGOAT'), false, 'Pre-launch landing DOM must not include $GGOAT');
+    assert.equal(text.includes('$H42'), false, 'Landing DOM must not include legacy $H42');
+    assert.ok(text.includes('$GGOAT'), 'Landing DOM must display official $GGOAT ticker');
+    assert.ok(
+      text.includes('4P3tPhdyTAVv1KJHiK3CyUxJkE2VRcQK1wny1gY5pump'),
+      'Landing DOM must display official $GGOAT contract address'
+    );
     assert.equal(
       text.includes('EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump'),
       false,
-      'Pre-launch landing DOM must not expose legacy contract address'
+      'Landing DOM must not expose legacy contract address'
     );
     if (GENESIS_MINT) {
       assert.equal(text.includes(GENESIS_MINT), false, 'Pre-launch landing DOM must not expose contract address');
@@ -156,12 +160,11 @@ test('Brand Identity [3/4]: TierSection pre-launch server component renders EXP0
       );
       const text = mounted.container.textContent || '';
       assert.ok(text.includes('EXP01'));
-      assert.equal(text.includes('$H42'), false, 'TierSection pre-launch output must not expose $H42');
-      assert.equal(text.includes('$GGOAT'), false, 'TierSection pre-launch output must not expose $GGOAT');
+      assert.equal(text.includes('$H42'), false, 'TierSection output must not expose legacy $H42');
       assert.equal(
         text.includes('EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump'),
         false,
-        'TierSection pre-launch output must not expose legacy contract address'
+        'TierSection output must not expose legacy contract address'
       );
       if (GENESIS_MINT) {
         assert.equal(text.includes(GENESIS_MINT), false, 'TierSection pre-launch output must not expose contract address');

@@ -99,9 +99,13 @@ test('Phase 2 [2/4]: HeroTerminal renders Greg single-character artwork, require
     assert.ok(text.includes('GOAT'));
     assert.ok(text.includes('OF ALL TIME'));
     assert.ok(text.includes('Every hodler forms the herd.'));
-    assert.equal(text.includes('$H42'), false, 'Pre-launch hero must not contain $H42 ticker');
-    assert.equal(text.includes('$GGOAT'), false, 'Pre-launch hero must not contain $GGOAT ticker');
-    assert.equal(text.includes('EM9M8Rax'), false, 'Pre-launch hero must not contain contract address');
+    assert.equal(text.includes('$H42'), false, 'Hero must not contain legacy $H42 ticker');
+    assert.ok(text.includes('$GGOAT'), 'Hero must contain official $GGOAT Buy CTA');
+    assert.ok(
+      text.includes('4P3tPhdyTAVv1KJHiK3CyUxJkE2VRcQK1wny1gY5pump'),
+      'Hero must display official $GGOAT contract address'
+    );
+    assert.equal(text.includes('EM9M8Rax'), false, 'Hero must not contain legacy contract address');
     assert.ok(text.includes('Follow X'));
     assert.ok(text.includes('Meet Greg'));
 

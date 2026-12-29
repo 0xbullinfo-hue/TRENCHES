@@ -26,21 +26,38 @@ function walkFiles(dir) {
   return results;
 }
 
-test('Token Cleanup [1/9]: config and .env.example leave contract unset and fail closed', async () => {
+test('Token Cleanup [1/9]: config exposes official GGOAT CA centrally while gating mint and .env.example stay clean of legacy $H42', async () => {
   const configMod = await import('../../src/lib/config.ts');
   const tokenMod = await import('../../src/lib/config/token.ts');
 
   assert.equal(configMod.DEFAULT_GENESIS_MINT, '');
   assert.equal(configMod.getGenesisMint({}), '');
   assert.equal(configMod.isMintConfigured({}), false);
-  assert.equal(tokenMod.tokenConfig.ticker, '');
-  assert.equal(tokenMod.tokenConfig.contractAddress, '');
-  assert.equal(tokenMod.tokenConfig.pumpFunUrl, '');
+  assert.equal(tokenMod.tokenConfig.ticker, '$GGOAT');
+  assert.equal(tokenMod.tokenConfig.contractAddress, '4P3tPhdyTAVv1KJHiK3CyUxJkE2VRcQK1wny1gY5pump');
+  assert.equal(
+    tokenMod.tokenConfig.pumpFunUrl,
+    'https://pump.fun/coin/4P3tPhdyTAVv1KJHiK3CyUxJkE2VRcQK1wny1gY5pump'
+  );
 
   const launchState = tokenMod.getTokenLaunchState(tokenMod.tokenConfig);
-  assert.equal(launchState.isContractLive, false);
-  assert.equal(launchState.isBuyLive, false);
-  assert.equal(launchState.pumpFunUrl, null);
+  assert.equal(launchState.isContractLive, true);
+  assert.equal(launchState.isBuyLive, true);
+  assert.equal(
+    launchState.pumpFunUrl,
+    'https://pump.fun/coin/4P3tPhdyTAVv1KJHiK3CyUxJkE2VRcQK1wny1gY5pump'
+  );
+
+  const unsetState = tokenMod.getTokenLaunchState({
+    ticker: '',
+    name: 'Greg the Grinding Goat',
+    chain: 'Solana',
+    contractAddress: '',
+    pumpFunUrl: '',
+  });
+  assert.equal(unsetState.isContractLive, false);
+  assert.equal(unsetState.isBuyLive, false);
+  assert.equal(unsetState.pumpFunUrl, null);
 
   const envExample = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
   assert.equal(envExample.includes(LEGACY_CA), false, '.env.example must not expose legacy CA');
@@ -52,13 +69,20 @@ test('Token Cleanup [1/9]: config and .env.example leave contract unset and fail
   );
 });
 
-test('Token Cleanup [2/9]: src/, public/, scripts/, and docs contain zero legacy CA, $H42 identity, or hardcoded $GGOAT', () => {
+test('Token Cleanup [2/9]: src/, public/, scripts/, and docs contain zero legacy CA or $H42 identity, and $GGOAT CA is centralized', () => {
   const srcFiles = walkFiles(path.join(ROOT, 'src'));
   for (const file of srcFiles) {
     const content = fs.readFileSync(file, 'utf8');
     const rel = path.relative(ROOT, file);
     assert.equal(content.includes(LEGACY_CA), false, `${rel} must not contain legacy CA`);
-    assert.equal(content.includes('$GGOAT'), false, `${rel} must not hardcode $GGOAT`);
+    if (rel !== path.normalize('src/lib/config/token.ts')) {
+      assert.equal(
+        content.includes('4P3tPhdyTAVv1KJHiK3CyUxJkE2VRcQK1wny1gY5pump'),
+        false,
+        `${rel} must consume CA from centralized src/lib/config/token.ts instead of hardcoding`
+      );
+      assert.equal(content.includes('$GGOAT'), false, `${rel} must consume ticker from centralized src/lib/config/token.ts`);
+    }
     if (rel !== path.normalize('src/lib/format-token-ticker.ts')) {
       assert.equal(content.includes('$H42'), false, `${rel} must not contain $H42`);
     }
@@ -263,7 +287,6 @@ test('Token Cleanup [9/9]: TierSection server component renders cleanly without 
     });
     const text = container.textContent || '';
     assert.equal(text.includes('$H42'), false);
-    assert.equal(text.includes('$GGOAT'), false);
     assert.equal(text.includes(LEGACY_CA), false);
   } finally {
     await act(async () => {

@@ -230,7 +230,7 @@ test('Experiments [5/13]: Unavailable registry marks linked experiments UNAVAILA
 
 test('Experiments [6/13]: PRE_LAUNCH hides any linked record matching a configured launch ticker without empty-ticker false positives', () => {
   assert.equal(PRE_LAUNCH, true);
-  assert.equal(tokenConfig.ticker, '');
+  assert.equal(tokenConfig.ticker, '$GGOAT');
   const exp = makeBaseExp();
   assert.equal(resolveExperimentRecord(exp, [makeCall({ ticker: '$OTHER' })]).kind, 'RESOLVED');
   const hidden = resolveExperimentRecord(exp, [makeCall({ ticker: '$LAUNCH' })], '$LAUNCH');

@@ -83,9 +83,22 @@ async function mount(element) {
   };
 }
 
-test('Brand Revamp [1/6]: tokenConfig fails closed when contractAddress or pumpFunUrl is missing or fake', () => {
-  assert.equal(tokenConfig.ticker, '');
+test('Brand Revamp [1/6]: tokenConfig exposes verified $GGOAT CA and fails closed when contractAddress or pumpFunUrl is missing or fake', () => {
+  assert.equal(tokenConfig.ticker, '$GGOAT');
   assert.equal(tokenConfig.chain, 'Solana');
+  assert.equal(tokenConfig.contractAddress, '4P3tPhdyTAVv1KJHiK3CyUxJkE2VRcQK1wny1gY5pump');
+  assert.equal(
+    tokenConfig.pumpFunUrl,
+    'https://pump.fun/coin/4P3tPhdyTAVv1KJHiK3CyUxJkE2VRcQK1wny1gY5pump'
+  );
+  assert.equal(
+    tokenConfig.dexScreenerUrl,
+    'https://dexscreener.com/solana/4P3tPhdyTAVv1KJHiK3CyUxJkE2VRcQK1wny1gY5pump'
+  );
+  assert.equal(
+    tokenConfig.solscanUrl,
+    'https://solscan.io/token/4P3tPhdyTAVv1KJHiK3CyUxJkE2VRcQK1wny1gY5pump'
+  );
 
   assert.equal(isValidContractAddress(''), false);
   assert.equal(isValidContractAddress('[PASTE_REAL_CA_HERE]'), false);
@@ -151,9 +164,11 @@ test('Brand Revamp [3/6]: HeroTerminal and Footer enforce fail-closed CTAs, pres
   const hero = await mount(React.createElement(HeroTerminal));
   try {
     const heroText = hero.container.textContent || '';
-  // Ensure zero $GGOAT ticker leak when PRE_LAUNCH is active
+  // Public hero displays verified $GGOAT CA & Buy CTA while keeping PRE_LAUNCH wallet-free
   if (!POST_LAUNCH) {
-    assert.equal(heroText.includes('$GGOAT'), false, 'Hero must NOT expose $GGOAT ticker during PRE_LAUNCH');
+    assert.ok(heroText.includes('$GGOAT'), 'Hero must display verified $GGOAT Buy CTA');
+    assert.ok(heroText.includes('GGOAT CONTRACT ADDRESS'), 'Hero must label the official GGOAT contract address');
+    assert.ok(heroText.includes('4P3tPhdyTAVv1KJHiK3CyUxJkE2VRcQK1wny1gY5pump'), 'Hero must display full verified $GGOAT CA');
     assert.ok(!heroText.includes('EXP01 SEALED'), 'Hero must not render removed top badge tag');
     assert.ok(heroText.includes('GRINDING GOAT OF ALL TIME'));
     assert.ok(heroText.includes("Greg doesn't ape. He checks the rock. Then he climbs."));
@@ -228,7 +243,7 @@ test('Brand Revamp [4/6]: ExperimentsDirectoryClient renders Live, Sealed, and 4
 
     const exp01Card = mounted.container.querySelector('[data-testid="experiment-card-exp01"]');
     assert.ok(exp01Card, 'Must render EXP01 card');
-    assert.ok((exp01Card.textContent || '').includes('PREPARING'), 'EXP01 must show PREPARING badge in pre-launch');
+    assert.ok((exp01Card.textContent || '').includes('LIVE'), 'EXP01 must show LIVE badge once verified contract is deployed');
 
     assert.ok(
       text.includes('Nothing sealed yet. Every closed experiment — win or loss — stays here forever.'),
@@ -241,9 +256,7 @@ test('Brand Revamp [4/6]: ExperimentsDirectoryClient renders Live, Sealed, and 4
     assert.equal(lockedLinks.length, 49, 'Must render 49 locked slot links');
     assert.equal(mounted.container.querySelectorAll('article').length, 1, 'Locked slots must not be <article> elements');
 
-    if (!POST_LAUNCH) {
-      assert.equal(text.includes('$GGOAT'), false, 'Experiments directory must not leak $GGOAT during PRE_LAUNCH');
-    }
+    assert.equal(text.includes('$H42'), false, 'Experiments directory must never leak legacy $H42');
   } finally {
     await mounted.unmount();
   }

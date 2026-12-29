@@ -185,7 +185,6 @@ test.describe('Stage 5B & Entitlement Landing — Public Scanner & Navigation Ve
           'NON-CUSTODIAL EXECUTION',
           'Connect Wallet',
           '$H42',
-          '$GGOAT',
           'EM9M8RaxSjSf2UT2e2xndaBjjC1ijkT2nH5U3j6epump',
         ]) {
           await expect(page.locator('body')).not.toContainText(removed);

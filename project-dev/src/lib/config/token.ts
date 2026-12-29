@@ -24,19 +24,30 @@ export const LAUNCH_STAGE: LaunchStage =
 export const PRE_LAUNCH = LAUNCH_STAGE === 'PRE_LAUNCH';
 export const POST_LAUNCH = !PRE_LAUNCH;
 
+export const OFFICIAL_TOKEN_NAME = 'Greg the Grinding Goat';
+export const OFFICIAL_TOKEN_TICKER = '$GGOAT';
+export const OFFICIAL_TOKEN_CHAIN = 'Solana';
+export const OFFICIAL_TOKEN_CONTRACT_ADDRESS = '4P3tPhdyTAVv1KJHiK3CyUxJkE2VRcQK1wny1gY5pump';
+export const OFFICIAL_TOKEN_PUMP_URL = `https://pump.fun/coin/${OFFICIAL_TOKEN_CONTRACT_ADDRESS}`;
+
 const rawContractAddress =
-  (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TOKEN_CA?.trim()) || '';
+  (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TOKEN_CA?.trim()) ||
+  OFFICIAL_TOKEN_CONTRACT_ADDRESS;
 const rawPumpFunUrl =
-  (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TOKEN_PUMP_URL?.trim()) || '';
+  (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TOKEN_PUMP_URL?.trim()) ||
+  OFFICIAL_TOKEN_PUMP_URL;
 const rawTokenTicker =
-  (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TOKEN_TICKER?.trim()) || '';
+  (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_TOKEN_TICKER?.trim()) ||
+  OFFICIAL_TOKEN_TICKER;
 
 export const tokenConfig = {
   ticker: rawTokenTicker,
-  name: 'Greg the Grinding Goat',
-  chain: 'Solana',
+  name: OFFICIAL_TOKEN_NAME,
+  chain: OFFICIAL_TOKEN_CHAIN,
   contractAddress: rawContractAddress,
   pumpFunUrl: rawPumpFunUrl,
+  dexScreenerUrl: `https://dexscreener.com/solana/${rawContractAddress}`,
+  solscanUrl: `https://solscan.io/token/${rawContractAddress}`,
 } as const;
 
 export function isValidContractAddress(value: string): boolean {
@@ -68,12 +79,21 @@ export interface TokenLaunchState {
   displayCa: string;
   shortCa: string | null;
   pumpFunUrl: string | null;
+  dexScreenerUrl: string | null;
+  solscanUrl: string | null;
   statusLabel: string;
   statusDescription: string;
 }
 
-export function getTokenLaunchState(config = tokenConfig): TokenLaunchState {
-  const validCa = isValidContractAddress(config.contractAddress);
+export function getTokenLaunchState(config: {
+  contractAddress: string;
+  pumpFunUrl: string;
+  ticker?: string;
+  name?: string;
+  chain?: string;
+} = tokenConfig): TokenLaunchState {
+  const trimmedCa = config.contractAddress.trim();
+  const validCa = isValidContractAddress(trimmedCa);
   const resolvedPumpUrl = isValidPumpFunUrl(config.pumpFunUrl)
     ? config.pumpFunUrl.trim()
     : '';
@@ -82,11 +102,13 @@ export function getTokenLaunchState(config = tokenConfig): TokenLaunchState {
   return {
     isContractLive: validCa,
     isBuyLive,
-    displayCa: validCa ? config.contractAddress.trim() : 'UNPUBLISHED — EXP01 LAUNCH PENDING',
+    displayCa: validCa ? trimmedCa : 'UNPUBLISHED — EXP01 LAUNCH PENDING',
     shortCa: validCa
-      ? `${config.contractAddress.trim().slice(0, 6)}...${config.contractAddress.trim().slice(-6)}`
+      ? `${trimmedCa.slice(0, 6)}...${trimmedCa.slice(-6)}`
       : null,
     pumpFunUrl: isBuyLive ? resolvedPumpUrl : null,
+    dexScreenerUrl: validCa ? `https://dexscreener.com/solana/${trimmedCa}` : null,
+    solscanUrl: validCa ? `https://solscan.io/token/${trimmedCa}` : null,
     statusLabel: isBuyLive ? 'EXP01 LIVE' : 'EXP01 // LAUNCHING',
     statusDescription: validCa
       ? 'Official Solana contract verified in TRENCHLABS config.'

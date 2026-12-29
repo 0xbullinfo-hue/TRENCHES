@@ -1,7 +1,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, ExternalLink, ShieldAlert } from 'lucide-react';
-import { getTokenLaunchState, POST_LAUNCH, tokenConfig } from '@/lib/config/token';
+import { getTokenLaunchState, tokenConfig } from '@/lib/config/token';
+import { TokenContractBar } from '@/components/TokenContractBar';
 
 interface BuyStep {
   number: string;
@@ -22,7 +23,9 @@ export const HowToBuySection: React.FC = () => {
     {
       number: '02',
       title: 'OPEN PUMP.FUN',
-      body: 'Open Pump.fun only via the official verified link published on this page once EXP01 deploys.',
+      body: tokenState.isBuyLive
+        ? `Open Pump.fun using the verified BUY ${tokenLabel} link published right below.`
+        : 'Open Pump.fun only via the official verified link published on this page once EXP01 deploys.',
     },
     {
       number: '03',
@@ -79,17 +82,22 @@ export const HowToBuySection: React.FC = () => {
           ))}
         </div>
 
-        <div className="flex flex-col items-center text-center gap-3 pt-1">
-          {POST_LAUNCH && tokenState.isBuyLive && tokenState.pumpFunUrl ? (
-            <a
-              href={tokenState.pumpFunUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2.5 h-12 px-8 rounded-[10px] bg-[#E67E22] hover:bg-[#D16D16] text-[#142015] border-2 border-[#142015] font-sans text-sm sm:text-base font-bold uppercase tracking-wide shadow-sticker transition-colors tl-focus-ring"
-            >
-              <span>Buy {tokenLabel} on Pump.fun</span>
-              <ExternalLink className="w-4 h-4" aria-hidden="true" />
-            </a>
+        <div className="flex flex-col items-center text-center gap-4 pt-1">
+          {tokenState.isBuyLive && tokenState.pumpFunUrl ? (
+            <div className="w-full max-w-3xl flex flex-col lg:flex-row items-stretch lg:items-center justify-center gap-3.5">
+              <TokenContractBar variant="buy" launchState={tokenState} />
+
+              <a
+                href={tokenState.pumpFunUrl}
+                target="_blank"
+                rel="noreferrer"
+                data-testid="buy-section-pump-cta"
+                className="w-full lg:w-auto shrink-0 inline-flex items-center justify-center gap-2.5 h-12 lg:h-[76px] px-7 rounded-[10px] bg-[#E67E22] hover:bg-[#D16D16] text-[#142015] border-2 border-[#142015] font-heading text-sm sm:text-base tracking-[0.5px] uppercase shadow-sticker transition-colors tl-focus-ring whitespace-nowrap"
+              >
+                <span>Buy {tokenLabel}</span>
+                <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </a>
+            </div>
           ) : null}
 
           <p className="inline-flex items-center gap-2 font-sans text-xs sm:text-sm text-[#F7D7A8] max-w-xl">
